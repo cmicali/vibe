@@ -174,7 +174,9 @@
 
 // The window's names win over the image's tags (vibe-libs' VibeTrackDisplay.h).
 - (NSString *)title {
-    return VibeTrackTitle(self.metadata, self.url, _cueRowTitle) ?: self.url.filenameTitle ?: @"";
+    AudioTrackMetadata *metadata = self.metadata;
+    return VibeTrackTitle(metadata, self.url, _cueRowTitle) ?: (metadata.olderFormat ? metadata.title : nil)
+           ?: self.url.filenameTitle ?: @"";
 }
 
 - (NSString *)artist {
@@ -242,7 +244,7 @@
 }
 
 - (BOOL)hasArtistAndTitle {
-    return self.artist.length > 0 && (_cueRowTitle || self.metadata.title.length > 0);
+    return self.artist.length > 0 && VibeTrackTitle(self.metadata, self.url, _cueRowTitle).length > 0;
 }
 
 - (NSString *)displayTitle {

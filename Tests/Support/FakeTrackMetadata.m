@@ -2,6 +2,11 @@
 
 @implementation FakeTrackMetadata
 
+- (void)setTitle:(NSString *)title {
+    _title = [title copy];
+    _hasTitleTag = title.length > 0;
+}
+
 - (instancetype)init {
     self = [super init];
     if (self) {

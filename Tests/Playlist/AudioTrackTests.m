@@ -172,16 +172,17 @@ static void Attach(AudioTrack *track, FakeTrackMetadata *fake) {
 }
 
 - (void)testHasArtistAndTitleIgnoresTheFilenameFallback {
-    // It reads metadata.title, not the filename-derived .title; otherwise every
-    // tagless file with an artist tag would render as "Artist - filename".
     AudioTrack *track = TrackNamed(@"a good filename.mp3");
     FakeTrackMetadata *artistOnly = [FakeTrackMetadata new];
     artistOnly.artist = @"Art Tester";
-    artistOnly.title = @"";
+    artistOnly.title = @"a good filename";
+    artistOnly.hasTitleTag = NO;
     Attach(track, artistOnly);
 
     XCTAssertEqualObjects(track.title, @"a good filename", @"title still falls back");
     XCTAssertFalse(track.hasArtistAndTitle, @"but that fallback is not a tagged title");
+    artistOnly.hasTitleTag = YES;
+    XCTAssertTrue(track.hasArtistAndTitle, @"the same text can be an explicit title");
 }
 
 - (void)testHasArtistAndTitleIsFalseWithNoMetadata {
