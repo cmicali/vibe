@@ -7,7 +7,7 @@
 #import "AppSettings.h"
 #import "AudioWaveform.h"
 #import "IOSSimTestCase.h"
-#import "../../vibe-libs/Tests/Support/ImageFixtures.h"
+#import "ImageFixtures.h"
 #import "UIImage+Blur.h"
 #import "VibeWidgetState.h"
 #import "WaveformRendererRegistry.h"
