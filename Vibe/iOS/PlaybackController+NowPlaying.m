@@ -81,7 +81,7 @@ UIImage *VibeNowPlayingPlaceholderArt(void) {
     }
     // Loading is a parked landing: resume flips it to playing, where a fresh
     // play: would restart the open and lose the re-park's position.
-    [_audioSession activate];
+    [_audioSession requestActivation];
     [_player resume];
     [_player recoverOutput];
 }

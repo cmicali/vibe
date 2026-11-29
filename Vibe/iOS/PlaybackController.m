@@ -93,7 +93,7 @@ static const NSUInteger kUIUpdateHz = 3;
         _updateTimer.windowVisible = NO;
         // Last: the media-reset notification arrives on its own thread, so
         // everything it can reach must exist before observation starts.
-        _audioSession = [[AudioSessionController alloc] initWithDelegate:self];
+        _audioSession = [_player makeAudioSessionWithDelegate:self];
         [NSNotificationCenter.defaultCenter addObserver:self
                                                selector:@selector(thumbnailDidLoad:)
                                                    name:AudioTrackMetadataThumbnailDidLoadNotification
@@ -415,7 +415,7 @@ static const NSUInteger kUIUpdateHz = 3;
     // The play is submitted before the repaint and the metadata kick so the
     // open waits behind neither; the session first, because a parked file
     // settles inline and starts the output unit at once.
-    [_audioSession activate];
+    [_audioSession requestActivation];
     // A replay of the same row moves no cursor.
     [self endLoadingProgress];
     [_player play:track];
@@ -482,7 +482,7 @@ static const NSUInteger kUIUpdateHz = 3;
         // Loading here is a parked landing (a pause mid-load, or the
         // media-reset re-park). playPause flips it to playing; a fresh play:
         // would restart the open and lose the re-park's position.
-        [_audioSession activate];
+        [_audioSession requestActivation];
         [_player playPause];
     }
     else {
