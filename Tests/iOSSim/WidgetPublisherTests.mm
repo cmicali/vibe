@@ -7,6 +7,7 @@
 #import "AppSettings.h"
 #import "AudioWaveform.h"
 #import "IOSSimTestCase.h"
+#import "../../vibe-libs/Tests/Support/ImageFixtures.h"
 #import "UIImage+Blur.h"
 #import "VibeWidgetState.h"
 #import "WaveformRendererRegistry.h"
@@ -86,11 +87,7 @@ static void RestoreContainerFiles(NSDictionary<NSString *, NSData *> *files) {
     __weak WidgetPublisher *weakPublisher = nil;
     WidgetTestTrack *track = [WidgetTestTrack new];
     track.url = [NSURL fileURLWithPath:@"/Music/song.flac"];
-    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(8, 8)];
-    track.cachedArt = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
-        [UIColor.redColor setFill];
-        UIRectFill(CGRectMake(0, 0, 8, 8));
-    }];
+    track.cachedArt = [UIImage imageWithData:VibeImageOfColor(8, 1, 0, 0, UTTypePNG)];
     @autoreleasepool {
         WidgetPublisher *publisher = [[WidgetPublisher alloc]
                 initWithThemeProvider:^WaveformTheme *(BOOL isDark, UIColor *artworkColor) {

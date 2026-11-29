@@ -478,18 +478,18 @@ static const NSUInteger kUIUpdateHz = 3;
 - (void)playPause {
     if (_player.isPlaying) {
         [_audioSession userRequestedSilence];
-        [_player playPause];
     }
     else if (_player.isPaused || _player.isLoading) {
         // Loading here is a parked landing (a pause mid-load, or the
         // media-reset re-park). playPause flips it to playing; a fresh play:
         // would restart the open and lose the re-park's position.
         [_audioSession requestActivation];
-        [_player playPause];
     }
     else {
         [self playCurrentTrack];
+        return;
     }
+    [_player playPause];
 }
 
 - (void)next {
