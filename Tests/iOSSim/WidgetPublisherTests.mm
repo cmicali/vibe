@@ -7,6 +7,8 @@
 #import "AppSettings.h"
 #import "AudioWaveform.h"
 #import "IOSSimTestCase.h"
+#import "ImageFixtures.h"
+#import "UIImage+Blur.h"
 #import "VibeWidgetState.h"
 #import "WaveformRendererRegistry.h"
 #import "WaveformTheme+Settings.h"
@@ -17,6 +19,7 @@
 @property (copy) NSURL *url;
 @property NSUInteger cueStart;
 @property NSUInteger cueEnd;
+@property (strong) UIImage *cachedArt;
 @end
 
 @implementation WidgetTestTrack
@@ -24,7 +27,6 @@
 - (NSString *)cacheKey { return nil; }
 - (NSString *)displayTitle { return @"Song"; }
 - (NSString *)displayArtist { return nil; }
-- (UIImage *)cachedArt { return nil; }
 @end
 
 // Complete, so the publisher bakes it.
@@ -85,6 +87,7 @@ static void RestoreContainerFiles(NSDictionary<NSString *, NSData *> *files) {
     __weak WidgetPublisher *weakPublisher = nil;
     WidgetTestTrack *track = [WidgetTestTrack new];
     track.url = [NSURL fileURLWithPath:@"/Music/song.flac"];
+    track.cachedArt = [UIImage imageWithData:VibeImageOfColor(8, 1, 0, 0, UTTypePNG)];
     @autoreleasepool {
         WidgetPublisher *publisher = [[WidgetPublisher alloc]
                 initWithThemeProvider:^WaveformTheme *(BOOL isDark, UIColor *artworkColor) {
@@ -99,6 +102,8 @@ static void RestoreContainerFiles(NSDictionary<NSString *, NSData *> *files) {
                               centered:NO drawsPlayheadLine:NO];
         [publisher updateWithTrack:track position:0 duration:100 playing:NO startPending:NO];
         [publisher offerWaveform:CompleteWaveform() forTrack:track];
+        XCTAssertTrue([self eventually:^BOOL { return track.cachedArt.vibeColorPrepared; }]);
+        XCTAssertFalse(track.cachedArt.vibeBackdropPrepared);
     }
     // Freed only once its queue has run every write, since each holds it.
     XCTAssertTrue([self eventually:^BOOL { return weakPublisher == nil; }],

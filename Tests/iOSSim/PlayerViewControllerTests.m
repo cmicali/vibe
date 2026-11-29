@@ -184,6 +184,7 @@ static NSString *Time(NSTimeInterval seconds) {
     FakeTrackMetadata *metadata = (FakeTrackMetadata *)_playback.playlist.currentTrack.metadata;
     metadata.cachedArt = green;
     [self showCard];
+    XCTAssertTrue([self eventually:^BOOL { return self.current.waveformView.artworkThemeColor != nil; }]);
     UIColor *color = self.current.waveformView.artworkThemeColor;
     XCTAssertNotNil(color);
     CGFloat r = 0, g = 0, b = 0, a = 0;

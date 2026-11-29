@@ -735,6 +735,7 @@ targets:
       base:
         PRODUCT_NAME: "$(TARGET_NAME)"
         PRODUCT_BUNDLE_IDENTIFIER: com.commonwealthrecordings.VibeiOSTests
+        USER_HEADER_SEARCH_PATHS: "$(inherited) $(SRCROOT)/vibe-libs/Tests/Support"
         SDKROOT: iphoneos
         SUPPORTED_PLATFORMS: "iphoneos iphonesimulator"
         IPHONEOS_DEPLOYMENT_TARGET: "26.0"

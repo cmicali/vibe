@@ -93,7 +93,7 @@ static const NSUInteger kUIUpdateHz = 3;
         _updateTimer.windowVisible = NO;
         // Last: the media-reset notification arrives on its own thread, so
         // everything it can reach must exist before observation starts.
-        _audioSession = [[AudioSessionController alloc] initWithDelegate:self];
+        _audioSession = [_player makeAudioSessionWithDelegate:self];
         [NSNotificationCenter.defaultCenter addObserver:self
                                                selector:@selector(thumbnailDidLoad:)
                                                    name:AudioTrackMetadataThumbnailDidLoadNotification
@@ -415,7 +415,7 @@ static const NSUInteger kUIUpdateHz = 3;
     // The play is submitted before the repaint and the metadata kick so the
     // open waits behind neither; the session first, because a parked file
     // settles inline and starts the output unit at once.
-    [_audioSession activate];
+    [_audioSession requestActivation];
     // A replay of the same row moves no cursor.
     [self endLoadingProgress];
     [_player play:track];
@@ -429,6 +429,7 @@ static const NSUInteger kUIUpdateHz = 3;
 // track-end callback, so this method owns the reset; +PlayerEvents' stale-track
 // guards drop any callback already in flight.
 - (void)clearPlaylist {
+    [_audioSession userRequestedSilence];
     _replaceRequestSerial++;
     [self endOpening];
     [_player stop];
@@ -476,18 +477,19 @@ static const NSUInteger kUIUpdateHz = 3;
 
 - (void)playPause {
     if (_player.isPlaying) {
-        [_player playPause];
+        [_audioSession userRequestedSilence];
     }
     else if (_player.isPaused || _player.isLoading) {
         // Loading here is a parked landing (a pause mid-load, or the
         // media-reset re-park). playPause flips it to playing; a fresh play:
         // would restart the open and lose the re-park's position.
-        [_audioSession activate];
-        [_player playPause];
+        [_audioSession requestActivation];
     }
     else {
         [self playCurrentTrack];
+        return;
     }
+    [_player playPause];
 }
 
 - (void)next {
