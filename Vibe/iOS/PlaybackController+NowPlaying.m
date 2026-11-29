@@ -87,6 +87,7 @@ UIImage *VibeNowPlayingPlaceholderArt(void) {
 }
 
 - (void)nowPlayingControllerPause:(NowPlayingController *)controller {
+    [_audioSession userRequestedSilence];
     [_player pause];
 }
 

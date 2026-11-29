@@ -429,6 +429,7 @@ static const NSUInteger kUIUpdateHz = 3;
 // track-end callback, so this method owns the reset; +PlayerEvents' stale-track
 // guards drop any callback already in flight.
 - (void)clearPlaylist {
+    [_audioSession userRequestedSilence];
     _replaceRequestSerial++;
     [self endOpening];
     [_player stop];
@@ -476,6 +477,7 @@ static const NSUInteger kUIUpdateHz = 3;
 
 - (void)playPause {
     if (_player.isPlaying) {
+        [_audioSession userRequestedSilence];
         [_player playPause];
     }
     else if (_player.isPaused || _player.isLoading) {
