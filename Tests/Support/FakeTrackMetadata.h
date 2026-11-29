@@ -10,6 +10,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface FakeTrackMetadata : NSObject
 @property (nonatomic, copy, nullable) NSString *title;
+@property (nonatomic) BOOL hasTitleTag;
+@property (nonatomic, getter=isOlderFormat) BOOL olderFormat;
 @property (nonatomic, copy, nullable) NSString *artist;
 @property (nonatomic) float bpm;
 // -1 at init, as the real metadata: 0 is C major.
