@@ -400,6 +400,92 @@ static AudioTrack *VibeCueRow(NSUInteger start, NSUInteger end) {
     XCTAssertNil([_coordinator snapshotAtIndex:0]);
 }
 
+#pragma mark Rows that join or leave
+
+- (void)testAnInsertBesideTheTargetKeepsItsDecodeAndMovesTheNeighbor {
+    [_coordinator requestIndex:3 track:_tracks[3]];
+    [self deliverForTrack:_tracks[3] percent:0.5f];
+    CodableAudioWaveform *target = [_coordinator snapshotAtIndex:3];
+    [_coordinator prefetchIndex:4 track:_tracks[4]];
+    void (^complete)(CodableAudioWaveform *) = _cache.cacheReads[0];
+    complete((CodableAudioWaveform *)[NSObject new]);
+    CodableAudioWaveform *neighbor = [_coordinator snapshotAtIndex:4];
+    NSUInteger cancels = _cache.cancelCount;
+
+    [_coordinator insertPagesAtIndexes:[NSIndexSet indexSetWithIndex:4]];
+
+    XCTAssertEqual(_coordinator.targetIndex, 3u);
+    XCTAssertEqual([_coordinator snapshotAtIndex:3], target);
+    XCTAssertNil([_coordinator snapshotAtIndex:4], @"the new page has nothing yet");
+    XCTAssertEqual([_coordinator snapshotAtIndex:5], neighbor);
+    XCTAssertTrue([_coordinator isCompleteAtIndex:5]);
+    XCTAssertEqual(_cache.cancelCount, cancels, @"the decode under way goes on");
+    [self deliverForTrack:_tracks[3] percent:1.0f];
+    XCTAssertEqualObjects(_delegate.updatedIndexes.lastObject, @3);
+    XCTAssertTrue([_coordinator isCompleteAtIndex:3]);
+}
+
+- (void)testAnInsertBeforeTheTargetMovesTheTargetAndItsDeliveries {
+    [_coordinator requestIndex:3 track:_tracks[3]];
+    [_coordinator insertPagesAtIndexes:[NSIndexSet indexSetWithIndex:1]];
+    XCTAssertEqual(_coordinator.targetIndex, 4u);
+    [self deliverForTrack:_tracks[3] percent:1.0f];
+    XCTAssertTrue([_coordinator isCompleteAtIndex:4]);
+    XCTAssertNil([_coordinator snapshotAtIndex:3]);
+}
+
+- (void)testARemovalMovesThePagesAfterItAndDropsThePageThatLeft {
+    [_coordinator requestIndex:3 track:_tracks[3]];
+    [self deliverForTrack:_tracks[3] percent:1.0f];
+    [_coordinator prefetchIndex:5 track:_tracks[5]];
+    void (^complete)(CodableAudioWaveform *) = _cache.cacheReads[0];
+    complete((CodableAudioWaveform *)[NSObject new]);
+
+    [_coordinator removePagesAtIndexes:[NSIndexSet indexSetWithIndex:4]];
+    XCTAssertEqual(_coordinator.targetIndex, 3u);
+    XCTAssertTrue([_coordinator isCompleteAtIndex:3]);
+    XCTAssertTrue([_coordinator isCompleteAtIndex:4], @"the page after the one that left moved back");
+    XCTAssertNil([_coordinator snapshotAtIndex:5]);
+
+    [_coordinator removePagesAtIndexes:[NSIndexSet indexSetWithIndex:4]];
+    XCTAssertNil([_coordinator snapshotAtIndex:4], @"a page that left takes its snapshot");
+}
+
+- (void)testRemovingTheTargetCancelsItsLoadAndDropsALateDelivery {
+    [_coordinator requestIndex:3 track:_tracks[3]];
+    NSUInteger cancels = _cache.cancelCount;
+    [_coordinator removePagesAtIndexes:[NSIndexSet indexSetWithIndex:3]];
+    XCTAssertEqual(_coordinator.targetIndex, NSNotFound);
+    XCTAssertEqual(_cache.cancelCount, cancels + 1);
+    [self deliverForTrack:_tracks[3] percent:1.0f];
+    XCTAssertEqual(_delegate.updatedIndexes.count, 0u);
+}
+
+- (void)testAReadPendingForAMovedPageIsCancelledAndAskedAgain {
+    [_coordinator prefetchIndex:4 track:_tracks[4]];
+    void (^old)(CodableAudioWaveform *) = _cache.cacheReads[0];
+    [_coordinator insertPagesAtIndexes:[NSIndexSet indexSetWithIndex:4]];
+    XCTAssertEqual(_cache.readTokens[0].cancelCount, 1u);
+    old((CodableAudioWaveform *)[NSObject new]);
+    XCTAssertNil([_coordinator snapshotAtIndex:4]);
+    XCTAssertNil([_coordinator snapshotAtIndex:5]);
+    [_coordinator prefetchIndex:5 track:_tracks[4]];
+    XCTAssertEqual(_cache.cacheReads.count, 2u);
+    void (^current)(CodableAudioWaveform *) = _cache.cacheReads[1];
+    current((CodableAudioWaveform *)[NSObject new]);
+    XCTAssertTrue([_coordinator isCompleteAtIndex:5]);
+}
+
+- (void)testWhatTheHoldOwesMovesWithItsPage {
+    [_coordinator prefetchIndex:4 track:_tracks[4]];
+    _coordinator.held = YES;
+    void (^complete)(CodableAudioWaveform *) = _cache.cacheReads[0];
+    complete((CodableAudioWaveform *)[NSObject new]);
+    [_coordinator insertPagesAtIndexes:[NSIndexSet indexSetWithIndex:2]];
+    _coordinator.held = NO;
+    XCTAssertEqualObjects(_delegate.updatedIndexes, @[@5]);
+}
+
 - (void)testResetForgetsEverythingSoALateDeliveryIsDropped {
     [_coordinator requestIndex:3 track:_tracks[3]];
     [_coordinator reset];
