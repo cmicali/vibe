@@ -184,4 +184,42 @@
                   @"a cursor past the end counts as the last page");
 }
 
+- (void)testAPageMovesPastTheRowsInsertedAtOrBeforeIt {
+    NSIndexSet *one = [NSIndexSet indexSetWithIndex:4];
+    XCTAssertEqual(VibePlayerPageAfterInsert(3, one), 3u, @"a page before the insert stays");
+    XCTAssertEqual(VibePlayerPageAfterInsert(4, one), 5u, @"the page at the insert moves on");
+    XCTAssertEqual(VibePlayerPageAfterInsert(7, one), 8u);
+    // [new, 0, 1, new, 2]: the indexes are the ones after the insert.
+    NSMutableIndexSet *two = [NSMutableIndexSet indexSetWithIndex:0];
+    [two addIndex:3];
+    XCTAssertEqual(VibePlayerPageAfterInsert(0, two), 1u);
+    XCTAssertEqual(VibePlayerPageAfterInsert(1, two), 2u);
+    XCTAssertEqual(VibePlayerPageAfterInsert(2, two), 4u);
+    XCTAssertEqual(VibePlayerPageAfterInsert(5, [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(1, 3)]), 8u);
+    XCTAssertEqual(VibePlayerPageAfterInsert(5, [NSIndexSet indexSet]), 5u);
+}
+
+- (void)testAPageMovesBackPastTheRowsRemovedBeforeItAndARemovedPageIsGone {
+    NSMutableIndexSet *removed = [NSMutableIndexSet indexSetWithIndex:1];
+    [removed addIndex:4];
+    XCTAssertEqual(VibePlayerPageAfterRemoval(0, removed), 0u);
+    XCTAssertEqual(VibePlayerPageAfterRemoval(1, removed), NSNotFound);
+    XCTAssertEqual(VibePlayerPageAfterRemoval(3, removed), 2u);
+    XCTAssertEqual(VibePlayerPageAfterRemoval(4, removed), NSNotFound);
+    XCTAssertEqual(VibePlayerPageAfterRemoval(6, removed), 4u);
+}
+
+- (void)testMovedPagesDropTheOnesThatLeft {
+    NSMutableIndexSet *pages = [NSMutableIndexSet indexSetWithIndex:2];
+    [pages addIndex:3];
+    [pages addIndex:6];
+    NSIndexSet *removed = [NSIndexSet indexSetWithIndex:3];
+    NSIndexSet *moved = VibePlayerPagesMoved(pages, ^NSUInteger(NSUInteger page) {
+        return VibePlayerPageAfterRemoval(page, removed);
+    });
+    NSMutableIndexSet *expected = [NSMutableIndexSet indexSetWithIndex:2];
+    [expected addIndex:5];
+    XCTAssertEqualObjects(moved, expected);
+}
+
 @end
