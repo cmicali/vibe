@@ -214,6 +214,24 @@ static CodableAudioWaveform *CompleteWaveform(bool bands = false) {
     }
 }
 
+// A progress write and a window's redraw turn actions off on the turn's
+// implicit transaction, and put the switch back as they found it. Left
+// off, every later change in the turn lost its actions, and the card's
+// rise jumped to its end (vibe-libs' waveform/WaveformView/AGENTS.md).
+- (void)testDrawingLeavesTheTurnsActionsAsTheyWere {
+    [self showAndDraw:CompleteWaveform()];
+    _view.visibleFraction = 0.2;
+    for (NSNumber *wereOff in @[@NO, @YES]) {
+        [CATransaction setDisableActions:wereOff.boolValue];
+        for (NSNumber *progress in @[@0.1, @0.5, @0.9]) {
+            _view.progress = progress.doubleValue;
+            [_view layoutIfNeeded];
+            XCTAssertEqual(CATransaction.disableActions, wereOff.boolValue, @"at %@", progress);
+        }
+    }
+    [CATransaction setDisableActions:NO];
+}
+
 // Every registered style draws through the scrubber. The probe's pictures
 // show how each one looks. This reads the registry, so a new style is
 // checked here with no edit. The waveform has bands, or the band styles
