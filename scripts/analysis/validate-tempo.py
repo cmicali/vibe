@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate Vibe's tempo detection against the GiantSteps tempo dataset.
+"""Validate Vibe's tempo detection against the GiantSteps or GTZAN tempo dataset.
 
 Runs the debug build's `scan_bpm` verb over the dataset's audio and scores the
 results with two tempo-accuracy measures:
@@ -18,6 +18,15 @@ The dataset is not vendored; point --dataset at a local clone of
 https://github.com/GiantSteps/giantsteps-tempo-dataset with audio downloaded.
 Annotations v2 (Schreiber & Müller's crowdsourced revision) are the default
 ground truth; --annotations v1 selects the original.
+
+GiantSteps is electronic dance music alone. Score tempo changes on GTZAN too,
+which spans ten genres. A GTZAN folder holds `genres/` from the GTZAN archive
+(https://huggingface.co/datasets/marsyas/gtzan, data/genres.tar.gz) beside a
+clone of https://github.com/TempoBeatDownbeat/gtzan_tempo_beat:
+
+    scripts/analysis/validate-tempo.py --dataset ~/projects/gtzan-dataset --jobs 8
+
+GTZAN also prints Accuracy1 per genre. --annotations does not apply to it.
 """
 
 import argparse
@@ -62,8 +71,35 @@ def parse_args():
     return p.parse_args()
 
 
+def read_reference(ann: Path):
+    """The annotated tempo, or None when the file is missing or unreadable."""
+    try:
+        reference = float(ann.read_text().strip().split()[0])
+    except (OSError, ValueError, IndexError):
+        return None
+    return reference if reference > 0 else None
+
+
+def load_gtzan(dataset: Path):
+    """Pair genres/hiphop/hiphop.00000.wav with gtzan_tempo_beat/tempo/gtzan_hiphop_00000.bpm."""
+    ann_dir = dataset / "gtzan_tempo_beat/tempo"
+    if not ann_dir.is_dir():
+        sys.exit(f"GTZAN annotations not found: expected {ann_dir}")
+    items, missing = [], 0
+    for audio in sorted((dataset / "genres").glob("*/*.wav")):
+        genre, index = audio.stem.split(".")
+        reference = read_reference(ann_dir / f"gtzan_{genre}_{index}.bpm")
+        if reference is None:
+            missing += 1
+        else:
+            items.append((audio, reference))
+    return items, missing
+
+
 def load_dataset(dataset: Path, annotations: str):
     """Pair each audio file with its reference tempo from the chosen annotations."""
+    if (dataset / "genres").is_dir():
+        return load_gtzan(dataset)
     audio_dir = dataset / "audio"
     ann_dir = dataset / ("annotations_v2/tempo" if annotations == "v2" else "annotations/tempo")
     if not audio_dir.is_dir() or not ann_dir.is_dir():
@@ -74,16 +110,10 @@ def load_dataset(dataset: Path, annotations: str):
         if audio.suffix.lower() not in (".mp3", ".wav", ".flac", ".m4a"):
             continue
         # 1030011.LOFI.mp3 -> 1030011.LOFI.bpm
-        ann = ann_dir / (audio.name.rsplit(".", 1)[0] + ".bpm")
-        if not ann.is_file():
+        reference = read_reference(ann_dir / (audio.name.rsplit(".", 1)[0] + ".bpm"))
+        if reference is None:
             missing += 1
-            continue
-        try:
-            reference = float(ann.read_text().strip().split()[0])
-        except (ValueError, IndexError):
-            missing += 1
-            continue
-        if reference > 0:
+        else:
             items.append((audio, reference))
     return items, missing
 
@@ -145,7 +175,8 @@ def main():
         items = items[:args.limit]
 
     print(f"dataset:     {args.dataset}")
-    print(f"annotations: {args.annotations}  ({len(items)} files scored"
+    gtzan = (args.dataset / "genres").is_dir()
+    print(f"annotations: {'GTZAN tempo' if gtzan else args.annotations}  ({len(items)} files scored"
           + (f", {missing} without audio/annotation" if missing else "") + ")")
     print(f"binary:      {binary}")
     print(f"jobs:        {args.jobs}\n", flush=True)
@@ -212,6 +243,15 @@ def main():
         if exact:
             print(f"  |error| on Accuracy1 hits:    median {statistics.median(exact):.2f}%"
                   f"  max {max(exact):.2f}%")
+        if gtzan:
+            genres = {}
+            for r in scored:
+                genres.setdefault(r["file"].split(".")[0], []).append(r)
+            print("\n  genre        Accuracy1   doubled")
+            for genre, g in sorted(genres.items()):
+                doubled = sum(1 for r in g if r["factor"] == "double" and not r["acc1"])
+                print(f"  {genre:<12}{sum(r['acc1'] for r in g) / len(g):>9.1%}"
+                      f"{doubled / len(g):>10.1%}")
         audio = sum(r["audio_seconds"] for r in scored)
         decode = sum(r["decode_seconds"] for r in scored)
         analyze = sum(r["analyze_seconds"] for r in scored)
