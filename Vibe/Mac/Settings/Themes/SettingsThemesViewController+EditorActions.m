@@ -16,6 +16,7 @@
 #import "NSImage+Util.h"
 #import "SettingsRules.h"
 #import "StringRules.h"
+#import "Symbols.h"
 #import "VibeStrings.h"
 #import "WaveformRendererRegistry.h"
 
@@ -85,7 +86,7 @@ static BOOL IsEitherSide(NSString *key, NSString *dark, NSString *light) {
         unlisted.title = @"";
         unlisted.toolTip = VibeNotLocalized(glyph);
         unlisted.representedObject = glyph;
-        unlisted.image = [NSImage imageWithSystemSymbolName:glyph accessibilityDescription:nil];
+        unlisted.image = VibeSymbolImageNamed(glyph);
         [popUp selectItem:unlisted];
     }
     unlisted.hidden = popUp.selectedItem != unlisted;

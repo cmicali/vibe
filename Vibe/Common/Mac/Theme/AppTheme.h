@@ -15,6 +15,7 @@
 
 #import <Foundation/Foundation.h>
 #import "PlatformTypes.h"
+#import "Symbols.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -48,9 +49,9 @@ FOUNDATION_EXPORT NSString *const kVibeThemeIdentifierVibe;
 #define SETTINGS_VALUE_DEFAULT_ARTWORK_GLYPH                @"glyph"
 #define SETTINGS_VALUE_DEFAULT_ARTWORK_CUSTOM               @"custom"
 
-// The glyph default artwork's factory symbol, and its point size as a
-// fraction of the square's side.
-#define kVibeThemeDefaultArtworkGlyphDefault  @"music.quarternote.3"
+// The glyph default artwork's factory symbol, the app icon's waveform, and its
+// point size as a fraction of the square's side.
+#define kVibeThemeDefaultArtworkGlyphDefault  kVibeWaveformSymbolName
 #define kVibeThemeDefaultArtworkGlyphSizeMin     0.1
 #define kVibeThemeDefaultArtworkGlyphSizeMax     0.9
 #define kVibeThemeDefaultArtworkGlyphSizeDefault 0.5
