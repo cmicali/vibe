@@ -289,12 +289,12 @@ static inline BOOL VibeDefaultArtworkCarriesHeaderPanel(NSString *_Nullable mode
            [mode isEqualToString:SETTINGS_VALUE_DEFAULT_ARTWORK_GLYPH];
 }
 
-// The glyph default artwork's menu: the music and audio symbols macOS 13
-// carries. Apple's device symbols (AirPods, Beats, HomePod, Apple TV) are
-// restricted to Apple's own use and stay out. Any other name goes in the
-// editor's Symbol name field.
+// The glyph default artwork's menu: the app icon's waveform, then the music
+// and audio symbols macOS 13 carries. Apple's device symbols (AirPods, Beats,
+// HomePod, Apple TV) are restricted to Apple's own use and stay out. Any other
+// name goes in the editor's Symbol name field.
 static inline NSArray<NSString *> *VibeDefaultArtworkGlyphs(void) {
-    return @[kVibeThemeDefaultArtworkGlyphDefault, @"music.note", @"music.note.list",
+    return @[kVibeThemeDefaultArtworkGlyphDefault, @"music.quarternote.3", @"music.note", @"music.note.list",
              @"music.note.house", @"music.note.tv", @"music.mic", @"mic",
              @"guitars", @"pianokeys", @"metronome", @"tuningfork", @"amplifier",
              @"headphones", @"hifispeaker", @"hifispeaker.2", @"hifireceiver", @"speaker.wave.2", @"radio",

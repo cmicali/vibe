@@ -10,6 +10,7 @@
 #import "Fonts.h"
 #import "NSImage+Util.h"
 #import "SettingsRules.h"
+#import "Symbols.h"
 #import "VibeStrings.h"
 
 static const CGFloat kImagePreviewSize = 64;
@@ -217,7 +218,7 @@ static const CGFloat kImageBadgeInset = 1.5;
     [popUp.menu addItem:unlisted];
     for (NSString *glyph in glyphs) {
         [self addItem:@"" value:glyph to:popUp];
-        popUp.lastItem.image = [NSImage imageWithSystemSymbolName:glyph accessibilityDescription:nil];
+        popUp.lastItem.image = VibeSymbolImageNamed(glyph);
         popUp.lastItem.toolTip = VibeNotLocalized(glyph);
     }
     return popUp;
