@@ -14,6 +14,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, getter=isOlderFormat) BOOL olderFormat;
 @property (nonatomic, copy, nullable) NSString *artist;
 @property (nonatomic) float bpm;
+@property (nonatomic, copy, nullable) NSString *genre;
 // -1 at init, as the real metadata: 0 is C major.
 @property (nonatomic) NSInteger key;
 @property (nonatomic) NSTimeInterval duration;

@@ -41,6 +41,8 @@
 
 **The fit counts hip-hop six times** (`--group-weight hiphop=6`). That is GTZAN's hip-hop tracks and Groove's hip-hop drum tracks. Counted once, boom-bap near 90 BPM read at double. A private check scored 226 '90s hip-hop and R&B tracks against songbpm.com, with the file's tag standing in where songbpm was an octave off. The fit never saw them. Accuracy1 rose from 78.8% to 86.3%. Held out, GiantSteps lost 0.7 points and Ballroom 1.2. songbpm.com doubles many tracks itself, so check its answer against the tag before scoring against it.
 
+**The genre tag moves an octave slip** (`AudioTrack.detectedBPM`). Hip-hop and R&B above 150 BPM are halved. Drum and bass below 120, and house, techno, and trance below 95, are doubled. Scored on GiantSteps' Beatport genres, GTZAN's genre folders, and the '90s folder's free-text tags, Accuracy1 went from 85.6% to 87.1%, 70.9% to 71.2%, and 86.3% to 89.4%. It broke 6 GiantSteps tracks, each annotated at half-time, and fixed 16. Making each genre's tempo fall inside a range broke more than it fixed: GiantSteps marks some drum and bass at 87, and GTZAN's hip-hop reaches 134.
+
 ## Refitting the weights
 
 `scripts/analysis/fit-tempo-picker.py` refits them. Its docstring has the steps. A Debug build prints each candidate's features, the script collects them per corpus, and then it fits and scores them. The features are defined only in the analyzer, so the script never has to match them.

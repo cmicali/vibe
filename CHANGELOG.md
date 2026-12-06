@@ -2,6 +2,7 @@
 
 * Added WavPack, Monkey's Audio, DSD (DSF) and AIFF-C playback
 * Improved tempo detection across genres, most of all for music below 100 BPM
+* Improved tempo detection for hip-hop, R&B, drum and bass, and house, using the file's genre
 * mac: Added a Tempo menu to the playlist's right-click menu and the BPM readout, to pick half-time, double-time, or another detected tempo
 * Fixed MP3s with a damaged stretch stopping early and showing no waveform
 
