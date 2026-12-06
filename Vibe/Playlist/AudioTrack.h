@@ -31,7 +31,7 @@ NS_ASSUME_NONNULL_BEGIN
 // The likeliest detected tempo. 0 means not yet analyzed or undetectable.
 - (float)detectedBPM;
 
-// The tempo the user picked for this row, from detectedTempos. 0 means none.
+// The tempo the user picked for this row from the Tempo menu. 0 means none.
 // It lasts as long as the row.
 @property(atomic, assign) float chosenBPM;
 
@@ -40,8 +40,12 @@ NS_ASSUME_NONNULL_BEGIN
 // against bpm and key sees one snapshot.
 - (nullable AudioTrackMetadata *)rowTagMetadata;
 
-// The tempo to act on: chosenBPM when picked, else rowTagMetadata.bpm when
-// tagged, else detectedBPM, else 0. The single home of that precedence. Not
+// The tempo with no pick: rowTagMetadata.bpm when tagged, else detectedBPM,
+// else 0. The Tempo menu's Automatic shows it.
+- (float)automaticBPM;
+
+// The tempo to act on: chosenBPM when picked, else automaticBPM. The single
+// home of that precedence. Not
 // pitch-adjusted: a caller wanting the tempo as heard scales it by the
 // varispeed rate.
 - (float)bpm;

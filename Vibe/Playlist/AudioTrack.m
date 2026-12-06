@@ -201,13 +201,14 @@
     return self.detectedTempos.firstObject.floatValue;
 }
 
-- (float)bpm {
-    float chosen = self.chosenBPM;
-    if (chosen > 0) {
-        return chosen;
-    }
+- (float)automaticBPM {
     float tagged = self.rowTagMetadata.bpm;
     return tagged > 0 ? tagged : self.detectedBPM;
+}
+
+- (float)bpm {
+    float chosen = self.chosenBPM;
+    return chosen > 0 ? chosen : self.automaticBPM;
 }
 
 - (VibeMusicalKey)key {

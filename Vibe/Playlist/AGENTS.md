@@ -26,7 +26,7 @@ The analyzers are vibe-libs' `audio/Analysis`, which has its own `AGENTS.md`. Th
 
 **Results land on every row sounding the window.** They travel in `CodableAudioWaveform.results` and arrive through `audioWaveformCache:didLoadResults:forTrack:`. They land in the transient `AudioTrack.detectedTempos` and `.detectedKey`. A cue row is analyzed over its own window, so a mix gets a tempo and key per track. A receiver stamps every row whose `sourceKey` is the delivered track's (`VibePlaylist.stampTracksSounding:usingBlock:`), never just the current one (root `AGENTS.md`, async deliveries).
 
-**The row holds every tempo the analysis found, and the user may pick one** (root `AGENTS.md`). `detectedBPM` is the likeliest. On the mac the row menu's Tempo submenu lists `detectedTempos`, and a pick sets `chosenBPM` on every row sounding that window. The pick lasts as long as the row.
+**The row holds every tempo the analysis found, and the user may pick one** (root `AGENTS.md`). `detectedBPM` is the likeliest. On the mac a Tempo menu sits in the row menu and on the header's BPM readout. `PlaylistController.fillTempoMenu:` builds both. It lists Automatic with `automaticBPM`, then its half and its double, then the rest of `detectedTempos`. A pick sets `chosenBPM` on every row sounding that window. The pick lasts as long as the row.
 
 **A whole file's tag beats analysis, and a cue row's never does** (root `AGENTS.md`). `AudioTrack.rowTagMetadata` is nil for a windowed row. `AudioTrackMetadata.bpm` reads TagLib's PropertyMap "BPM": ID3 TBPM, MP4 tmpo, and Vorbis BPM. `AudioTrackMetadata.key` reads "INITIALKEY": ID3 TKEY and Vorbis or FLAC INITIALKEY. It falls back to the MP4 freeform atom "initialkey". It is parsed through `VibeMusicalKeyFromString`.
 

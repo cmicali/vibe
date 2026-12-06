@@ -28,7 +28,7 @@ static NSString *VibeScanJSONForDictionary(NSDictionary *reply) {
 // success or the error-reply JSON. The timing splits decode from analysis, so
 // one pass reports both accuracy and cost.
 static NSString *VibeScanDecode(NSString *rawPath, AudioWaveformObserver *observer,
-                                id<AudioWaveformSink> __strong *outSink, NSNumber *__strong *outResult,
+                                id<AudioWaveformSink> __strong *outSink, id __strong *outResult,
                                 NSDictionary *__strong *outTiming) {
     NSString *path = rawPath.stringByExpandingTildeInPath;
     NSError *error = nil;
@@ -97,15 +97,17 @@ static NSString *VibeScanDecode(NSString *rawPath, AudioWaveformObserver *observ
 NSString *VibeDebugBPMScanJSON(NSString *rawPath) {
     @autoreleasepool {
         id<AudioWaveformSink> sink = nil;
-        NSNumber *bpm = nil;
+        id result = nil;
         NSDictionary *timing = nil;
-        NSString *errorJSON = VibeScanDecode(rawPath, AudioBPMAnalyzer.waveformObserver, &sink, &bpm, &timing);
+        NSString *errorJSON = VibeScanDecode(rawPath, AudioBPMAnalyzer.waveformObserver, &sink, &result, &timing);
         if (errorJSON) {
             return errorJSON;
         }
+        NSArray<NSNumber *> *tempos = [AudioBPMAnalyzer temposInResults:@{AudioBPMAnalyzer.waveformObserver.identifier: result ?: @[]}];
         return VibeScanJSONForDictionary(@{
             @"ok": @YES,
-            @"bpm": bpm,
+            @"bpm": tempos.firstObject ?: @0,
+            @"tempos": tempos,
             @"timing": timing,
         });
     }
@@ -114,13 +116,13 @@ NSString *VibeDebugBPMScanJSON(NSString *rawPath) {
 NSString *VibeDebugKeyScanJSON(NSString *rawPath) {
     @autoreleasepool {
         id<AudioWaveformSink> sink = nil;
-        NSNumber *result = nil;
+        id result = nil;
         NSDictionary *timing = nil;
         NSString *errorJSON = VibeScanDecode(rawPath, AudioKeyAnalyzer.waveformObserver, &sink, &result, &timing);
         if (errorJSON) {
             return errorJSON;
         }
-        VibeMusicalKey key = result.integerValue;
+        VibeMusicalKey key = [AudioKeyAnalyzer keyInResults:@{AudioKeyAnalyzer.waveformObserver.identifier: result ?: @(-1)}];
         return VibeScanJSONForDictionary(@{
             @"ok": @YES,
             @"key": VibeMusicalKeyMusicalName(key),

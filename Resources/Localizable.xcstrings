@@ -22508,7 +22508,7 @@
       "extractionState": "manual"
     },
     "menu.context.tempo": {
-      "comment": "Playlist row context menu: submenu listing the tempos the analysis found for the clicked track, likeliest first, so the user can pick another. 'Tempo' as in a song's speed in beats per minute.",
+      "comment": "Playlist row context menu and the header's BPM readout: menu offering the automatic tempo, its half and double, and the other tempos the analysis found, so the user can pick another. 'Tempo' as in a song's speed in beats per minute.",
       "localizations": {
         "bg": {
           "stringUnit": {
@@ -22693,187 +22693,559 @@
       },
       "extractionState": "manual"
     },
-    "menu.context.tempo.automatic": {
-      "comment": "Playlist row context menu, Tempo submenu: the item that drops the user's pick and shows the tempo the file's tag or the analysis gives.",
+    "menu.context.tempo.automatic_value": {
+      "comment": "Tempo menu, on a playlist row and on the header's BPM readout: the item that drops the user's pick. %@ is the tempo it gives, from the file's tag or the analysis, such as '104 BPM'.",
       "localizations": {
         "bg": {
           "stringUnit": {
             "state": "translated",
-            "value": "Автоматично"
+            "value": "Автоматично (%@)"
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automaticky"
+            "value": "Automaticky (%@)"
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatisk"
+            "value": "Automatisk (%@)"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatisch"
+            "value": "Automatisch (%@)"
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Αυτόματο"
+            "value": "Αυτόματο (%@)"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatic"
+            "value": "Automatic (%@)"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automático"
+            "value": "Automático (%@)"
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automaattinen"
+            "value": "Automaattinen (%@)"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatique"
+            "value": "Automatique (%@)"
           }
         },
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatski"
+            "value": "Automatski (%@)"
           }
         },
         "hu": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatikus"
+            "value": "Automatikus (%@)"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Otomatis"
+            "value": "Otomatis (%@)"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatico"
+            "value": "Automatico (%@)"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "自動"
+            "value": "自動（%@）"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "자동"
+            "value": "자동 (%@)"
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatisk"
+            "value": "Automatisk (%@)"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatisch"
+            "value": "Automatisch (%@)"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatycznie"
+            "value": "Automatycznie (%@)"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automático"
+            "value": "Automático (%@)"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automático"
+            "value": "Automático (%@)"
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automat"
+            "value": "Automat (%@)"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Автоматически"
+            "value": "Автоматически (%@)"
           }
         },
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automaticky"
+            "value": "Automaticky (%@)"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatiskt"
+            "value": "Automatiskt (%@)"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "อัตโนมัติ"
+            "value": "อัตโนมัติ (%@)"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Otomatik"
+            "value": "Otomatik (%@)"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Автоматично"
+            "value": "Автоматично (%@)"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tự động"
+            "value": "Tự động (%@)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "自动"
+            "value": "自动（%@）"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "自動"
+            "value": "自動（%@）"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "menu.context.tempo.double_time": {
+      "comment": "Tempo menu: twice the automatic tempo. %@ is a tempo such as '208 BPM'. 'Double-time' is the DJ term for a beat counted at twice the speed.",
+      "localizations": {
+        "bg": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (двоен темп)"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (dvojnásobné tempo)"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (dobbelt tempo)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (doppeltes Tempo)"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (διπλό τέμπο)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (Double-time)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (doble tiempo)"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (tuplatempo)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (double tempo)"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (dvostruki tempo)"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (dupla tempó)"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (tempo ganda)"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (doppio tempo)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（ダブルタイム）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (더블 타임)"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (dobbelt tempo)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (dubbele tempo)"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (podwójne tempo)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (tempo dobrado)"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (tempo duplo)"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (tempo dublu)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (двойной темп)"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (dvojnásobné tempo)"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (dubbeltempo)"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (เทมโปสองเท่า)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (çift tempo)"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (подвійний темп)"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (gấp đôi tempo)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（倍速）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（倍速）"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "menu.context.tempo.half_time": {
+      "comment": "Tempo menu: half the automatic tempo. %@ is a tempo such as '52 BPM'. 'Half-time' is the DJ term for a beat counted at half speed.",
+      "localizations": {
+        "bg": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (половин темп)"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (poloviční tempo)"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (halvt tempo)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (halbes Tempo)"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (μισό τέμπο)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (Half-time)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (medio tiempo)"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (puolitempo)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (demi-tempo)"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (pola tempa)"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (fél tempó)"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (setengah tempo)"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (metà tempo)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（ハーフタイム）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (하프 타임)"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (halv tempo)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (halve tempo)"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (połowa tempa)"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (meio tempo)"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (meio tempo)"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (jumătate de tempo)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (половинный темп)"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (polovičné tempo)"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (halvtempo)"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (ครึ่งเทมโป)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (yarım tempo)"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (половинний темп)"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (nửa tempo)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（半速）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（半速）"
           }
         }
       },

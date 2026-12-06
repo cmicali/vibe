@@ -117,6 +117,12 @@
                                                        target:self
                                                    identifier:kVibeMenuConvertToFLAC]];
     contentView.menu = contextMenu;
+
+    // The row menu's Tempo menu, for the track the header shows.
+    NSMenu *tempoMenu = [[NSMenu alloc] initWithTitle:STR_MENU_TEMPO];
+    tempoMenu.delegate = self;
+    tempoMenu.autoenablesItems = NO;
+    content.bpmTextField.menu = tempoMenu;
 }
 
 // The masks keep both frames through a drag; these compute them outright.

@@ -14,9 +14,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface PlaylistController (Debug)
 // The row menu's Tempo submenu as a right-click on `row` builds it, without
-// opening a menu: {hidden, items: [{title, state}]}. With `item` at or above
-// 0, that submenu item is then sent its action, as a click would.
-- (nullable NSDictionary *)debugTempoMenuForRow:(NSUInteger)row pressingItem:(NSInteger)item;
+// opening a menu. Its items act on that row. nil when there is no such row.
+- (nullable NSMenu *)debugTempoMenuForRow:(NSUInteger)row;
 @end
 
 NS_ASSUME_NONNULL_END

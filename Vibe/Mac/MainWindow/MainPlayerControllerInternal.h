@@ -58,6 +58,9 @@ NS_ASSUME_NONNULL_BEGIN
     BOOL                        _emptyStateSuppressed;
     BOOL                        _folderArtRefreshScheduled;
     TransportKeyMonitor*        _keyMonitor;
+    // The track the BPM readout's Tempo menu opened for. A pick lands on it
+    // even if the track changed while the menu was open.
+    __weak AudioTrack*          _tempoMenuTrack;
 }
 
 @property (readwrite, strong) OutputDevicesMenuController *devicesMenuController;

@@ -178,8 +178,10 @@ static inline NSString *VibeAppName(void) {
 #pragma mark - Context menus
 
 #define STR_MENU_SHOW_IN_FINDER NSLS(@"menu.context.show_in_finder", @"Show in Finder", @"File menu and context menu item: reveals the track's file in the Finder. Matches the Finder's own wording.")
-#define STR_MENU_TEMPO          NSLS(@"menu.context.tempo",          @"Tempo",          @"Playlist row context menu: submenu listing the tempos the analysis found for the clicked track, likeliest first, so the user can pick another. 'Tempo' as in a song's speed in beats per minute.")
-#define STR_MENU_TEMPO_AUTOMATIC NSLS(@"menu.context.tempo.automatic", @"Automatic",   @"Playlist row context menu, Tempo submenu: the item that drops the user's pick and shows the tempo the file's tag or the analysis gives.")
+#define STR_MENU_TEMPO          NSLS(@"menu.context.tempo",          @"Tempo",          @"Playlist row context menu and the header's BPM readout: menu offering the automatic tempo, its half and double, and the other tempos the analysis found, so the user can pick another. 'Tempo' as in a song's speed in beats per minute.")
+#define STR_MENU_TEMPO_AUTOMATIC_VALUE NSLS(@"menu.context.tempo.automatic_value", @"Automatic (%@)", @"Tempo menu, on a playlist row and on the header's BPM readout: the item that drops the user's pick. %@ is the tempo it gives, from the file's tag or the analysis, such as '104 BPM'.")
+#define STR_MENU_TEMPO_HALF_TIME NSLS(@"menu.context.tempo.half_time", @"%@ (Half-time)", @"Tempo menu: half the automatic tempo. %@ is a tempo such as '52 BPM'. 'Half-time' is the DJ term for a beat counted at half speed.")
+#define STR_MENU_TEMPO_DOUBLE_TIME NSLS(@"menu.context.tempo.double_time", @"%@ (Double-time)", @"Tempo menu: twice the automatic tempo. %@ is a tempo such as '208 BPM'. 'Double-time' is the DJ term for a beat counted at twice the speed.")
 
 #pragma mark - Waveform styles
 

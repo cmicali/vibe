@@ -156,6 +156,10 @@ enum { kDecimalMaxFractionDigits = 3 };
     return [NSString stringWithFormat:STR_LABEL_BPM, [self decimalString:bpm fractionDigits:1]];
 }
 
+- (NSString *)wholeBPMString:(double)bpm {
+    return [NSString stringWithFormat:STR_LABEL_BPM, [self decimalString:bpm fractionDigits:0]];
+}
+
 - (NSString *)infoLineFromFields:(NSArray<NSString *> *)fields {
     NSIndexSet *filled = [fields indexesOfObjectsPassingTest:^BOOL(NSString *field, NSUInteger i, BOOL *stop) {
         return field.length > 0;

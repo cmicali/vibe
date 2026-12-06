@@ -9,6 +9,7 @@
 
 #import <XCTest/XCTest.h>
 
+#import "AudioTrack.h"
 #import "PlaylistController.h"
 #import "PlaylistTableView.h"
 #import "PlaylistRowTestSupport.h"
@@ -207,6 +208,52 @@
     XCTAssertNil([items[1] stringForType:NSPasteboardTypeFileURL]);
     XCTAssertNotNil([items[2] stringForType:NSPasteboardTypeFileURL]);
     XCTAssertNotNil([items[1] stringForType:_reorderType], @"the row still reorders");
+}
+
+#pragma mark - Tempo menu
+
+// Each item's tempo, 0 for Automatic and -1 for a separator.
+static NSArray<NSNumber *> *TempoMenuValues(NSMenu *menu) {
+    NSMutableArray<NSNumber *> *values = [NSMutableArray array];
+    for (NSMenuItem *item in menu.itemArray) {
+        [values addObject:item.isSeparatorItem ? @-1.0f : @([item.representedObject floatValue])];
+    }
+    return values;
+}
+
+- (void)testTheTempoMenuLeadsWithAutomaticThenHalfAndDoubleThenTheRest {
+    AudioTrack *track = _tracks[0];
+    track.detectedTempos = @[@104.0f, @155.5f, @51.5f, @208.0f, @138.0f];
+    NSMenu *menu = [NSMenu new];
+    XCTAssertTrue([PlaylistController fillTempoMenu:menu forTrack:track target:self action:@selector(description)]);
+    NSArray *expected = @[@0.0f, @-1.0f, @52.0f, @208.0f, @-1.0f, @155.5f, @138.0f];
+    XCTAssertEqualObjects(TempoMenuValues(menu), expected);
+    XCTAssertEqual([menu itemAtIndex:0].state, NSControlStateValueOn);
+}
+
+- (void)testThePickIsChecked {
+    AudioTrack *track = _tracks[0];
+    track.detectedTempos = @[@104.0f];
+    track.chosenBPM = 52.0f;
+    NSMenu *menu = [NSMenu new];
+    [PlaylistController fillTempoMenu:menu forTrack:track target:self action:@selector(description)];
+    XCTAssertEqual([menu itemAtIndex:0].state, NSControlStateValueOff);
+    XCTAssertEqual([menu itemAtIndex:2].state, NSControlStateValueOn);
+}
+
+- (void)testAFastTempoOffersNoDouble {
+    AudioTrack *track = _tracks[0];
+    track.detectedTempos = @[@150.0f];
+    NSMenu *menu = [NSMenu new];
+    [PlaylistController fillTempoMenu:menu forTrack:track target:self action:@selector(description)];
+    NSArray *expected = @[@0.0f, @-1.0f, @75.0f];
+    XCTAssertEqualObjects(TempoMenuValues(menu), expected);
+}
+
+- (void)testNoTempoMeansNoMenu {
+    NSMenu *menu = [NSMenu new];
+    XCTAssertFalse([PlaylistController fillTempoMenu:menu forTrack:_tracks[0] target:self action:@selector(description)]);
+    XCTAssertEqual(menu.numberOfItems, 0);
 }
 
 @end

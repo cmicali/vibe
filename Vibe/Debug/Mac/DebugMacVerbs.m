@@ -18,6 +18,7 @@
 #import "PlaylistController+Debug.h"
 #import "AppTheme.h"
 #import "AudioTrack.h"
+#import "MainPlayerContentView.h"
 #import "NSView+DarkMode.h"
 
 #pragma mark Command table
@@ -162,15 +163,35 @@ NSArray<NSDictionary *> *VibeDebugCommandTable(void) {
             VibeDebugCmd(@"select_rows all|none|<row|current> [row|current ...]", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
                 return VibeSelectPlaylistRows(controller, tokens);
             }),
-            // The row menu's Tempo submenu, built as a right-click builds
-            // it, so no real menu blocks the channel. An item index presses it.
-            VibeDebugCmd(@"row_tempo_menu <row> [item]", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
-                if (tokens.count < 2 || tokens.count > 3) return VibeErrorJSON(@"usage: row_tempo_menu <row> [item]");
+            // A Tempo menu, built as a right-click builds it, so no real menu
+            // blocks the channel: a row's, or the header BPM readout's. An item
+            // index presses it, and the reply is the menu rebuilt after.
+            VibeDebugCmd(@"tempo_menu <row|header> [item]", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
+                if (tokens.count < 2 || tokens.count > 3) return VibeErrorJSON(@"usage: tempo_menu <row|header> [item]");
+                BOOL header = [tokens[1] isEqualToString:@"header"];
                 NSInteger row = tokens[1].integerValue;
+                NSMenu *(^build)(void) = ^NSMenu *{
+                    if (header) {
+                        NSMenu *menu = controller.playerContentView.bpmTextField.menu;
+                        [controller menuNeedsUpdate:menu];
+                        return menu;
+                    }
+                    return row >= 0 ? [controller.playlistController debugTempoMenuForRow:(NSUInteger)row] : nil;
+                };
+                NSMenu *menu = build();
+                if (!menu) return VibeErrorJSON(@"no row %@", tokens[1]);
                 NSInteger item = tokens.count == 3 ? tokens[2].integerValue : -1;
-                NSDictionary *menu = row >= 0 ? [controller.playlistController debugTempoMenuForRow:(NSUInteger)row
-                                                                                       pressingItem:item] : nil;
-                return menu ? VibeJSONString(menu) : VibeErrorJSON(@"no row %@", tokens[1]);
+                if (item >= 0 && item < menu.numberOfItems && [menu itemAtIndex:item].action) {
+                    NSMenuItem *pressed = [menu itemAtIndex:item];
+                    [NSApp sendAction:pressed.action to:pressed.target from:pressed];
+                    menu = build();
+                }
+                NSMutableArray *items = [NSMutableArray array];
+                for (NSMenuItem *menuItem in menu.itemArray) {
+                    [items addObject:@{@"title": menuItem.isSeparatorItem ? @"-" : menuItem.title,
+                                       @"state": @(menuItem.state)}];
+                }
+                return VibeJSONString(@{@"shown": @(menu.numberOfItems > 0), @"items": items});
             }),
             VibeDebugCmd(@"remove_selected", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
                 if (tokens.count != 1) return VibeErrorJSON(@"usage: remove_selected");
