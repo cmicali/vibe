@@ -7,6 +7,29 @@
 <link>https://vibeplayer.app/</link>
 <language>en</language>
 <item>
+<title>Vibe 1.18-beta1</title>
+<pubDate>Sun, 06 Dec 2026 23:42:08 +0000</pubDate>
+<sparkle:version>325</sparkle:version>
+<sparkle:shortVersionString>1.18-beta1</sparkle:shortVersionString>
+<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+<sparkle:channel>beta</sparkle:channel>
+<description sparkle:format="markdown"><![CDATA[
+* Added WavPack, Monkey's Audio, DSD (DSF) and AIFF-C playback
+* Added a Tempo menu to the playlist's right-click menu and the BPM readout, to pick half-time, double-time, or another detected tempo
+* Changed a theme's Symbol artwork to draw the app icon's waveform
+* Improved tempo detection across genres, most of all for music below 100 BPM
+* Improved tempo detection for hip-hop, R&B, drum and bass, and house, using the file's genre
+* Improved how quickly a folder starts playing when you open it
+* Improved playlist rows to show the filename when a song has an artist tag but no title
+* Improved caches to keep each song's tags, art and waveform when its drive is renamed or the file moves
+* Fixed MP3s with a damaged stretch stopping early and showing no waveform
+* Fixed a cloud file's tags and waveform showing an older version after it downloads
+* After this update, Vibe reads each song's tags and waveform again the first time it shows them
+* Beta: Settings > Advanced > Tempo report saves the tempos found in a folder of songs. Sending one helps improve tempo detection
+]]></description>
+<enclosure url="https://github.com/cmicali/vibe/releases/download/v1.18-beta1/Vibe-macOS-arm64-1.18-beta1.zip" length="9149345" type="application/octet-stream" sparkle:edSignature="u6hfNXsu4JrMOYK/IiWY2mWzHUlka1o/m29ba+FTxCIIPwLyFv+zMINkgfOYtPp5HG1ECTXYqzMfYLEvYwaFDg=="/>
+</item>
+<item>
 <title>Vibe 1.17</title>
 <pubDate>Tue, 20 Oct 2026 19:37:41 +0000</pubDate>
 <sparkle:version>323</sparkle:version>
