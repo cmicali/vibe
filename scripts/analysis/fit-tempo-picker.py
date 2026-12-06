@@ -23,7 +23,10 @@ is a right answer.
 
 3. Fit and score:
 
-       scripts/analysis/fit-tempo-picker.py fit gs.json gtzan.json groove.json ...
+       scripts/analysis/fit-tempo-picker.py fit --group-weight hiphop=6 gs.json gtzan.json groove.json ...
+
+   The shipped weights train on GTZAN's hip-hop six times over, which fixes
+   boom-bap read at double for a little dance music.
 
    It scores each corpus with weights fitted on the others, then prints the
    weights fitted on all of them as the C array to paste. Accuracy here is
@@ -81,16 +84,19 @@ def collect(args):
     print(f"{len(rows)} tracks, {sum(1 for r in rows if r['candidates'])} with candidates -> {args.out}")
 
 
-def tracks_of(path):
-    out = []
+def tracks_of(path, group_weights=None):
+    """The scored tracks, and the tracks to train on: a track of a weighted
+    group is repeated that many times there."""
+    scored, training = [], []
     for r in json.loads(Path(path).read_text()):
         c = np.array(r["candidates"]) if r["candidates"] else None
         if c is None:
-            out.append(None)
+            scored.append(None)
             continue
         hit = np.abs(c[:, 0] - r["reference"]) <= TOLERANCE * r["reference"]
-        out.append((c[:, 1:], hit))
-    return out
+        scored.append((c[:, 1:], hit))
+        training += [(c[:, 1:], hit)] * (group_weights or {}).get(r["group"], 1)
+    return scored, training
 
 
 def train(tracks, iters=1500, lr=0.05):
@@ -125,13 +131,15 @@ def accuracy(tracks, weights):
 
 
 def fit(args):
-    corpora = {Path(p).stem: tracks_of(p) for p in args.features}
+    group_weights = {g: int(n) for g, n in (w.split("=") for w in args.group_weight)}
+    loaded = {Path(p).stem: tracks_of(p, group_weights) for p in args.features}
+    corpora = {name: scored for name, (scored, _) in loaded.items()}
     if len(corpora) > 1:
         print(f"{'held out':<14}{'tracks':>8}{'Accuracy1':>11}")
         for held in corpora:
-            weights = train([t for name, ts in corpora.items() if name != held for t in ts])
+            weights = train([t for name, (_, ts) in loaded.items() if name != held for t in ts])
             print(f"{held:<14}{len(corpora[held]):>8}{accuracy(corpora[held], weights):>11.1%}")
-    weights = train([t for ts in corpora.values() for t in ts])
+    weights = train([t for _, ts in loaded.values() for t in ts])
     print("\nFitted on all of them:")
     for name, ts in corpora.items():
         print(f"  {name:<12}{accuracy(ts, weights):.1%}")
@@ -149,6 +157,8 @@ def main():
     c.add_argument("out", type=Path)
     f = sub.add_parser("fit", help="fit and score the weights over collected corpora")
     f.add_argument("features", nargs="+")
+    f.add_argument("--group-weight", action="append", default=[], metavar="GROUP=N",
+                   help="train on each track of GROUP N times, such as hiphop=6 for GTZAN's hip-hop")
     args = parser.parse_args()
     collect(args) if args.command == "collect" else fit(args)
 

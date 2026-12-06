@@ -37,7 +37,9 @@
 
 **The envelope's hop is 512 samples**, half the FFTs of the 256 hop before it. With the weights refitted, it scored 16 tracks better over the seven corpora. BRID lost 7 of its 93. The tempo pass costs half the instructions it did.
 
-**The analyzer ranks every tempo it weighed** (`finishRanked`). The mac's row menu offers them.
+**The analyzer ranks every tempo it weighed** (`finishRanked`). The mac's Tempo menu offers them, after the automatic tempo's half and double.
+
+**The fit counts hip-hop six times** (`--group-weight hiphop=6`). That is GTZAN's hip-hop tracks and Groove's hip-hop drum tracks. Counted once, boom-bap near 90 BPM read at double. A private check scored 226 '90s hip-hop and R&B tracks against songbpm.com, with the file's tag standing in where songbpm was an octave off. The fit never saw them. Accuracy1 rose from 78.8% to 86.3%. Held out, GiantSteps lost 0.7 points and Ballroom 1.2. songbpm.com doubles many tracks itself, so check its answer against the tag before scoring against it.
 
 ## Refitting the weights
 
