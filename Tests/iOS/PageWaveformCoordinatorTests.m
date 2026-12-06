@@ -324,7 +324,7 @@ static AudioTrack *VibeCueRow(NSUInteger start, NSUInteger end) {
     id<AudioWaveformCacheDelegate> coordinator = (id<AudioWaveformCacheDelegate>)_coordinator;
     NSString *tempo = AudioBPMAnalyzer.waveformObserver.identifier;
     NSString *key = AudioKeyAnalyzer.waveformObserver.identifier;
-    NSDictionary *first = @{tempo: @0.0f, key: @9}, *second = @{tempo: @128.0f};
+    NSDictionary *first = @{tempo: @[], key: @9}, *second = @{tempo: @[@128.0f]};
     [coordinator audioWaveformCache:(AudioWaveformCache *)_cache didLoadResults:first forTrack:_tracks[4]];
     [coordinator audioWaveformCache:(AudioWaveformCache *)_cache didLoadResults:second forTrack:_tracks[5]];
     XCTAssertEqualObjects(_delegate.analysisURLs, (@[_tracks[4].url, _tracks[5].url]));

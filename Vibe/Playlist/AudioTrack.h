@@ -23,18 +23,27 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (copy, readonly) NSURL *url;
 
-// The tempo from the waveform decode pass; 0 means not yet analyzed or
-// undetectable. Transient: the waveform cache re-delivers it on every load.
-@property(atomic, assign) float detectedBPM;
+// The tempos from the waveform decode pass, likeliest first. Empty means not
+// yet analyzed or undetectable. Transient: the waveform cache re-delivers
+// them on every load.
+@property(atomic, copy) NSArray<NSNumber *> *detectedTempos;
+
+// The likeliest detected tempo. 0 means not yet analyzed or undetectable.
+- (float)detectedBPM;
+
+// The tempo the user picked for this row, from detectedTempos. 0 means none.
+// It lasts as long as the row.
+@property(atomic, assign) float chosenBPM;
 
 // The metadata whose tags describe this row: nil for a windowed row, whose
 // file's tags describe the whole image. One read, so a caller comparing tags
 // against bpm and key sees one snapshot.
 - (nullable AudioTrackMetadata *)rowTagMetadata;
 
-// The tempo to act on: rowTagMetadata.bpm when tagged, else detectedBPM, else
-// 0 — the single home of the tag-over-analysis precedence. Not pitch-adjusted:
-// a caller wanting the tempo as heard scales it by the varispeed rate.
+// The tempo to act on: chosenBPM when picked, else rowTagMetadata.bpm when
+// tagged, else detectedBPM, else 0. The single home of that precedence. Not
+// pitch-adjusted: a caller wanting the tempo as heard scales it by the
+// varispeed rate.
 - (float)bpm;
 
 // The musical key from the waveform decode pass; VibeMusicalKeyNone means not

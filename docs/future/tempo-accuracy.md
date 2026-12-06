@@ -35,6 +35,10 @@
 
 **A comb peak at the range's edge no longer refuses the track.** It falls back to the strongest local maximum. That gained 1.4 points across the corpora. Groove and GuitarSet lost the most to it.
 
+**The envelope's hop is 512 samples**, half the FFTs of the 256 hop before it. With the weights refitted, it scored 16 tracks better over the seven corpora. BRID lost 7 of its 93. The tempo pass costs half the instructions it did.
+
+**The analyzer ranks every tempo it weighed** (`finishRanked`). The mac's row menu offers them.
+
 ## Refitting the weights
 
 `scripts/analysis/fit-tempo-picker.py` refits them. Its docstring has the steps. A Debug build prints each candidate's features, the script collects them per corpus, and then it fits and scores them. The features are defined only in the analyzer, so the script never has to match them.

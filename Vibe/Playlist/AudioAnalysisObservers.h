@@ -15,11 +15,13 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface AudioBPMAnalyzer (WaveformObserver) <AudioWaveformSink>
 
-// Identified as "bpm". Its result is the tempo, an NSNumber.
+// Identified as "tempos". Its result is finishRanked's, an array of
+// NSNumber tempos, likeliest first.
 @property (class, readonly) AudioWaveformObserver *waveformObserver;
 
-// The tempo in a decode's results, or 0 when it is absent or undetectable.
-+ (float)tempoInResults:(NSDictionary<NSString *, id> *)results;
+// The tempos in a decode's results, likeliest first. Empty when they are
+// absent or undetectable.
++ (NSArray<NSNumber *> *)temposInResults:(NSDictionary<NSString *, id> *)results;
 
 @end
 

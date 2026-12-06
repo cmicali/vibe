@@ -198,11 +198,12 @@ NSArray<NSDictionary *> *VibeDebugAudioVerbs(void) {
                 // client wait, hence the 60s clientTimeout.
                 [surface.debugWaveformCache cacheWaveformForTrack:[AudioTrack withURL:[NSURL fileURLWithPath:path]]
                                                        completion:^(BOOL ok, BOOL wasCached, NSDictionary *results) {
-                    float bpm = [AudioBPMAnalyzer tempoInResults:results];
+                    NSArray<NSNumber *> *tempos = [AudioBPMAnalyzer temposInResults:results];
+                    float bpm = tempos.firstObject.floatValue;
                     VibeMusicalKey key = [AudioKeyAnalyzer keyInResults:results];
                     NSDictionary *timing = [AudioLoadTiming newestJSONForPath:path];
                     NSMutableDictionary *body = [@{@"ok": @YES, @"path": path, @"wasCached": @(wasCached),
-                                                   @"bpm": @(bpm), @"key": VibeMusicalKeyMusicalName(key),
+                                                   @"bpm": @(bpm), @"tempos": tempos, @"key": VibeMusicalKeyMusicalName(key),
                                                    @"camelot": VibeMusicalKeyCamelotName(key)} mutableCopy];
                     if (timing && !wasCached) {
                         body[@"timing"] = timing;
@@ -237,7 +238,7 @@ NSArray<NSDictionary *> *VibeDebugAudioVerbs(void) {
                     NSMutableDictionary *reply = [dump mutableCopy];
                     NSDictionary *results = reply[@"results"];
                     [reply removeObjectForKey:@"results"];
-                    reply[@"bpm"] = @([AudioBPMAnalyzer tempoInResults:results]);
+                    reply[@"bpm"] = @([AudioBPMAnalyzer temposInResults:results].firstObject.floatValue);
                     reply[@"key"] = @([AudioKeyAnalyzer keyInResults:results]);
                     VibeWriteDebugResponse(commandId, dump ? VibeJSONString(reply)
                             : VibeErrorJSON(@"waveform decode failed for '%@'", path));

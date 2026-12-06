@@ -15,6 +15,7 @@
 #if DEBUG
 
 #import "NowPlayingController+Debug.h"
+#import "PlaylistController+Debug.h"
 #import "AppTheme.h"
 #import "AudioTrack.h"
 #import "NSView+DarkMode.h"
@@ -160,6 +161,16 @@ NSArray<NSDictionary *> *VibeDebugCommandTable(void) {
             }),
             VibeDebugCmd(@"select_rows all|none|<row|current> [row|current ...]", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
                 return VibeSelectPlaylistRows(controller, tokens);
+            }),
+            // The row menu's Tempo submenu, built as a right-click builds
+            // it, so no real menu blocks the channel. An item index presses it.
+            VibeDebugCmd(@"row_tempo_menu <row> [item]", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
+                if (tokens.count < 2 || tokens.count > 3) return VibeErrorJSON(@"usage: row_tempo_menu <row> [item]");
+                NSInteger row = tokens[1].integerValue;
+                NSInteger item = tokens.count == 3 ? tokens[2].integerValue : -1;
+                NSDictionary *menu = row >= 0 ? [controller.playlistController debugTempoMenuForRow:(NSUInteger)row
+                                                                                       pressingItem:item] : nil;
+                return menu ? VibeJSONString(menu) : VibeErrorJSON(@"no row %@", tokens[1]);
             }),
             VibeDebugCmd(@"remove_selected", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
                 if (tokens.count != 1) return VibeErrorJSON(@"usage: remove_selected");

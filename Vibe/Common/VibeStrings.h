@@ -178,6 +178,8 @@ static inline NSString *VibeAppName(void) {
 #pragma mark - Context menus
 
 #define STR_MENU_SHOW_IN_FINDER NSLS(@"menu.context.show_in_finder", @"Show in Finder", @"File menu and context menu item: reveals the track's file in the Finder. Matches the Finder's own wording.")
+#define STR_MENU_TEMPO          NSLS(@"menu.context.tempo",          @"Tempo",          @"Playlist row context menu: submenu listing the tempos the analysis found for the clicked track, likeliest first, so the user can pick another. 'Tempo' as in a song's speed in beats per minute.")
+#define STR_MENU_TEMPO_AUTOMATIC NSLS(@"menu.context.tempo.automatic", @"Automatic",   @"Playlist row context menu, Tempo submenu: the item that drops the user's pick and shows the tempo the file's tag or the analysis gives.")
 
 #pragma mark - Waveform styles
 

@@ -13,7 +13,7 @@
     static AudioWaveformObserver *observer;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        observer = [[AudioWaveformObserver alloc] initWithIdentifier:@"bpm"
+        observer = [[AudioWaveformObserver alloc] initWithIdentifier:@"tempos"
                 sinkFactory:^id<AudioWaveformSink>(double sampleRate, NSRange window) {
             return [[AudioBPMAnalyzer alloc] initWithSampleRate:sampleRate];
         }];
@@ -22,14 +22,22 @@
 }
 
 - (id)waveformResult {
-    return @([self finish]);
+    return [self finishRanked];
 }
 
 // A bad tempo degrades to unknown: it is no reason to drop good waveform data.
-+ (float)tempoInResults:(NSDictionary<NSString *, id> *)results {
-    id tempo = results[AudioBPMAnalyzer.waveformObserver.identifier];
-    float bpm = [tempo isKindOfClass:NSNumber.class] ? [tempo floatValue] : 0;
-    return isfinite(bpm) && bpm > 0 ? bpm : 0;
++ (NSArray<NSNumber *> *)temposInResults:(NSDictionary<NSString *, id> *)results {
+    id tempos = results[AudioBPMAnalyzer.waveformObserver.identifier];
+    if (![tempos isKindOfClass:NSArray.class]) {
+        return @[];
+    }
+    for (id tempo in tempos) {
+        float bpm = [tempo isKindOfClass:NSNumber.class] ? [tempo floatValue] : 0;
+        if (!isfinite(bpm) || bpm <= 0) {
+            return @[];
+        }
+    }
+    return tempos;
 }
 
 @end

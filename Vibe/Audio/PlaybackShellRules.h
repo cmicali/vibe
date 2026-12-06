@@ -46,10 +46,4 @@ static inline BOOL VibePlaybackConsumePendingMetadataLoad(
     return YES;
 }
 
-// Only what a waveform decode found is stamped on a row. A tempo of 0 or less
-// was not found, so the row keeps the one it had.
-static inline BOOL VibePlaybackStampsDetectedTempo(float bpm) {
-    return bpm > 0;
-}
-
 NS_ASSUME_NONNULL_END

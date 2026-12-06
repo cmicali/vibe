@@ -24,6 +24,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)thumbnailDidLoad:(NSNotification *)notification;
 - (void)folderArtDidResolve:(NSNotification *)notification;
 
+// Stamps every row sounding the track's window, a delivery's or the row
+// menu's tempo pick, then refreshes the tempo if one of them is on display.
+- (void)stampTracksSounding:(AudioTrack *)analyzed usingBlock:(void (NS_NOESCAPE ^)(AudioTrack *track))stamp;
+
 @end
 
 NS_ASSUME_NONNULL_END

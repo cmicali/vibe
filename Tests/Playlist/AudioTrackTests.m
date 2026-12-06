@@ -42,7 +42,7 @@ static void Attach(AudioTrack *track, FakeTrackMetadata *fake) {
     FakeTrackMetadata *tagged = [FakeTrackMetadata new];
     tagged.bpm = 128.0f;
     Attach(track, tagged);
-    track.detectedBPM = 90.0f;
+    track.detectedTempos = @[@90.0f];
 
     XCTAssertEqual(track.bpm, 128.0f);
 }
@@ -52,19 +52,33 @@ static void Attach(AudioTrack *track, FakeTrackMetadata *fake) {
     FakeTrackMetadata *untagged = [FakeTrackMetadata new];
     untagged.bpm = 0.0f;
     Attach(track, untagged);
-    track.detectedBPM = 174.0f;
+    track.detectedTempos = @[@174.0f];
 
     XCTAssertEqual(track.bpm, 174.0f);
 }
 
 - (void)testAnalyzedTempoIsUsedBeforeMetadataArrives {
     AudioTrack *track = TrackNamed(@"song.mp3");
-    track.detectedBPM = 120.0f;
+    track.detectedTempos = @[@120.0f];
     XCTAssertEqual(track.bpm, 120.0f);
 }
 
 - (void)testTempoIsZeroWhenNeitherSourceKnowsIt {
     XCTAssertEqual(TrackNamed(@"song.mp3").bpm, 0.0f);
+}
+
+// The user picked it, so it beats the tag the file carries, as well as the
+// analysis it was picked from.
+- (void)testAPickedTempoBeatsTheTagAndTheAnalysis {
+    AudioTrack *track = TrackNamed(@"song.mp3");
+    FakeTrackMetadata *tagged = [FakeTrackMetadata new];
+    tagged.bpm = 176.0f;
+    Attach(track, tagged);
+    track.detectedTempos = @[@176.0f, @88.0f];
+    track.chosenBPM = 88.0f;
+    XCTAssertEqual(track.bpm, 88.0f);
+    track.chosenBPM = 0;
+    XCTAssertEqual(track.bpm, 176.0f);
 }
 
 #pragma mark - Key precedence
@@ -310,7 +324,7 @@ static AudioTrack *VibeCueRow(NSUInteger start, NSUInteger end, NSString *title,
     Attach(row, tags);
     XCTAssertEqual(row.bpm, 0.0f);
     XCTAssertEqual(row.key, VibeMusicalKeyNone);
-    row.detectedBPM = 122.0f;
+    row.detectedTempos = @[@122.0f];
     row.detectedKey = 9;
     XCTAssertEqual(row.bpm, 122.0f);
     XCTAssertEqual(row.key, 9);
@@ -367,7 +381,8 @@ static AudioTrack *VibeCueRow(NSUInteger start, NSUInteger end, NSString *title,
 - (void)testReplacementAtURLCarriesDurationBPMAndKeyIntoTheRow {
     AudioTrack *outgoing = TrackNamed(@"a.wav");
     outgoing.duration = 123.5;
-    outgoing.detectedBPM = 128.0f;
+    outgoing.detectedTempos = @[@128.0f];
+    outgoing.chosenBPM = 64.0f;
     outgoing.detectedKey = 18; // F#m
 
     AudioTrack *incoming = [outgoing replacementAtURL:TrackNamed(@"a.flac").url];
@@ -375,6 +390,7 @@ static AudioTrack *VibeCueRow(NSUInteger start, NSUInteger end, NSString *title,
     XCTAssertEqualObjects(incoming.url, TrackNamed(@"a.flac").url);
     XCTAssertEqual(incoming.duration, 123.5);
     XCTAssertEqual(incoming.detectedBPM, 128.0f);
+    XCTAssertEqual(incoming.chosenBPM, 64.0f);
     XCTAssertEqual(incoming.detectedKey, 18);
 }
 

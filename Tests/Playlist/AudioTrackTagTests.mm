@@ -44,7 +44,7 @@
     AudioTrackMetadata *untagged = [self parse:VibeTagFixtureWAVInfo];
     for (AudioTrackMetadata *metadata in @[tagged, untagged]) {
         AudioTrack *track = [[AudioTrack alloc] initWithURL:_dir];
-        track.detectedBPM = 90;
+        track.detectedTempos = @[@90.0f];
         track.detectedKey = VibeMusicalKeyMake(0, NO);
         XCTAssertTrue([track installMetadataIfUnresolved:metadata]);
         BOOL isTagged = metadata == tagged;

@@ -15,18 +15,21 @@
 
 @implementation AudioAnalysisObserversTests
 
-- (void)testNonFiniteOrNegativeBPMIsCoercedToZero {
+- (void)testAnyBadTempoMakesTheListUnknown {
     NSString *tempo = AudioBPMAnalyzer.waveformObserver.identifier;
-    for (id bad in @[@((float)NAN), @((float)INFINITY), @-5.0f, @0.0f, @"128", @[@128]]) {
-        XCTAssertEqual([AudioBPMAnalyzer tempoInResults:@{tempo: bad}], 0.0f, @"bpm %@ must coerce to zero", bad);
+    for (id bad in @[@((float)NAN), @((float)INFINITY), @-5.0f, @0.0f, @"128"]) {
+        XCTAssertEqualObjects(([AudioBPMAnalyzer temposInResults:@{tempo: @[@128.0f, bad]}]), @[],
+                              @"bpm %@ must make the list unknown", bad);
     }
-    XCTAssertEqual([AudioBPMAnalyzer tempoInResults:@{tempo: @128.0f}], 128.0f);
+    XCTAssertEqualObjects([AudioBPMAnalyzer temposInResults:@{tempo: @128.0f}], @[], @"one number is not a list");
+    XCTAssertEqualObjects([AudioBPMAnalyzer temposInResults:@{}], @[]);
+    XCTAssertEqualObjects(([AudioBPMAnalyzer temposInResults:@{tempo: @[@128.0f, @64.0f]}]), (@[@128.0f, @64.0f]));
 }
 
 - (void)testAbsentKeyDecodesAsNone {
     // Not the 0 an integer decode fabricates, which is C major.
     NSString *tempo = AudioBPMAnalyzer.waveformObserver.identifier;
-    XCTAssertEqual([AudioKeyAnalyzer keyInResults:@{tempo: @120.0f}], VibeMusicalKeyNone);
+    XCTAssertEqual([AudioKeyAnalyzer keyInResults:@{tempo: @[@120.0f]}], VibeMusicalKeyNone);
     XCTAssertEqual([AudioKeyAnalyzer keyInResults:@{}], VibeMusicalKeyNone);
 }
 

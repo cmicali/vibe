@@ -41,6 +41,7 @@
         self.url = url;
         _duration = -1;
         _detectedKey = VibeMusicalKeyNone; // the zero-filled default is C major
+        _detectedTempos = @[];
         _sourceKey = url.path ?: @"";
     }
     return self;
@@ -102,7 +103,8 @@
                                                   title:_cueTitle performer:_cuePerformer
                                                   sheet:_cueSheetURL trackNumber:_cueTrackNumber];
     track.duration = self.duration;
-    track.detectedBPM = self.detectedBPM;
+    track.detectedTempos = self.detectedTempos;
+    track.chosenBPM = self.chosenBPM;
     track.detectedKey = self.detectedKey;
     return track;
 }
@@ -195,7 +197,15 @@
     return self.isWindowed ? nil : self.metadata;
 }
 
+- (float)detectedBPM {
+    return self.detectedTempos.firstObject.floatValue;
+}
+
 - (float)bpm {
+    float chosen = self.chosenBPM;
+    if (chosen > 0) {
+        return chosen;
+    }
     float tagged = self.rowTagMetadata.bpm;
     return tagged > 0 ? tagged : self.detectedBPM;
 }

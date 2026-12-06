@@ -118,6 +118,12 @@
         }
     };
 
+    self.playlistController.chooseTempoRequestHandler = ^(AudioTrack *track, float bpm) {
+        [weakControllerForPlaylist stampTracksSounding:track usingBlock:^(AudioTrack *row) {
+            row.chosenBPM = bpm;
+        }];
+    };
+
     // A move keeps the current track's identity and audio, so it never enters
     // a play funnel. This handler is the ONE undo registration point: it fires
     // for every completed move — drag, undo or redo — and registers the sets
