@@ -17,6 +17,7 @@
 #import "PlaybackShellRules.h"
 #import "SettingsRules.h"
 #import "SettingsThemesViewController.h" // the theme list's swatches
+#import "TempoReport.h" // the beta's pick log
 #import "NSView+DarkMode.h"
 #import "AppSettings.h"
 #import "AppSettings+Mac.h"
@@ -289,7 +290,15 @@
     if (!track) {
         return;
     }
-    float bpm = [sender.representedObject floatValue];
+    [self chooseTempo:[sender.representedObject floatValue] forTrack:track];
+}
+
+- (void)chooseTempo:(float)bpm forTrack:(AudioTrack *)track {
+#if DEBUG || VIBE_BETA_DEBUG
+    if (bpm > 0) {
+        [TempoReport logPickOfTempo:bpm forTrack:track];
+    }
+#endif
     [self stampTracksSounding:track usingBlock:^(AudioTrack *row) {
         row.chosenBPM = bpm;
     }];

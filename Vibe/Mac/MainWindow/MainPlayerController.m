@@ -119,9 +119,7 @@
     };
 
     self.playlistController.chooseTempoRequestHandler = ^(AudioTrack *track, float bpm) {
-        [weakControllerForPlaylist stampTracksSounding:track usingBlock:^(AudioTrack *row) {
-            row.chosenBPM = bpm;
-        }];
+        [weakControllerForPlaylist chooseTempo:bpm forTrack:track];
     };
 
     // A move keeps the current track's identity and audio, so it never enters

@@ -106,6 +106,16 @@ It is two calls because of two threads. `VibeDebugInfoSnapshot` reads on main wh
 - **The log is all of Vibe's own lines, the audio frameworks' lines at any stored level, and anyone's errors**, capped at the newest 100,000 lines. Device trouble is reported in the frameworks' lines. Without `VIBE_VERBOSE_LOGGING` (root `AGENTS.md`), Vibe's info and debug lines were never stored, and the report cannot recover them.
 - **It covers this run only.** The log store is scoped to the current process, so a user must save before quitting.
 - **The audio path** (`audioPath`) is the render chain stage by stage, from source file to output device. Settings > Advanced's Audio group and the debug channel's `dump_audio_path` read the same model.
+- **A beta or debug build adds the tempo pick log** at the end. It is `TempoReport`'s, below.
+
+## Tempo report
+
+`TempoReport` collects tempo data from beta testers' libraries, to refit the tempo picker. It compiles only under `DEBUG || VIBE_BETA_DEBUG`. Its body is empty in a stable release, so a call outside that gate fails to link. The Settings row and the pick log's call are behind the same gate.
+
+- **Settings > Advanced > Tempo report** walks a folder the user chooses. It analyzes each playable file in the background with `VibeAnalyzeFileWindow` (`Playlist/AGENTS.md`). It writes one JSON line per file. The debug channel's `tempo_report <folder>` runs it without the panels.
+- **Every Tempo menu pick is logged.** `chooseTempo:forTrack:` is the one funnel for the row menu and the BPM readout. In a beta it analyzes the row again, off main, and appends a line to `tempo-picks.jsonl` in Application Support. A pick of Automatic is not logged. The log starts over past 8 MB. Save Debug Info includes it.
+- **A line names the track for matching against public tempo databases.** It has the full path, the artist, title, album, ISRC and MusicBrainz recording id, and the genre and BPM tags. It has the analyzer's ranked tempos, the automatic tempo, and the build. It has every candidate the picker weighed, with its features (`weighedCandidates`, vibe-libs' `audio/Analysis`). A pick line adds the tempo picked. `scripts/analysis/fit-tempo-picker.py` reads both kinds of file.
+- **A cloud placeholder is never downloaded.** Its line says it was skipped, with whatever tags the metadata cache holds.
 
 ## The Dock tile
 

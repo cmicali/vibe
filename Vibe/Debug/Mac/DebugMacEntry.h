@@ -7,12 +7,6 @@
 
 #if DEBUG
 
-// C linkage, so an ObjC++ importer (DebugBPMScan.mm here) agrees with the
-// plain-ObjC files on unmangled names.
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 // Debug command channel: the Vibe binary doubles as its own CLI client.
 //
 //     .../Vibe.app/Contents/MacOS/Vibe --debug-cmd dump_state
@@ -48,9 +42,5 @@ int VibeDebugCommandClientMain(int argc, const char *argv[]);
 // The spec for verb in any table the app dispatches with. The client reads
 // its clientTimeout, so its wait derives from the table the app uses.
 NSDictionary *VibeCommandSpecForVerb(NSString *verb);
-
-#ifdef __cplusplus
-}
-#endif
 
 #endif

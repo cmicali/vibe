@@ -11,6 +11,7 @@
 #import "MainPlayerController+Settings.h"
 #import "MainPlayerController+Playlist.h"
 #import "DebugInfo.h"
+#import "TempoReport.h"
 
 #if DEBUG
 
@@ -40,6 +41,25 @@ NSArray<NSDictionary *> *VibeDebugCommandTable(void) {
                         @"bytes": @([text lengthOfBytesUsingEncoding:NSUTF8StringEncoding]), @"text": text,
                     }));
                 });
+                return nil;
+            }),
+            // Settings > Advanced > Tempo report without its panels. The folder
+            // must be one the app may read. The reply carries the report's lines.
+            VibeDebugCmd(@"tempo_report <folder>", 600, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
+                if (tokens.count != 2) {
+                    return VibeJSONString(@{@"error": @"usage: tempo_report <folder>"});
+                }
+                NSURL *folder = [NSURL fileURLWithPath:tokens[1].stringByExpandingTildeInPath isDirectory:YES];
+                NSURL *output = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:
+                        [NSString stringWithFormat:@"tempo-report-%@.jsonl", NSUUID.UUID.UUIDString]]];
+                [TempoReport writeReportOfFolder:folder toURL:output metadataCache:controller.metadataCache
+                                        progress:^(int64_t done, int64_t total) {}
+                                      completion:^(NSError *error) {
+                    NSString *text = [NSString stringWithContentsOfURL:output encoding:NSUTF8StringEncoding error:NULL];
+                    [NSFileManager.defaultManager removeItemAtURL:output error:NULL];
+                    VibeWriteDebugResponse(commandId, VibeJSONString(error ? @{@"error": error.localizedDescription}
+                                                                           : @{@"ok": @YES, @"text": text ?: @""}));
+                }];
                 return nil;
             }),
             VibeDebugCmd(@"dump_now_playing_artwork", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {

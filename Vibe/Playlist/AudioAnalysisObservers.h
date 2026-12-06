@@ -36,4 +36,19 @@ NS_ASSUME_NONNULL_BEGIN
 
 @end
 
+// One window of a local file through one sink of `observer`, finished on the
+// calling thread. It decodes as the waveform loader does, so the result is
+// what an in-app load detects. The window is in CD frames, as AudioTrack's
+// is, and an end of 0 runs to the file's end. outResult takes the sink's
+// result, and outSink the sink, for an analyzer's reports after its finish.
+// outTiming splits the decode from the analysis. NO with `error` set when the
+// file does not open or read. TRAP: a read of a cloud placeholder waits for
+// the provider to download it, so a caller asks PlaceholderFiles first.
+FOUNDATION_EXPORT BOOL VibeAnalyzeFileWindow(NSURL *url, NSUInteger cueStart, NSUInteger cueEnd,
+                                             AudioWaveformObserver *observer,
+                                             id _Nullable __strong *_Nonnull outResult,
+                                             id<AudioWaveformSink> _Nullable __strong *_Nullable outSink,
+                                             NSDictionary<NSString *, NSNumber *> *_Nullable __strong *_Nullable outTiming,
+                                             NSError *_Nullable __autoreleasing *_Nullable error);
+
 NS_ASSUME_NONNULL_END

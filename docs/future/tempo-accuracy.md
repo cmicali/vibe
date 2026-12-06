@@ -45,7 +45,7 @@
 
 ## Refitting the weights
 
-`scripts/analysis/fit-tempo-picker.py` refits them. Its docstring has the steps. A Debug build prints each candidate's features, the script collects them per corpus, and then it fits and scores them. The features are defined only in the analyzer, so the script never has to match them.
+`scripts/analysis/fit-tempo-picker.py` refits them. Its docstring has the steps. A Debug build's `scan_bpm` reply carries each candidate's features. The script collects them per corpus, and then it fits and scores them. The features are defined only in the analyzer, so the script never has to match them.
 
 The corpora live under `~/projects/`. None is vendored. validate-tempo.py reads GiantSteps, GTZAN, Ballroom, and the Groove MIDI Dataset as published. Three more are read in GiantSteps' layout, an `audio/` folder and `annotations_v2/tempo/<name>.bpm` files:
 
@@ -56,6 +56,8 @@ The corpora live under `~/projects/`. None is vendored. validate-tempo.py reads 
 For BRID and Candombe, the tempo is the median beat interval over the middle 40 seconds, the window the analyzer scores.
 
 These are not available: SMC's host is down, Hainsworth is on request, and Extended Ballroom's audio links are dead. ACM Mirum, Harmonix, LMD Tempo, and GiantSteps MTG publish labels without audio.
+
+**Beta testers' libraries are a corpus too.** A beta build's tempo report and its pick log (`Vibe/Mac/App/AGENTS.md`) carry each track's candidates and features, so the script fits them with no audio. A pick log line is labelled by the user's pick. A report line is labelled by the file's BPM tag, which is less reliable. Each line names the track, so a label can also come from a public tempo database.
 
 ## Already tried, so not tried again
 

@@ -4,6 +4,7 @@
 //
 
 #import "DebugInfo.h"
+#import "TempoReport.h"
 #import "AppDelegate.h"
 #import "AppSettings.h"
 #import "AppSettings+Mac.h"
@@ -394,5 +395,11 @@ NSString *VibeDebugInfoText(NSDictionary<NSString *, id> *snapshot, AudioPlayer 
      dropped ? [NSString stringWithFormat:@", %lu older lines dropped", (unsigned long)dropped] : @""];
     [text appendString:[log componentsJoinedByString:@"\n"]];
     [text appendString:@"\n"];
+#if DEBUG || VIBE_BETA_DEBUG
+    NSString *picks = TempoReport.pickLogText;
+    if (picks) {
+        [text appendFormat:@"\n=== Tempo picks (tempo-picks.jsonl) ===\n%@", picks];
+    }
+#endif
     return text;
 }

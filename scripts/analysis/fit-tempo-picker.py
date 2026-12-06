@@ -7,21 +7,13 @@ features VibePickerFeatures computes, and picks the highest. The fit is a
 softmax over each track's candidates. A candidate within 4% of the annotation
 is a right answer.
 
-1. Make a Debug build print each candidate's features. In
-   AudioBPMAnalyzer.mm, right after VibePickerFeatures fills `features`, add
-   these lines for the fit only, then run `make build CONFIG=Debug`:
-
-       if (getenv("VIBE_BPM_DUMP")) {
-           fprintf(stderr, "CAND %.6f", 60.0 * fps / bestLagF);
-           for (double x : features) fprintf(stderr, " %.9g", x);
-           fprintf(stderr, "\\n");
-       }
-
-2. Collect each corpus once. Any layout validate-tempo.py reads works:
+1. Collect each corpus once with a Debug build (`make build CONFIG=Debug`).
+   Its scan_bpm reply carries every candidate's features. Any layout
+   validate-tempo.py reads works:
 
        scripts/analysis/fit-tempo-picker.py collect ~/projects/gtzan-dataset gtzan.json
 
-3. Fit and score:
+2. Fit and score:
 
        scripts/analysis/fit-tempo-picker.py fit --group-weight hiphop=6 gs.json gtzan.json groove.json ...
 
@@ -32,13 +24,16 @@ is a right answer.
    weights fitted on all of them as the C array to paste. Accuracy here is
    scored on each candidate's coarse period, before the analyzer's fine pass.
 
-Remove the print before committing. numpy is the only dependency.
+   A beta build's tempo report or tempo pick log (.jsonl) is a corpus too. A
+   line's label is the tempo the user picked, else the file's BPM tag. Lines
+   with neither are skipped. Its group is "report".
+
+numpy is the only dependency.
 """
 import argparse
 import concurrent.futures
 import importlib.util
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -65,30 +60,46 @@ def debug_binary():
 def collect(args):
     binary = debug_binary()
     items, _ = validate_tempo.load_dataset(args.dataset, "v2")
-    env = {**os.environ, "VIBE_BPM_DUMP": "1"}
 
     def run(item):
         audio, reference, group = item
         with audio.open("rb") as f:
             proc = subprocess.run([str(binary), "--debug-cmd", "scan_bpm", "-"], stdin=f,
-                                  capture_output=True, timeout=300, env=env)
-        cands = [[float(x) for x in line.split()[1:]]
-                 for line in proc.stderr.decode(errors="replace").splitlines() if line.startswith("CAND ")]
+                                  capture_output=True, timeout=300)
+        try:
+            cands = json.loads(proc.stdout).get("candidates", [])
+        except ValueError:
+            cands = []
         return {"file": audio.name, "group": group, "reference": reference, "candidates": cands}
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         rows = list(pool.map(run, items))
     if not any(r["candidates"] for r in rows):
-        sys.exit("no CAND lines: is the print from step 1 in this build?")
+        sys.exit("no candidates in any scan_bpm reply: is this a Debug build of this branch?")
     args.out.write_text(json.dumps(rows))
     print(f"{len(rows)} tracks, {sum(1 for r in rows if r['candidates'])} with candidates -> {args.out}")
+
+
+def rows_of(path):
+    """A collected corpus, or a beta build's tempo report or pick log."""
+    text = Path(path).read_text()
+    if not path.endswith(".jsonl"):
+        return json.loads(text)
+    rows = []
+    for line in text.splitlines():
+        r = json.loads(line) if line.strip() else {}
+        reference = r.get("chosen") or r.get("taggedBPM") or 0
+        if reference > 0:
+            rows.append({"file": r.get("file"), "group": "report", "reference": reference,
+                         "candidates": r.get("candidates") or []})
+    return rows
 
 
 def tracks_of(path, group_weights=None):
     """The scored tracks, and the tracks to train on: a track of a weighted
     group is repeated that many times there."""
     scored, training = [], []
-    for r in json.loads(Path(path).read_text()):
+    for r in rows_of(str(path)):
         c = np.array(r["candidates"]) if r["candidates"] else None
         if c is None:
             scored.append(None)
@@ -152,11 +163,11 @@ def fit(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
-    c = sub.add_parser("collect", help="print each candidate's features for one corpus")
+    c = sub.add_parser("collect", help="collect each candidate's features for one corpus")
     c.add_argument("dataset", type=Path)
     c.add_argument("out", type=Path)
     f = sub.add_parser("fit", help="fit and score the weights over collected corpora")
-    f.add_argument("features", nargs="+")
+    f.add_argument("features", nargs="+", help="collected corpora (.json), tempo reports or pick logs (.jsonl)")
     f.add_argument("--group-weight", action="append", default=[], metavar="GROUP=N",
                    help="train on each track of GROUP N times, such as hiphop=6 for GTZAN's hip-hop")
     args = parser.parse_args()
