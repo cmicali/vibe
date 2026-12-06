@@ -1,6 +1,6 @@
 # Future: improving tempo detection accuracy
 
-**Status: In progress.** `AudioBPMAnalyzer` scores **Accuracy1 85.0%, Accuracy2 92.3%** over the 652 scorable files of the GiantSteps tempo dataset (annotations v2). It scores **Accuracy1 60.9%, Accuracy2 81.7%** over the 998 scorable files of GTZAN. The prior center is 140 BPM and the grid exponent is 0.6. Re-measure both before acting, with `scripts/analysis/validate-tempo.py --jobs 8` and `--dataset ~/projects/gtzan-dataset`. How the analyzer works is `vibe-libs/audio/Analysis/AGENTS.md`.
+**Status: In progress.** `AudioBPMAnalyzer` scores **Accuracy1 85.0%, Accuracy2 92.3%** over the 652 scorable files of the GiantSteps tempo dataset (annotations v2). It scores **Accuracy1 60.9%, Accuracy2 81.7%** over the 998 scorable files of GTZAN, and **Accuracy1 64.5%, Accuracy2 84.5%** over 375 Groove takes. The prior center is 140 BPM and the grid exponent is 0.6. Re-measure both before acting, with `scripts/analysis/validate-tempo.py --jobs 8` and `--dataset ~/projects/gtzan-dataset`. How the analyzer works is `vibe-libs/audio/Analysis/AGENTS.md`.
 
 ## Where the error is
 
@@ -33,8 +33,12 @@ The candidates already hold the answer, so the work is a better choice among the
 
 - **Features the phase comb lacks.** Onset energy at the beat positions cannot settle 2:1, in any band. Try where the in-between onsets land against the exact half-beat, which shows swing. Try how well the accent pattern repeats every bar at each reading. Try onset density, and the low band's own periodicity.
 - **A small model.** Logistic regression or a shallow tree, with coefficients compiled into the analyzer. No Core ML and no third-party weights.
-- **More than two corpora.** Train and test on separate corpora, so the model does not fit two datasets' quirks. Ballroom, Hainsworth, ACM Mirum, and SMC are the usual extra sets. Check each license first.
+- **More than two corpora.** Train and test on separate corpora, so the model does not fit two datasets' quirks. The validator also reads Ballroom and the Groove MIDI Dataset's drum takes. SMC's host is down. Hainsworth is on request. ACM Mirum, Harmonix, and LMD Tempo publish labels without audio. Extended Ballroom's audio links are dead.
 - **Cost.** BPM detection runs on iOS too. Measure with `make bench-components` and the `timing` object of `scan_bpm`.
+
+**A first prototype is promising.** It was a per-track softmax of a linear score over ten rhythm features and three tempo terms. On Groove, today's analyzer scores 64.5%. Its hip-hop scores 30%, and 60% of it reads at double. With GiantSteps, GTZAN, and Groove all in training, five-fold cross-validation scored 86.5% on GiantSteps, 66.7% on GTZAN, and 75.2% on Groove. GTZAN's hip-hop rose from 65% to 88%.
+
+**A style missing from training costs accuracy.** With GiantSteps held out of training, it scored 78.4% there, below today's 85.0%. Off-beat hats taught by hip-hop and funk read as half time in four-on-the-floor music. Fixing the tempo terms or adding band sums did not change that. So a shipped model trains on every corpus there is, and each corpus is scored held out before it ships.
 
 **A full learned tempo model** stays a later option. It needs a spectrogram front end, a training pipeline, and weights whose license fits the App Store. Several published tempo models are research-only. `THIRD-PARTY-NOTICES.md` and vibe-libs' rules for `third_party/` apply to weights as much as to source.
 
