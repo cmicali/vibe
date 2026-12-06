@@ -1,7 +1,12 @@
-* Added mouse/trackpad scrolling and up/down keys to change the volume (when enabled)
-* Added Copy and Paste for colors and fonts in the theme editor's right-click menu
-* Added each theme's swatch to the View > Theme menu
-* Changed MP3, FLAC, WAV, AIFF and Ogg Vorbis files to always play with Vibe's own decoders
-* Moved the volume slider appearance and behavior settings from themes to Settings > Appearance
-* Improved playback of Ogg Vorbis files that also carry video or a Skeleton stream
-* Fixed 320 kbps MP3s opening slowly
+* Added WavPack, Monkey's Audio, DSD (DSF) and AIFF-C playback
+* Added a Tempo menu to the playlist's right-click menu and the BPM readout, to pick half-time, double-time, or another detected tempo
+* Changed a theme's Symbol artwork to draw the app icon's waveform
+* Improved tempo detection across genres, most of all for music below 100 BPM
+* Improved tempo detection for hip-hop, R&B, drum and bass, and house, using the file's genre
+* Improved how quickly a folder starts playing when you open it
+* Improved playlist rows to show the filename when a song has an artist tag but no title
+* Improved caches to keep each song's tags, art and waveform when its drive is renamed or the file moves
+* Fixed MP3s with a damaged stretch stopping early and showing no waveform
+* Fixed a cloud file's tags and waveform showing an older version after it downloads
+* After this update, Vibe reads each song's tags and waveform again the first time it shows them
+* Beta: Settings > Advanced > Tempo report saves the tempos found in a folder of songs. Sending one helps improve tempo detection

@@ -3,8 +3,17 @@
 * Added WavPack, Monkey's Audio, DSD (DSF) and AIFF-C playback
 * Improved tempo detection across genres, most of all for music below 100 BPM
 * Improved tempo detection for hip-hop, R&B, drum and bass, and house, using the file's genre
-* mac: Added a Tempo menu to the playlist's right-click menu and the BPM readout, to pick half-time, double-time, or another detected tempo
+* Improved caches to keep each song's tags, art and waveform when its drive is renamed or the file moves
 * Fixed MP3s with a damaged stretch stopping early and showing no waveform
+* Fixed a cloud file's tags and waveform showing an older version after it downloads
+* mac: Added a Tempo menu to the playlist's right-click menu and the BPM readout, to pick half-time, double-time, or another detected tempo
+* mac: Changed a theme's Symbol artwork to draw the app icon's waveform
+* mac: Improved how quickly a folder starts playing when you open it
+* Improved playlist rows to show the filename when a song has an artist tag but no title
+* iOS: Added a music note in track rows and the mini player for songs with no art
+* iOS: Improved the mini player's layout on iPad
+* iOS: Improved how long song titles wrap at the largest text sizes
+* iOS: Improved how smoothly the player opens and changes tracks
 
 # v1.17
 
