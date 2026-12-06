@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate Vibe's tempo detection against the GiantSteps tempo dataset.
+"""Validate Vibe's tempo detection against the GiantSteps or GTZAN tempo dataset.
 
 Runs the debug build's `scan_bpm` verb over the dataset's audio and scores the
 results with two tempo-accuracy measures:
@@ -18,6 +18,25 @@ The dataset is not vendored; point --dataset at a local clone of
 https://github.com/GiantSteps/giantsteps-tempo-dataset with audio downloaded.
 Annotations v2 (Schreiber & Müller's crowdsourced revision) are the default
 ground truth; --annotations v1 selects the original.
+
+GiantSteps is electronic dance music alone. Score tempo changes on GTZAN,
+Ballroom and Groove too. --annotations does not apply to them.
+
+GTZAN spans ten genres. Its folder holds `genres/` from the GTZAN archive
+(https://huggingface.co/datasets/marsyas/gtzan, data/genres.tar.gz) beside a
+clone of https://github.com/TempoBeatDownbeat/gtzan_tempo_beat:
+
+    scripts/analysis/validate-tempo.py --dataset ~/projects/gtzan-dataset --jobs 8
+
+Ballroom is 698 clips in eight dance styles. Its folder holds `BallroomData/`
+and `BallroomAnnotations/`, from data1.tar.gz and data2.tar.gz at
+https://mtg.upf.edu/ismir2004/contest/tempoContest/.
+
+Groove is the Magenta Groove MIDI Dataset's drum takes, each played to a click
+at a known tempo. Its folder holds `groove/` from groove-v1.0.0.zip at
+https://storage.googleapis.com/magentadata/datasets/groove/.
+
+Each prints Accuracy1 per genre or style.
 """
 
 import argparse
@@ -62,8 +81,80 @@ def parse_args():
     return p.parse_args()
 
 
+def read_reference(ann: Path):
+    """The annotated tempo, or None when the file is missing or unreadable."""
+    try:
+        reference = float(ann.read_text().strip().split()[0])
+    except (OSError, ValueError, IndexError):
+        return None
+    return reference if reference > 0 else None
+
+
+def load_gtzan(dataset: Path):
+    """Pair genres/hiphop/hiphop.00000.wav with gtzan_tempo_beat/tempo/gtzan_hiphop_00000.bpm."""
+    ann_dir = dataset / "gtzan_tempo_beat/tempo"
+    if not ann_dir.is_dir():
+        sys.exit(f"GTZAN annotations not found: expected {ann_dir}")
+    items, missing = [], 0
+    for audio in sorted((dataset / "genres").glob("*/*.wav")):
+        genre, index = audio.stem.split(".")
+        reference = read_reference(ann_dir / f"gtzan_{genre}_{index}.bpm")
+        if reference is None:
+            missing += 1
+        else:
+            items.append((audio, reference, genre))
+    return items, missing
+
+
+def load_ballroom(dataset: Path):
+    """Pair BallroomData/Jive/Media-103515.wav with BallroomAnnotations/ballroomGroundTruth/Media-103515.bpm."""
+    ann_dir = dataset / "BallroomAnnotations/ballroomGroundTruth"
+    if not ann_dir.is_dir():
+        sys.exit(f"Ballroom annotations not found: expected {ann_dir}")
+    items, missing = [], 0
+    for audio in sorted((dataset / "BallroomData").glob("*/*.wav")):
+        reference = read_reference(ann_dir / (audio.stem + ".bpm"))
+        if reference is None:
+            missing += 1
+        else:
+            items.append((audio, reference, audio.parent.name))
+    return items, missing
+
+
+def load_groove(dataset: Path):
+    """The 4/4 grooves of groove/info.csv with audio and at least 8 s, the analyzer's minimum.
+    Fills and odd meters are left out. The tempo is the one the drummer played to a click."""
+    import csv
+    items = []
+    with (dataset / "groove/info.csv").open() as f:
+        for r in csv.DictReader(f):
+            if (r["beat_type"] != "beat" or r["time_signature"] != "4-4" or not r["audio_filename"]
+                    or float(r["duration"]) < 8):
+                continue
+            items.append((dataset / "groove" / r["audio_filename"], float(r["bpm"]),
+                          r["style"].split("/")[0]))
+    return items, 0
+
+
+def dataset_kind(dataset: Path):
+    if (dataset / "groove/info.csv").is_file():
+        return "Groove"
+    if (dataset / "genres").is_dir():
+        return "GTZAN"
+    if (dataset / "BallroomData").is_dir():
+        return "Ballroom"
+    return "GiantSteps"
+
+
 def load_dataset(dataset: Path, annotations: str):
     """Pair each audio file with its reference tempo from the chosen annotations."""
+    kind = dataset_kind(dataset)
+    if kind == "GTZAN":
+        return load_gtzan(dataset)
+    if kind == "Ballroom":
+        return load_ballroom(dataset)
+    if kind == "Groove":
+        return load_groove(dataset)
     audio_dir = dataset / "audio"
     ann_dir = dataset / ("annotations_v2/tempo" if annotations == "v2" else "annotations/tempo")
     if not audio_dir.is_dir() or not ann_dir.is_dir():
@@ -74,17 +165,11 @@ def load_dataset(dataset: Path, annotations: str):
         if audio.suffix.lower() not in (".mp3", ".wav", ".flac", ".m4a"):
             continue
         # 1030011.LOFI.mp3 -> 1030011.LOFI.bpm
-        ann = ann_dir / (audio.name.rsplit(".", 1)[0] + ".bpm")
-        if not ann.is_file():
+        reference = read_reference(ann_dir / (audio.name.rsplit(".", 1)[0] + ".bpm"))
+        if reference is None:
             missing += 1
-            continue
-        try:
-            reference = float(ann.read_text().strip().split()[0])
-        except (ValueError, IndexError):
-            missing += 1
-            continue
-        if reference > 0:
-            items.append((audio, reference))
+        else:
+            items.append((audio, reference, "all"))
     return items, missing
 
 
@@ -145,27 +230,30 @@ def main():
         items = items[:args.limit]
 
     print(f"dataset:     {args.dataset}")
-    print(f"annotations: {args.annotations}  ({len(items)} files scored"
+    kind = dataset_kind(args.dataset)
+    print(f"annotations: {args.annotations if kind == 'GiantSteps' else kind}  ({len(items)} files scored"
           + (f", {missing} without audio/annotation" if missing else "") + ")")
     print(f"binary:      {binary}")
     print(f"jobs:        {args.jobs}\n", flush=True)
 
     rows, done = [], 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        futures = {pool.submit(scan, binary, audio): (audio, ref) for audio, ref in items}
+        futures = {pool.submit(scan, binary, audio): (audio, ref, group) for audio, ref, group in items}
         for future in concurrent.futures.as_completed(futures):
-            audio, reference = futures[future]
+            audio, reference, group = futures[future]
             reply = future.result()
             done += 1
             if not reply.get("ok"):
-                rows.append({"file": audio.name, "reference": reference, "detected": None,
+                rows.append({"file": audio.name, "group": group,
+                             "reference": reference, "detected": None,
                              "error": reply.get("error", "unknown")})
                 continue
             detected = float(reply.get("bpm", 0))
             acc1, acc2, factor = score(detected, reference)
             timing = reply.get("timing", {})
             rows.append({
-                "file": audio.name, "reference": reference, "detected": detected,
+                "file": audio.name, "group": group,
+                "reference": reference, "detected": detected,
                 "acc1": acc1, "acc2": acc2, "factor": factor_label(factor),
                 "error_pct": (detected - reference) / reference * 100 if detected > 0 else None,
                 "audio_seconds": timing.get("audioSeconds", 0),
@@ -212,6 +300,17 @@ def main():
         if exact:
             print(f"  |error| on Accuracy1 hits:    median {statistics.median(exact):.2f}%"
                   f"  max {max(exact):.2f}%")
+        # A GTZAN genre, a Ballroom style or a Groove style. GiantSteps has one group.
+        groups = {}
+        for r in scored:
+            groups.setdefault(r["group"], []).append(r)
+        if len(groups) > 1:
+            print(f"\n  {'group':<16}Accuracy1   doubled    halved")
+            for group, g in sorted(groups.items()):
+                doubled = sum(1 for r in g if r["factor"] == "double" and not r["acc1"])
+                halved = sum(1 for r in g if r["factor"] == "half" and not r["acc1"])
+                print(f"  {group:<16}{sum(r['acc1'] for r in g) / len(g):>9.1%}"
+                      f"{doubled / len(g):>10.1%}{halved / len(g):>10.1%}")
         audio = sum(r["audio_seconds"] for r in scored)
         decode = sum(r["decode_seconds"] for r in scored)
         analyze = sum(r["analyze_seconds"] for r in scored)
@@ -226,7 +325,7 @@ def main():
 
     if args.csv:
         import csv
-        fields = ["file", "reference", "detected", "error_pct", "acc1", "acc2", "factor",
+        fields = ["file", "group", "reference", "detected", "error_pct", "acc1", "acc2", "factor",
                   "audio_seconds", "decode_seconds", "analyze_seconds", "error"]
         with args.csv.open("w", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
