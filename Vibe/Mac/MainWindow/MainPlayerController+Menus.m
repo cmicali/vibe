@@ -6,15 +6,18 @@
 #import "MainPlayerController+Menus.h"
 #import "AppDelegate.h" // showThemeSettings:, the Edit tail's nil-targeted action
 #import "MainPlayerControllerInternal.h"
-#import "MainPlayerController+Convert.h" // the two actions the Convert item swaps between
+#import "MainPlayerController+Convert.h"
+#import "MainPlayerController+Delivery.h" // stampTracksSounding:usingBlock:, the Tempo pick // the two actions the Convert item swaps between
 #import "MainPlayerController+Settings.h"
 #import "MainPlayerController+Transport.h" // cycleRepeatMode:, the Repeat key's
 #import "MainPlayerController+Window.h" // contentWidthForSizeIdentifier:, for the Size checkmarks
 #import "MainMenuBuilder.h"
+#import "MainPlayerContentView.h" // the BPM readout, whose menu is the Tempo menu
 #import "MenuValidationRules.h"
 #import "PlaybackShellRules.h"
 #import "SettingsRules.h"
 #import "SettingsThemesViewController.h" // the theme list's swatches
+#import "TempoReport.h" // the beta's pick log
 #import "NSView+DarkMode.h"
 #import "AppSettings.h"
 #import "AppSettings+Mac.h"
@@ -239,6 +242,13 @@
 }
 
 - (void)menuNeedsUpdate:(NSMenu *)menu {
+    if (menu == self.playerContentView.bpmTextField.menu) {
+        AudioTrack *track = self.displayedTrack;
+        _tempoMenuTrack = track;
+        [PlaylistController fillTempoMenu:menu forTrack:track target:self
+                                   action:@selector(chooseDisplayedTrackTempo:)];
+        return;
+    }
     if (![menu.identifier isEqualToString:kVibeMenuThemeSubmenu]) {
         return;
     }
@@ -273,6 +283,25 @@
                                            keyEquivalent:@""];
     edit.identifier = kVibeMenuEditThemes;
     [menu addItem:edit];
+}
+
+- (IBAction)chooseDisplayedTrackTempo:(NSMenuItem *)sender {
+    AudioTrack *track = _tempoMenuTrack;
+    if (!track) {
+        return;
+    }
+    [self chooseTempo:[sender.representedObject floatValue] forTrack:track];
+}
+
+- (void)chooseTempo:(float)bpm forTrack:(AudioTrack *)track {
+#if DEBUG || VIBE_BETA_DEBUG
+    if (bpm > 0) {
+        [TempoReport logPickOfTempo:bpm forTrack:track];
+    }
+#endif
+    [self stampTracksSounding:track usingBlock:^(AudioTrack *row) {
+        row.chosenBPM = bpm;
+    }];
 }
 
 // Without this, AppKit's key-equivalent scan rebuilds the submenu through

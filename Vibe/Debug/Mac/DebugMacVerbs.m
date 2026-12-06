@@ -11,12 +11,15 @@
 #import "MainPlayerController+Settings.h"
 #import "MainPlayerController+Playlist.h"
 #import "DebugInfo.h"
+#import "TempoReport.h"
 
 #if DEBUG
 
 #import "NowPlayingController+Debug.h"
+#import "PlaylistController+Debug.h"
 #import "AppTheme.h"
 #import "AudioTrack.h"
+#import "MainPlayerContentView.h"
 #import "NSView+DarkMode.h"
 
 #pragma mark Command table
@@ -38,6 +41,25 @@ NSArray<NSDictionary *> *VibeDebugCommandTable(void) {
                         @"bytes": @([text lengthOfBytesUsingEncoding:NSUTF8StringEncoding]), @"text": text,
                     }));
                 });
+                return nil;
+            }),
+            // Settings > Advanced > Tempo report without its panels. The folder
+            // must be one the app may read. The reply carries the report's lines.
+            VibeDebugCmd(@"tempo_report <folder>", 600, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
+                if (tokens.count != 2) {
+                    return VibeJSONString(@{@"error": @"usage: tempo_report <folder>"});
+                }
+                NSURL *folder = [NSURL fileURLWithPath:tokens[1].stringByExpandingTildeInPath isDirectory:YES];
+                NSURL *output = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:
+                        [NSString stringWithFormat:@"tempo-report-%@.jsonl", NSUUID.UUID.UUIDString]]];
+                [TempoReport writeReportOfFolder:folder toURL:output metadataCache:controller.metadataCache
+                                        progress:^(int64_t done, int64_t total) {}
+                                      completion:^(NSError *error) {
+                    NSString *text = [NSString stringWithContentsOfURL:output encoding:NSUTF8StringEncoding error:NULL];
+                    [NSFileManager.defaultManager removeItemAtURL:output error:NULL];
+                    VibeWriteDebugResponse(commandId, VibeJSONString(error ? @{@"error": error.localizedDescription}
+                                                                           : @{@"ok": @YES, @"text": text ?: @""}));
+                }];
                 return nil;
             }),
             VibeDebugCmd(@"dump_now_playing_artwork", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
@@ -160,6 +182,36 @@ NSArray<NSDictionary *> *VibeDebugCommandTable(void) {
             }),
             VibeDebugCmd(@"select_rows all|none|<row|current> [row|current ...]", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
                 return VibeSelectPlaylistRows(controller, tokens);
+            }),
+            // A Tempo menu, built as a right-click builds it, so no real menu
+            // blocks the channel: a row's, or the header BPM readout's. An item
+            // index presses it, and the reply is the menu rebuilt after.
+            VibeDebugCmd(@"tempo_menu <row|header> [item]", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
+                if (tokens.count < 2 || tokens.count > 3) return VibeErrorJSON(@"usage: tempo_menu <row|header> [item]");
+                BOOL header = [tokens[1] isEqualToString:@"header"];
+                NSInteger row = tokens[1].integerValue;
+                NSMenu *(^build)(void) = ^NSMenu *{
+                    if (header) {
+                        NSMenu *menu = controller.playerContentView.bpmTextField.menu;
+                        [controller menuNeedsUpdate:menu];
+                        return menu;
+                    }
+                    return row >= 0 ? [controller.playlistController debugTempoMenuForRow:(NSUInteger)row] : nil;
+                };
+                NSMenu *menu = build();
+                if (!menu) return VibeErrorJSON(@"no row %@", tokens[1]);
+                NSInteger item = tokens.count == 3 ? tokens[2].integerValue : -1;
+                if (item >= 0 && item < menu.numberOfItems && [menu itemAtIndex:item].action) {
+                    NSMenuItem *pressed = [menu itemAtIndex:item];
+                    [NSApp sendAction:pressed.action to:pressed.target from:pressed];
+                    menu = build();
+                }
+                NSMutableArray *items = [NSMutableArray array];
+                for (NSMenuItem *menuItem in menu.itemArray) {
+                    [items addObject:@{@"title": menuItem.isSeparatorItem ? @"-" : menuItem.title,
+                                       @"state": @(menuItem.state)}];
+                }
+                return VibeJSONString(@{@"shown": @(menu.numberOfItems > 0), @"items": items});
             }),
             VibeDebugCmd(@"remove_selected", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
                 if (tokens.count != 1) return VibeErrorJSON(@"usage: remove_selected");

@@ -127,6 +127,8 @@ def features(src):
         'VIBE_BENCH_COMPONENTS_SPECTRUM_SECTIONS': three_band is not None and 'VibeSpectrumSections' in three_band.read_text(),
         'VIBE_BENCH_COMPONENTS_WAVEFORM_OBSERVERS': find('AudioAnalysisObservers.h') is not None,
         'VIBE_BENCH_COMPONENTS_PLAYLIST_KEYS': playlist is not None and 'initWithURLKey:' in playlist.read_text(),
+        'VIBE_BENCH_COMPONENTS_RANKED_TEMPOS': find('AudioAnalysisObservers.h') is not None and
+            'temposInResults:' in find('AudioAnalysisObservers.h').read_text(),
     }
     lines = ['// Written by perf.py from this checkout\'s sources; see VibeBenchComponents.h.']
     lines += [f'#define {name} {int(value)}' for name, value in flags.items()]

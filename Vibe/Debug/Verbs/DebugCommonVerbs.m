@@ -125,6 +125,8 @@ NSMutableDictionary *VibeDebugCommonStateDictionary(id<VibeDebugPlayerSurface> s
             // Resolved, tag over analysis; empty key strings and BPM 0 when
             // unknown.
             @"bpm": @(track.bpm),
+            @"tempos": track.detectedTempos,
+            @"chosenBPM": @(track.chosenBPM),
             @"key": VibeMusicalKeyMusicalName(track.key),
             @"camelot": VibeMusicalKeyCamelotName(track.key),
         } mutableCopy] : (id)NSNull.null,

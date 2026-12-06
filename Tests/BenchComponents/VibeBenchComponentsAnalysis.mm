@@ -37,7 +37,9 @@ static VibeWaveformAnalysis VibeBenchComponentsAnalysis(BOOL bpm, BOOL key, BOOL
 
 // A loaded waveform's tempo and key, 0 and -1 when none, in the version's shape.
 static float VibeBenchComponentsTempo(CodableAudioWaveform *waveform) {
-#if VIBE_BENCH_COMPONENTS_WAVEFORM_OBSERVERS
+#if VIBE_BENCH_COMPONENTS_RANKED_TEMPOS
+    return [AudioBPMAnalyzer temposInResults:waveform.results].firstObject.floatValue;
+#elif VIBE_BENCH_COMPONENTS_WAVEFORM_OBSERVERS
     return [AudioBPMAnalyzer tempoInResults:waveform.results];
 #else
     return waveform.bpm;

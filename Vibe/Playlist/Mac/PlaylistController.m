@@ -14,6 +14,10 @@
 #import "LoadingIndicatorView.h"
 #import "MainMenuBuilder.h" // vends the row context menu's symbol items
 #import "TrackCommands.h"
+#import "Formatters.h"
+#if DEBUG
+#import "PlaylistController+Debug.h"
+#endif
 #import "VibeStrings.h"
 
 static NSString *const kPlaylistRowViewIdentifier = @"playlistRow";
@@ -39,6 +43,8 @@ static NSPasteboardType const kPlaylistReorderPasteboardType =
     // deliberately not cleared on close: the action can run after
     // menuDidClose:.
     NSPointerArray *_menuOpenTargetTracks;
+    // Rebuilt at each open for the clicked row, hidden when it has no tempos.
+    NSMenuItem *_tempoMenuItem;
     // The live reorder drag: the exact dragged objects (never rows — every
     // validation re-resolves them) and the token proving a pasteboard belongs
     // to THIS session. Cleared at session end.
@@ -120,6 +126,11 @@ static NSPasteboardType const kPlaylistReorderPasteboardType =
                                                 action:@selector(copyClickedTrackFile:)
                                                 target:self
                                             identifier:@"copy_clicked_track_file"]];
+    _tempoMenuItem = [[NSMenuItem alloc] initWithTitle:STR_MENU_TEMPO action:nil keyEquivalent:@""];
+    _tempoMenuItem.identifier = @"clicked_track_tempo";
+    _tempoMenuItem.image = [NSImage imageWithSystemSymbolName:@"metronome" accessibilityDescription:STR_MENU_TEMPO];
+    _tempoMenuItem.submenu = [[NSMenu alloc] initWithTitle:STR_MENU_TEMPO];
+    [menu addItem:_tempoMenuItem];
     [menu addItem:[NSMenuItem separatorItem]];
     // minus.circle, not trash: the file stays on disk.
     [menu addItem:[MainMenuBuilder symbolItemWithTitle:STR_MENU_EDIT_REMOVE_FROM_PLAYLIST
@@ -809,6 +820,93 @@ static NSPasteboardType const kPlaylistReorderPasteboardType =
         [captured addPointer:(__bridge void *)track];
     }
     _menuOpenTargetTracks = captured;
+    [self rebuildTempoMenuForTracks:captured.allObjects];
+}
+
+// One row only: a pick is a tempo of one recording.
+- (void)rebuildTempoMenuForTracks:(NSArray<AudioTrack *> *)tracks {
+    AudioTrack *track = tracks.count == 1 ? tracks.firstObject : nil;
+    _tempoMenuItem.hidden = ![PlaylistController fillTempoMenu:_tempoMenuItem.submenu forTrack:track
+                                                        target:self action:@selector(chooseClickedTrackTempo:)];
+}
+
+// Half and double outside this range are not tempos anyone plays at.
+static const float kTempoMenuMinBPM = 40.0f;
+static const float kTempoMenuMaxBPM = 250.0f;
+// The analyzer's own spacing (vibe-libs' AudioBPMAnalyzer): closer tempos
+// are one tempo.
+static const float kTempoMenuSpacing = 0.04f;
+
+static BOOL VibeTempoNear(float a, float b) {
+    return fabsf(a - b) <= kTempoMenuSpacing * b;
+}
+
++ (BOOL)fillTempoMenu:(NSMenu *)menu forTrack:(nullable AudioTrack *)track target:(id)target action:(SEL)action {
+    [menu removeAllItems];
+    float automatic = track.automaticBPM;
+    if (automatic <= 0) {
+        return NO;
+    }
+    float chosen = track.chosenBPM;
+    Formatters *formatters = Formatters.sharedInstance;
+    NSMutableArray<NSNumber *> *offered = [NSMutableArray arrayWithObject:@(automatic)];
+    void (^add)(NSString *, float) = ^(NSString *title, float bpm) {
+        NSMenuItem *item = [menu addItemWithTitle:title action:action keyEquivalent:@""];
+        item.target = target;
+        item.representedObject = @(bpm);
+        BOOL picked = bpm > 0 ? chosen == bpm : chosen <= 0;
+        item.state = picked ? NSControlStateValueOn : NSControlStateValueOff;
+    };
+    add([NSString stringWithFormat:STR_MENU_TEMPO_AUTOMATIC_VALUE, [formatters wholeBPMString:automatic]], 0);
+    [menu addItem:[NSMenuItem separatorItem]];
+    float half = automatic / 2, twice = automatic * 2;
+    if (half >= kTempoMenuMinBPM) {
+        add([NSString stringWithFormat:STR_MENU_TEMPO_HALF_TIME, [formatters wholeBPMString:half]], half);
+        [offered addObject:@(half)];
+    }
+    if (twice <= kTempoMenuMaxBPM) {
+        add([NSString stringWithFormat:STR_MENU_TEMPO_DOUBLE_TIME, [formatters wholeBPMString:twice]], twice);
+        [offered addObject:@(twice)];
+    }
+    BOOL separated = NO;
+    for (NSNumber *tempo in track.detectedTempos) {
+        float bpm = tempo.floatValue;
+        NSUInteger near = [offered indexOfObjectPassingTest:^BOOL(NSNumber *other, NSUInteger i, BOOL *stop) {
+            return VibeTempoNear(bpm, other.floatValue);
+        }];
+        if (near != NSNotFound) {
+            continue;
+        }
+        if (!separated) {
+            [menu addItem:[NSMenuItem separatorItem]];
+            separated = YES;
+        }
+        add([formatters wholeBPMString:bpm], bpm);
+        [offered addObject:tempo];
+    }
+    return YES;
+}
+
+#if DEBUG
+- (NSMenu *)debugTempoMenuForRow:(NSUInteger)row {
+    AudioTrack *track = [_model trackAtIndex:row];
+    if (!track) {
+        return nil;
+    }
+    NSPointerArray *captured = [NSPointerArray weakObjectsPointerArray];
+    [captured addPointer:(__bridge void *)track];
+    _menuOpenTargetTracks = captured;
+    [self rebuildTempoMenuForTracks:@[track]];
+    return _tempoMenuItem.submenu;
+}
+#endif
+
+- (IBAction)chooseClickedTrackTempo:(NSMenuItem *)sender {
+    NSArray<AudioTrack *> *tracks = [self menuOpenSurvivingTracks];
+    if (tracks.count != 1 || !self.chooseTempoRequestHandler) {
+        return;
+    }
+    self.chooseTempoRequestHandler(tracks.firstObject, [sender.representedObject floatValue]);
 }
 
 - (NSArray<AudioTrack *> *)menuOpenSurvivingTracks {

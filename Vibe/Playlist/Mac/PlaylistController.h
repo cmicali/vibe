@@ -62,6 +62,16 @@ NS_ASSUME_NONNULL_BEGIN
 // each object's file goes, and the files follow to the Trash.
 @property (nonatomic, copy, nullable) void (^removeTracksRequestHandler)(NSArray<AudioTrack *> *tracks, BOOL trashFiles);
 
+// Fills a Tempo menu for track: Automatic with its tempo, its half and its
+// double, then the other detected tempos, likeliest first. Each item's
+// representedObject is its tempo, 0 for Automatic. NO, and empty, when the
+// track has no tempo. The row menu and the header's readout share it.
++ (BOOL)fillTempoMenu:(NSMenu *)menu forTrack:(nullable AudioTrack *)track target:(id)target action:(SEL)action;
+
+// A row-menu tempo pick for one row, 0 for Automatic. The shell stamps it on
+// every row sounding that window and refreshes what reads the tempo.
+@property (nonatomic, copy, nullable) void (^chooseTempoRequestHandler)(AudioTrack *track, float bpm);
+
 - (NSArray<AudioTrack *> *)playlist;
 
 // nil when out of range. No copy: for one-off main-thread reads; hold

@@ -586,14 +586,14 @@ static const NSUInteger kUIUpdateHz = 3;
 // sounding the analyzed track's window, each redrawn, and the delay taps are
 // refed. The match closes the race with a track change.
 - (void)noteWaveformAnalysis:(NSDictionary<NSString *, id> *)results forTrack:(id<VibePlayableItem>)analyzed {
-    float bpm = [AudioBPMAnalyzer tempoInResults:results];
-    if (!VibePlaybackStampsDetectedTempo(bpm)) {
+    NSArray<NSNumber *> *tempos = [AudioBPMAnalyzer temposInResults:results];
+    if (tempos.count == 0) {
         return;
     }
     // The match reads only the URL and sourceKey.
     [_playlist stampTracksSounding:(AudioTrack *)analyzed usingBlock:^(AudioTrack *track) {
         float shown = track.bpm;
-        track.detectedBPM = bpm;
+        track.detectedTempos = tempos;
         // Only a tempo that changed what the row shows: the delivery repeats
         // on every load of the file, cache hits included, and a tag outranks
         // it. The event is the one a tag landing sends, so the page redraws

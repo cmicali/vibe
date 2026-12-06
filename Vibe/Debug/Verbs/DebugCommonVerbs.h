@@ -36,11 +36,13 @@ NSArray<NSDictionary *> *VibeDebugLoadingVerbs(void); // DebugLoadingVerbs.m
 // its own "player" fields.
 NSMutableDictionary *VibeDebugCommonStateDictionary(id<VibeDebugPlayerSurface> surface);
 
-// The cores of `scan_bpm` and `scan_key`, in DebugBPMScan.mm (ObjC++, for the
-// waveform mono mix). Each decodes the file and runs its analyzer in the
-// calling process, returning one JSON object with a timing split:
-// {"ok","bpm"} where bpm 0 means no confident tempo, {"ok","key","camelot",
-// "index"} where empty names and index -1 mean no confident key, or {"error"}.
+// The cores of `scan_bpm` and `scan_key`, in DebugBPMScan.m. Each decodes the
+// file and runs its analyzer in the calling process. Each returns one JSON
+// object with a timing split. A tempo reply is {"ok","bpm","tempos",
+// "candidates"}, where bpm 0 means no confident tempo. The candidates are the
+// analyzer's weighedCandidates, which fit-tempo-picker.py reads. A key reply
+// is {"ok","key","camelot","index"}, where empty names and index -1 mean no
+// confident key. A failure is {"error"}.
 //
 // They touch no app state, so the mac's CLI client runs these verbs locally:
 // they work with no app running and never touch a running instance. The

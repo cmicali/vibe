@@ -8,7 +8,6 @@
 
 #import "AudioAnalysisObservers.h"
 #import "AudioTrack.h"
-#import "PlaybackShellRules.h"
 #import "PlaylistController.h"
 #import "TrackDisplayController.h"
 #import "FolderArtResolver.h"
@@ -58,15 +57,14 @@
 - (void)audioWaveformCache:(AudioWaveformCache *)cache
             didLoadResults:(NSDictionary<NSString *, id> *)results
                   forTrack:(AudioTrack *)analyzed {
-    float bpm = [AudioBPMAnalyzer tempoInResults:results];
+    NSArray<NSNumber *> *tempos = [AudioBPMAnalyzer temposInResults:results];
     VibeMusicalKey key = [AudioKeyAnalyzer keyInResults:results];
-    BOOL stampsTempo = VibePlaybackStampsDetectedTempo(bpm);
-    if (!stampsTempo && key == VibeMusicalKeyNone) {
+    if (tempos.count == 0 && key == VibeMusicalKeyNone) {
         return;
     }
     [self stampTracksSounding:analyzed usingBlock:^(AudioTrack *track) {
-        if (stampsTempo) {
-            track.detectedBPM = bpm;
+        if (tempos.count > 0) {
+            track.detectedTempos = tempos;
         }
         if (key != VibeMusicalKeyNone) {
             track.detectedKey = key;

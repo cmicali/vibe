@@ -197,11 +197,12 @@ NSUInteger VibeDebugCheckShared(NSMutableArray<NSDictionary *> *v,
 
         checked++;
         float taggedBPM = metadata.bpm;
-        float expectedBPM = taggedBPM > 0 ? taggedBPM : current.detectedBPM;
+        float chosenBPM = current.chosenBPM;
+        float expectedBPM = chosenBPM > 0 ? chosenBPM : taggedBPM > 0 ? taggedBPM : current.detectedBPM;
         if (fabsf(current.bpm - expectedBPM) > 0.001f) {
             VibeDebugViolation(v, @"track.bpm_precedence",
-                    @"bpm %.3f, tagged %.3f, detected %.3f",
-                    current.bpm, taggedBPM, current.detectedBPM);
+                    @"bpm %.3f, chosen %.3f, tagged %.3f, detected %.3f",
+                    current.bpm, chosenBPM, taggedBPM, current.detectedBPM);
         }
 
         checked++;

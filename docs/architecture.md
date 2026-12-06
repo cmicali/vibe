@@ -287,7 +287,7 @@ Read `vibe-libs/audio/Player/AGENTS.md` ("Prefetch and gapless") and `vibe-libs/
 | Tags, the metadata cache, or the scan | `vibe-libs/media/Metadata/AGENTS.md`, `vibe-libs/media/Tags/AGENTS.md` | `vibe-libs/media/Metadata/AudioTrackMetadataLoader.m`, `vibe-libs/media/Tags/TagLibAudioFile.mm` |
 | Artwork and row thumbnails | `vibe-libs/media/Metadata/AGENTS.md` | `vibe-libs/media/Metadata/Artwork/AudioTrackArtwork.m` |
 | Cover images beside the files | `vibe-libs/media/Metadata/AGENTS.md` (Folder art), `Audio/AGENTS.md` | `vibe-libs/media/Metadata/Artwork/FolderArt/FolderArtResolver.m` |
-| Tempo or key detection | `vibe-libs/audio/Analysis/AGENTS.md`, `Playlist/AGENTS.md` (Tempo and key) | `vibe-libs/audio/Analysis/AudioBPMAnalyzer.mm`, `vibe-libs/audio/Analysis/AudioKeyAnalyzer.mm`, `Playlist/AudioAnalysisObservers.m` |
+| Tempo or key detection | `vibe-libs/audio/Analysis/AGENTS.md`, `Playlist/AGENTS.md` (Tempo and key) | `vibe-libs/audio/Analysis/AudioBPMAnalyzer.mm`, `vibe-libs/audio/Analysis/AudioKeyAnalyzer.mm`, `Playlist/AudioAnalysisObservers.mm` |
 | Waveform data or its cache | `vibe-libs/waveform/WaveformLoading/AGENTS.md`, `vibe-libs/waveform/Waveform/AGENTS.md`, `Audio/AGENTS.md` | `vibe-libs/waveform/WaveformLoading/AudioWaveformLoader.mm` |
 | How a waveform looks, or a new style | `vibe-libs/waveform/WaveformStyles/AGENTS.md`, `vibe-libs/waveform/WaveformView/AGENTS.md`, `Common/AGENTS.md` (The waveform theme) | `vibe-libs/waveform/WaveformStyles/WaveformRendererRegistry.mm` |
 | The equalizer bars | `vibe-libs/ui/Controls/AGENTS.md`, `vibe-libs/audio/Meter/AGENTS.md` | `vibe-libs/ui/Controls/EqualizerIndicatorView.m` |

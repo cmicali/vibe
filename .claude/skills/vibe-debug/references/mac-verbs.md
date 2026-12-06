@@ -7,6 +7,7 @@ Every macOS channel verb with its arguments and reply schema, plus the verbs who
 ```bash
 "$V" --debug-cmd dump_state          # {player, currentTrack, playlist, fx, ui, window, settings}. fx is the FX intent (stages.<name>.intent, delayTapBPM, unitRenders), read without the player queue; the hosting's facts are dump_audio_path's fx stage. playlist includes resolvedRows. ui.displayState (track|loading|empty|launch-grace|error) is the settled UI, player.state the pending intent. ui.headerState is what the header draws. ui.waveformLoading is the waveform's loading indicator. ui.notice is a failed link's status while the header holds it (about 4 s). ui.bufferingShown is YES while Buffering… stands in for the file info line, 0.5 s into a hold. ui.openURLWindow is {shown} when the Open URL window is down, else {shown, text, resolving, key, openEnabled}
 "$V" --debug-cmd dump_debug_info     # {bytes, text}: Settings > Advanced > Save Debug Info's report without its save panel. The hardware, player and audio-path sections each get a 2 s deadline and report cached/unavailable on timeout; 30 s client timeout
+"$V" --debug-cmd tempo_report <folder>  # {ok, text}: Settings > Advanced > Tempo report without its panels, the report's JSON lines in text. The folder must be one the app may read. Cloud placeholders are skipped, not downloaded; 600 s client timeout
 "$V" --debug-cmd block_player 8      # acknowledges at once, holds only the player queue for 0<seconds<=10; use with dump_debug_info to verify bounded export and stall logging
 "$V" --debug-cmd block_render 2      # {ok, heldSeconds}: the next real IO callback spins inside the pipeline for 0<seconds<=5, so the render clock stops. Exercises the beta Stall: lines and renderMaxMicros. Audible as a gap; use --silent
 "$V" --debug-cmd block_decoder 0.8   # {ok, heldSeconds}: every decode turn of the current bus waits at its start for 0<seconds<=5, as a stalled read would. A hold longer than the rings buffered underruns (dump_audio_path's bus underrunFrames)
@@ -186,7 +187,7 @@ The View > Theme items carry `view_theme_<identifier>` ids (`view_theme_vibe`, `
 ## Analyzers, lifecycle and scripts
 
 ```bash
-"$V" --debug-cmd scan_bpm - < file   # {ok, bpm, timing}: decode and analyze in the CLI process, no app needed; prefer scripts/scan-bpm.sh (references/test-audio.md). It opens the file with no interrupt block. Such a handle reads directly and never reads ahead. set_slow_volume never slows it, in the client or in the app. file_cache times a throttled decode
+"$V" --debug-cmd scan_bpm - < file   # {ok, bpm, tempos, candidates, timing}, candidates being every tempo the picker weighed with its features: decode and analyze in the CLI process, no app needed; prefer scripts/scan-bpm.sh (references/test-audio.md). It opens the file with no interrupt block. Such a handle reads directly and never reads ahead. set_slow_volume never slows it, in the client or in the app. file_cache times a throttled decode
 "$V" --debug-cmd scan_key - < file   # {ok, key, camelot, index, tuningCents, timing}: same contract; ignores tags
 "$V" --debug-cmd quit                # {ok, quitting}: the normal terminate path, the only exit that runs applicationWillTerminate: (AppStats flush, last-playlist mirror). Prefer it to pkill
 "$V" --debug-cmd sleep 0.5           # client-side pause (above 0, up to 600 s)

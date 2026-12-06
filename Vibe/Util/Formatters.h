@@ -31,6 +31,8 @@
 - (NSString *)sampleRateString:(double)hertz;
 // "128.0 BPM": the tempo readout both platforms draw.
 - (NSString *)bpmString:(double)bpm;
+// "128 BPM": the Tempo menu's whole-number tempos.
+- (NSString *)wholeBPMString:(double)bpm;
 
 // The one join behind every info line: the non-empty fields, in order, with
 // the " | " separator. Layout punctuation, not prose, so never localized.
