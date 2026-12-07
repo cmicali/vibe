@@ -4,6 +4,7 @@
 //
 
 #import "AudioTrack.h"
+#import "AudioBPMAnalyzer.h"
 #import "FilePaths.h"
 #import "AudioTrackMetadata.h"
 #import "Formatters.h"
@@ -197,78 +198,8 @@
     return self.isWindowed ? nil : self.metadata;
 }
 
-// The tempos outside which a genre's track is read at the octave back into
-// them. Measured on GiantSteps' Beatport genres, GTZAN, and a '90s hip-hop
-// folder: each bound only corrects octave slips there. A range a genre
-// "should" sit in broke more than it fixed, since annotations mark drum and
-// bass at 87 and hip-hop at 134.
-typedef struct {
-    float slowest;
-    float fastest;
-} VibeGenreTempoBounds;
-
-static const VibeGenreTempoBounds kVibeGenreAnyTempo = {0, INFINITY};
-
-// TRAP: a genre tag is free text: "Hip-Hop/Rap", "R& B", "Drum'n'Bass",
-// "funk-r-and-b". It is matched on its words, with "&", "+", and a lone or
-// quoted "n" read as "and". A short alias must be a whole word, so "rap"
-// never matches "Trap".
-static VibeGenreTempoBounds VibeGenreTempoBoundsForGenre(NSString *genre) {
-    if (genre.length == 0) {
-        return kVibeGenreAnyTempo;
-    }
-    NSString *text = genre.lowercaseString;
-    for (NSString *joiner in @[@"&", @"+", @"'n'", @"’n’", @"`n`"]) {
-        text = [text stringByReplacingOccurrencesOfString:joiner withString:@" and "];
-    }
-    NSMutableArray<NSString *> *words = [NSMutableArray array];
-    for (NSString *word in [text componentsSeparatedByCharactersInSet:NSCharacterSet.alphanumericCharacterSet.invertedSet]) {
-        if (word.length > 0) {
-            [words addObject:[word isEqualToString:@"n"] ? @"and" : word];
-        }
-    }
-    NSString *spaced = [NSString stringWithFormat:@" %@ ", [words componentsJoinedByString:@" "]];
-    NSString *squashed = [words componentsJoinedByString:@""];
-    BOOL (^has)(NSArray<NSString *> *, NSArray<NSString *> *) = ^BOOL(NSArray *parts, NSArray *wholeWords) {
-        for (NSString *part in parts) {
-            if ([squashed containsString:part]) {
-                return YES;
-            }
-        }
-        for (NSString *word in wholeWords) {
-            if ([spaced containsString:[NSString stringWithFormat:@" %@ ", word]]) {
-                return YES;
-            }
-        }
-        return NO;
-    };
-    // First match wins. Hard dance and dubstep come before techno and house
-    // so their names take no bound.
-    if (has(@[@"drumandbass", @"dnb", @"dandb"], @[@"jungle"])) {
-        return (VibeGenreTempoBounds){120, INFINITY};
-    }
-    if (has(@[@"hardcore", @"harddance", @"hardstyle", @"gabber", @"hardtechno", @"dubstep"], @[])) {
-        return kVibeGenreAnyTempo;
-    }
-    if (has(@[@"trance", @"techno", @"house"], @[@"garage", @"ukg"])) {
-        return (VibeGenreTempoBounds){95, INFINITY};
-    }
-    if (has(@[@"hiphop", @"boombap", @"rnb", @"rhythmandblues", @"neosoul"], @[@"rap", @"r and b", @"soul"])) {
-        return (VibeGenreTempoBounds){0, 150};
-    }
-    return kVibeGenreAnyTempo;
-}
-
 - (float)detectedBPM {
-    float likeliest = self.detectedTempos.firstObject.floatValue;
-    VibeGenreTempoBounds bounds = VibeGenreTempoBoundsForGenre(self.metadata.genre);
-    if (likeliest > bounds.fastest) {
-        return likeliest / 2;
-    }
-    if (likeliest > 0 && likeliest < bounds.slowest) {
-        return likeliest * 2;
-    }
-    return likeliest;
+    return [AudioBPMAnalyzer tempo:self.detectedTempos.firstObject.floatValue atOctaveForGenre:self.metadata.genre];
 }
 
 - (float)automaticBPM {

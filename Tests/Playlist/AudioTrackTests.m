@@ -93,33 +93,11 @@ static float DetectedForGenre(NSString *genre, float likeliest) {
     return track.bpm;
 }
 
-- (void)testFastHipHopAndRAndBAreHalvedHoweverTheTagIsWritten {
-    for (NSString *genre in @[@"Hip-Hop", @"Hip Hop/Rap", @"Rap & Hip-Hop", @"rap", @"Old School Hip Hop",
-                              @"R&B", @"R& B", @"RnB", @"funk-r-and-b", @"R&B/Neo-Soul", @"Soul"]) {
-        XCTAssertEqual(DetectedForGenre(genre, 184.0f), 92.0f, @"%@", genre);
-    }
-}
-
-- (void)testSlowDrumAndBassAndHouseAreDoubled {
-    for (NSString *genre in @[@"Drum & Bass", @"Drum'n'Bass", @"drum-and-bass", @"D&B", @"DnB", @"Jungle"]) {
-        XCTAssertEqual(DetectedForGenre(genre, 87.0f), 174.0f, @"%@", genre);
-    }
-    for (NSString *genre in @[@"Deep House", @"tech-house", @"Techno", @"Psy-Trance", @"UK Garage"]) {
-        XCTAssertEqual(DetectedForGenre(genre, 64.0f), 128.0f, @"%@", genre);
-    }
-}
-
-- (void)testATempoInsideItsGenresBoundsIsKept {
-    XCTAssertEqual(DetectedForGenre(@"Hip-Hop", 134.0f), 134.0f);
-    XCTAssertEqual(DetectedForGenre(@"Drum & Bass", 172.0f), 172.0f);
-    XCTAssertEqual(DetectedForGenre(@"House", 124.0f), 124.0f);
-}
-
-- (void)testOtherGenresAndLookalikesAreLeftAlone {
-    for (NSString *genre in @[@"Trap", @"Pop", @"Other", @"", @"Dubstep", @"Hardcore / Hard Techno", @"Rapture"]) {
-        XCTAssertEqual(DetectedForGenre(genre, 184.0f), 184.0f, @"%@", genre);
-        XCTAssertEqual(DetectedForGenre(genre, 70.0f), 70.0f, @"%@", genre);
-    }
+// The rule's cases are vibe-libs' AudioBPMAnalyzerTests. This checks the row applies it.
+- (void)testTheAnalyzedTempoTakesItsGenresOctave {
+    XCTAssertEqual(DetectedForGenre(@"Intelligent Drum & Bass", 85.8f), 171.6f);
+    XCTAssertEqual(DetectedForGenre(@"Hip-Hop", 184.0f), 92.0f);
+    XCTAssertEqual(DetectedForGenre(@"Pop", 184.0f), 184.0f);
 }
 
 - (void)testATaggedTempoIsNeverMoved {

@@ -797,7 +797,7 @@ targets:
   VibeTests:
     type: bundle.unit-test
     platform: macOS
-    templates: [hostless-test-sources, VibeLibsPINCache, VibeLibsAnalysis, VibeLibsWaveform]
+    templates: [hostless-test-sources, VibeLibsPINCache, VibeLibsWaveform]
     sources:
       # The bundled built-in themes, so the suite's loader reads the SAME
       # files the app ships and testBundledThemesAreValid gates a theme PR.
@@ -1077,10 +1077,10 @@ targetTemplates:
   # The production sources both test targets compile. A file only one
   # target compiles goes in that target's own list.
   hostless-test-sources:
-    # AudioTypes, and the vendored resampler and decoders with the flags the
-    # apps build them with.
-    templates: [VibeLibsAudioTypes, VibeLibsR8brain, VibeLibsDrMp3, VibeLibsDrFlac, VibeLibsDrWav,
-                VibeLibsVorbis, VibeLibsWavpack, VibeLibsMonkeysAudio]
+    # AudioTypes, Analysis for the row's genre octave, and the vendored
+    # resampler and decoders with the flags the apps build them with.
+    templates: [VibeLibsAudioTypes, VibeLibsAnalysis, VibeLibsR8brain, VibeLibsDrMp3, VibeLibsDrFlac,
+                VibeLibsDrWav, VibeLibsVorbis, VibeLibsWavpack, VibeLibsMonkeysAudio]
     sources:
       - path: vibe-libs/Tests/files/HTTP/HTTPStub.m   # the link tests' host, and a link played over it
       - path: vibe-libs/files/ShareLinks/VibeFakeHTTP.m     # the link tests' fake web server
