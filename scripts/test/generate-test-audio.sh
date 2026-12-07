@@ -585,6 +585,29 @@ AUDIO_PY
         encode mono-noinfo.mp3 "$render_source" -ac 1 -c:a libmp3lame -b:a 128k -write_xing 0
         # MPEG-2 at 8 kbps: frames of a few bytes of payload, whose reservoir reaches back past MPEG-1's seek preroll.
         encode lsf-8k.mp3 "$render_source" -ar 24000 -c:a libmp3lame -b:a 8k
+        # TRAP: FFmpeg 9.1 states an MPEG-2 file's priming 529 frames short in the LAME tag. LAME's priming is
+        # always 576. So the tag is set to 576, and its CRC rewritten, or the file plays 529 frames long.
+        [ -s "$render_dir/lsf-8k.mp3" ] && python3 - "$render_dir/lsf-8k.mp3" <<'PY'
+import sys
+path = sys.argv[1]
+data = bytearray(open(path, 'rb').read())
+start = 10 + (data[6] << 21 | data[7] << 14 | data[8] << 7 | data[9]) if data[:3] == b'ID3' else 0
+info = data.find(b'Info', start, start + 64)
+lame = data.find(b'Lavc', info, info + 160)
+if info < 0 or lame < 0:
+    sys.exit(f'error: no LAME tag in {path}')
+data[lame + 21] = 576 >> 4
+data[lame + 22] = (576 & 0xF) << 4 | (data[lame + 22] & 0xF)
+# The tag's CRC covers the frame's first 190 bytes, with the CRC itself read as zero.
+data[lame + 34:lame + 36] = b'\0\0'
+crc = 0
+for byte in data[start:start + 190]:
+    crc ^= byte
+    for _ in range(8):
+        crc = crc >> 1 ^ 0xA001 if crc & 1 else crc >> 1
+data[lame + 34:lame + 36] = crc.to_bytes(2, 'big')
+open(path, 'wb').write(data)
+PY
         # FFmpeg's float decode of the generated 8 kHz mixed-block stream: the reference testDrMP3DecodesMixedBlocksAt8kHzAsFFmpegDoes reads.
         [ -s "$render_dir/mixed-8k.f32" ] || ffmpeg_out "$render_dir/mixed-8k.f32" -c:a mp3float -i "$render_dir/mixed-8k.mp3" -f f32le
         # And of the intensity-stereo mixed-block stream, which testDrMP3BoundsIntensityStereoPerWindowInMixedBlocks reads.
@@ -612,7 +635,9 @@ AUDIO_PY
         [ -s "$render_dir/alias.oga" ] || { [ -s "$render_dir/lossy.ogg" ] && cp "$render_dir/lossy.ogg" "$render_dir/alias.oga"; }
         # The same packets in 100 ms pages, near oggenc's size, where FFmpeg's muxer writes one-second pages. A
         # streaming open reads the first audio page and the end, and in pages this size the two lie apart.
-        [ -s "$render_dir/lossy.ogg" ] && encode paged.ogg "$render_dir/lossy.ogg" -c:a copy -page_duration 100000
+        # FFmpeg's Vorbis encoder is deterministic, so a second encode writes lossy.ogg's packets.
+        # TRAP: a copy of lossy.ogg is not the same. FFmpeg 9.1's copy states the last page's granule 256 frames long.
+        encode paged.ogg "$render_source" -c:a vorbis -strict -2 -page_duration 100000
         # 5.1 Vorbis with a tone in each channel, in Vorbis I's channel order. FFmpeg's own encoder is stereo only,
         # and Homebrew's ffmpeg has no libvorbis. So ffmpeg writes the 5.1 WAV and oggenc (vorbis-tools), which is
         # libvorbis, encodes it. The WAV is removed, or every WAV test would read it.
