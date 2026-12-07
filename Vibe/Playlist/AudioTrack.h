@@ -28,9 +28,8 @@ NS_ASSUME_NONNULL_BEGIN
 // them on every load.
 @property(atomic, copy) NSArray<NSNumber *> *detectedTempos;
 
-// The likeliest detected tempo, at its octave for the file's genre tag: hip-hop
-// and R&B above 150 BPM are halved, and drum and bass below 120 and house,
-// techno, and trance below 95 are doubled. 0 means not yet analyzed or
+// The likeliest detected tempo, at its octave for the file's genre tag
+// (AudioBPMAnalyzer's tempo:atOctaveForGenre:). 0 means not yet analyzed or
 // undetectable. The whole file's genre, so a cue row takes its image's.
 - (float)detectedBPM;
 
