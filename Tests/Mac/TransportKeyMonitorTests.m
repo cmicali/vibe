@@ -8,12 +8,12 @@
 #import "TransportKeyMonitor.h"
 #import "AppSettings.h"
 #import "AppSettings+Mac.h"
-#import "ShortcutRules.h"
+#import "MenuShortcutRules.h"
 
 // HIToolbox key codes, as the monitor matches them.
 static const unsigned short kKeyA = 0, kKeyS = 1, kKeyQ = 12, kKeyW = 13, kKeyE = 14, kKeyR = 15, kKeyT = 17;
 static const unsigned short kKeyO = 31, kKeyK = 40, kKeyN = 45, kKeyM = 46, kKeySpace = 49, kKeyReturn = 36;
-static const unsigned short kKeyDelete = 51, kKeyForwardDelete = 117, kKeyDown = 125;
+static const unsigned short kKeyDelete = 51, kKeyForwardDelete = 117, kKeyDown = 125, kKeyUp = 126;
 static const NSEventModifierFlags kCmd = NSEventModifierFlagCommand;
 
 @interface TransportKeyMonitorTests : XCTestCase
@@ -26,6 +26,7 @@ static const NSEventModifierFlags kCmd = NSEventModifierFlagCommand;
 @property (nonatomic) BOOL delaySendActive;
 @property (nonatomic) BOOL shortDelaySendActive;
 @property (nonatomic) NSMutableArray<NSString *> *commands;
+@property (nonatomic) NSMutableArray<NSNumber *> *volumeMoves;
 // Commands whose menu item is hidden, so performing them answers NO.
 @property (nonatomic) NSSet<NSString *> *hiddenCommands;
 @end
@@ -34,6 +35,7 @@ static const NSEventModifierFlags kCmd = NSEventModifierFlagCommand;
 
 - (void)setUp {
     self.commands = [NSMutableArray array];
+    self.volumeMoves = [NSMutableArray array];
     self.hiddenCommands = [NSSet set];
     AppSettings.sharedInstance.shortcutOverrides = @{};
 }
@@ -46,6 +48,9 @@ static const NSEventModifierFlags kCmd = NSEventModifierFlagCommand;
 - (NSResponder *)firstResponder { return nil; }
 - (id)audioPlayer { return self; }
 - (id)fx { return self.hasFXGraph ? self : nil; }
+- (void)moveVolumeBySteps:(double)steps {
+    [self.volumeMoves addObject:@(steps)];
+}
 - (BOOL)performMenuCommandWithIdentifier:(NSString *)identifier {
     if ([self.hiddenCommands containsObject:identifier]) {
         return NO;
@@ -181,7 +186,8 @@ static const NSEventModifierFlags kCmd = NSEventModifierFlagCommand;
 }
 
 // Remove goes through its menu item, whose validation needs the playlist
-// showing; a held delete takes one gesture's rows.
+// showing; a held delete takes one gesture's rows. ⌘ makes it Move to Trash,
+// which never repeats either.
 - (void)testDeleteRepeatIsSwallowedAndHiddenOrModifiedDeletesDoNotRemove {
     TransportKeyMonitor *monitor = [[TransportKeyMonitor alloc] initWithController:(id)self];
     for (NSNumber *keyCode in @[@(kKeyDelete), @(kKeyForwardDelete)]) {
@@ -197,9 +203,15 @@ static const NSEventModifierFlags kCmd = NSEventModifierFlagCommand;
         XCTAssertNil([monitor handleKeyEvent:down inWindow:self.window]);
         self.playlistShown = YES;
         NSEvent *modified = [self key:code characters:@"x" type:NSEventTypeKeyDown time:12 repeat:NO
-                            modifiers:NSEventModifierFlagCommand];
+                            modifiers:NSEventModifierFlagOption];
         XCTAssertEqual([monitor handleKeyEvent:modified inWindow:self.window], modified);
         XCTAssertEqualObjects(self.commands, @[kVibeMenuEditRemoveFromPlaylist]);
+        // What ⌘⌫ types: ⌘X would be Cut's, and pass on.
+        for (NSNumber *repeat in @[@NO, @YES]) {
+            XCTAssertNil([monitor handleKeyEvent:[self key:code characters:@"\x7f" type:NSEventTypeKeyDown time:13
+                    repeat:repeat.boolValue modifiers:NSEventModifierFlagCommand] inWindow:self.window]);
+        }
+        XCTAssertEqualObjects(self.commands, (@[kVibeMenuEditRemoveFromPlaylist, kVibeMenuEditMoveToTrash]));
     }
 }
 
@@ -255,6 +267,24 @@ static const NSEventModifierFlags kCmd = NSEventModifierFlagCommand;
     XCTAssertNil([monitor handleKeyEvent:arrow inWindow:self.window]);
     XCTAssertNil([monitor handleKeyEvent:[self down:76] inWindow:self.window], @"keypad Enter");
     XCTAssertEqualObjects(self.commands, @[]);
+    XCTAssertEqualObjects(self.volumeMoves, @[@-1], @"Down only");
+}
+
+// Collapsed, Up and Down move the volume and repeat while held. Showing, they
+// are the table's, and a modifier makes them ordinary keys.
+- (void)testCollapsedArrowsMoveTheVolume {
+    TransportKeyMonitor *monitor = [[TransportKeyMonitor alloc] initWithController:(id)self];
+    XCTAssertNil([monitor handleKeyEvent:[self down:kKeyUp] inWindow:self.window]);
+    XCTAssertNil([monitor handleKeyEvent:[self key:kKeyUp characters:@"x" type:NSEventTypeKeyDown time:10.05
+            repeat:YES modifiers:0] inWindow:self.window]);
+    XCTAssertNil([monitor handleKeyEvent:[self down:kKeyDown] inWindow:self.window]);
+    NSEvent *shifted = [self key:kKeyUp characters:@"x" type:NSEventTypeKeyDown time:10 repeat:NO
+                       modifiers:NSEventModifierFlagShift];
+    XCTAssertEqual([monitor handleKeyEvent:shifted inWindow:self.window], shifted);
+    self.playlistShown = YES;
+    NSEvent *up = [self down:kKeyUp];
+    XCTAssertEqual([monitor handleKeyEvent:up inWindow:self.window], up);
+    XCTAssertEqualObjects(self.volumeMoves, (@[@1, @1, @-1]));
 }
 
 - (void)testAReservedCharacterBeatsAKeyCodeBinding {
@@ -287,9 +317,11 @@ static const NSEventModifierFlags kCmd = NSEventModifierFlagCommand;
     // Dvorak – QWERTY ⌘: the key that types r types o under Command, and is Open.
     XCTAssertNil([monitor handleKeyEvent:[self command:kKeyO typed:@"o" unmodified:@"r" modifiers:kCmd repeat:NO]
                                 inWindow:self.window]);
+    // Shift is part of the set: ⇧⌘R is Show in Finder, not Repeat.
     NSEvent *shifted = [self command:kKeyR typed:@"r" unmodified:@"R" modifiers:kCmd | NSEventModifierFlagShift repeat:NO];
-    XCTAssertEqual([monitor handleKeyEvent:shifted inWindow:self.window], shifted, @"⇧⌘R is unbound");
-    XCTAssertEqualObjects(self.commands, (@[kVibeMenuRepeat, kVibeMenuRepeat, kVibeMenuShuffle, kVibeMenuOpen]));
+    XCTAssertNil([monitor handleKeyEvent:shifted inWindow:self.window]);
+    XCTAssertEqualObjects(self.commands, (@[kVibeMenuRepeat, kVibeMenuRepeat, kVibeMenuShuffle, kVibeMenuOpen,
+                                            kVibeMenuShowInFinder]));
 
     // Re-recorded as a key code, Repeat holds the same way.
     [self.commands removeAllObjects];

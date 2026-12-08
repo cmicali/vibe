@@ -9,18 +9,16 @@
 #import "ArtworkImageView.h"
 #import "WaveformView.h"
 #import "PlaylistDropZoneView.h"
+#import "PlaylistTableView.h"
 #import "VolumeControlView.h"
+#import "TransportMath.h"
 #import "NSView+DarkMode.h"
-#import "Fonts.h"
+#import "Fonts+Theme.h"
 #import "AppSettings.h"
 #import "AppSettings+Mac.h"
 #import "VibeStrings.h"
 
 #pragma mark - Layout
-
-static BOOL VolumeAlwaysShown(AppTheme *theme) {
-    return [theme.volumeVisibility isEqualToString:SETTINGS_VALUE_VOLUME_VISIBILITY_ALWAYS];
-}
 
 @implementation MainPlayerContentView
 
@@ -115,6 +113,36 @@ static BOOL VolumeAlwaysShown(AppTheme *theme) {
 - (void)layoutArtistLineClearOfCodecLine {
     _codecTextWidth = [self renderedCodecTextWidth];
     [self capArtistLineAtCodecText];
+}
+
+- (void)setCodecSpinnerShown:(BOOL)shown {
+    if (shown == _codecSpinnerShown) {
+        return;
+    }
+    _codecSpinnerShown = shown;
+    [self layoutCodecSpinner];
+    [self capArtistLineAtCodecText];
+    if (shown) {
+        [_codecSpinner startAnimation:nil];
+    }
+    else {
+        [_codecSpinner stopAnimation:nil];
+    }
+}
+
+// The spinner ends at the column's ink edge, centered on the codec text's cap
+// height. While it shows, the codec field narrows so its text ends a gap
+// before it. The BPM field keeps the column's full width, so it is the edge.
+- (void)layoutCodecSpinner {
+    NSFont *font = _fileMetadataTextField.font;
+    CGFloat side = round(font.pointSize);
+    NSRect column = _bpmTextField.frame;
+    NSRect field = _fileMetadataTextField.frame;
+    field.size.width = NSWidth(column) - (_codecSpinnerShown ? side + kCodecSpinnerGap : 0);
+    _fileMetadataTextField.frame = field;
+    CGFloat baseline = NSMaxY(field) - _fileMetadataTextField.firstBaselineOffsetFromTop;
+    _codecSpinner.frame = NSMakeRect(NSMaxX(column) - kLabelInkInset - side,
+                                     round(baseline + font.capHeight / 2 - side / 2), side, side);
 }
 
 // In the corner the line clears whichever of the codec text and the volume
@@ -215,7 +243,8 @@ static NSView *FadeTarget(NSView *view, BOOL animated) {
     BOOL volumeShown = settings.volumeControl;
     BOOL corner = VolumeControlView.atTopRight;
     BOOL volumeUp = volumeShown
-            && (VolumeAlwaysShown(theme) || _volumeDragging || CursorIsIn(self, _volumeHoverArea.rect));
+            && ([settings.volumeVisibility isEqualToString:SETTINGS_VALUE_VOLUME_VISIBILITY_ALWAYS]
+                || _volumeDragging || CursorIsIn(self, _volumeHoverArea.rect));
     CGFloat volume = volumeUp ? 1.0 : 0.0;
     CGFloat readouts = (volumeUp && corner) ? 0.0 : 1.0;
     CGFloat hint = (volumeUp && !corner) ? 0.0 : kDropHintAlpha;
@@ -238,6 +267,7 @@ static NSView *FadeTarget(NSView *view, BOOL animated) {
         FadeTarget(self->_nextButton, animated).alphaValue = transport;
         FadeTarget(self->_volumeControlView, animated).alphaValue = volume;
         FadeTarget(self->_fileMetadataTextField, animated).alphaValue = readouts;
+        FadeTarget(self->_codecSpinner, animated).alphaValue = readouts;
         FadeTarget(self->_bpmTextField, animated).alphaValue = readouts;
         FadeTarget(self->_dropHintTextField, animated).alphaValue = hint;
         FadeTarget(self->_albumArtGradientView, animated).alphaValue = gradient;
@@ -287,6 +317,32 @@ static NSView *FadeTarget(NSView *view, BOOL animated) {
     return _volumeDragging;
 }
 
+// Only the drag's own mouse-up may clear its hold, so nothing else moves the
+// knob in hand.
+- (void)moveVolumeBySteps:(double)steps {
+    if (AppSettings.sharedInstance.volumeControl && !_volumeDragging) {
+        [_volumeControlView.slider moveBySteps:steps];
+    }
+}
+
+// A scroll anywhere outside the playlist moves the volume, while the control
+// hides as well as while it shows. The rows' scroll view takes a scroll over
+// them first, and one it passes back up must not move the volume. Collapsed,
+// the scroll view is zero high, so nothing is over it.
+- (void)scrollWheel:(NSEvent *)event {
+    NSScrollView *playlist = _playlistTableView.enclosingScrollView;
+    if (!AppSettings.sharedInstance.volumeControl
+            || NSMouseInRect([playlist convertPoint:event.locationInWindow fromView:nil],
+                             playlist.bounds, playlist.isFlipped)) {
+        [super scrollWheel:event];
+    }
+    // A trackpad's coast after the fingers lift would keep turning it.
+    else if (event.momentumPhase == NSEventPhaseNone) {
+        [self moveVolumeBySteps:VibeVolumeScrollSteps(event.scrollingDeltaY, event.hasPreciseScrollingDeltas,
+                                                      event.isDirectionInvertedFromDevice)];
+    }
+}
+
 // Sized by the control itself, then placed from its neighbors.
 - (void)layoutVolumeControl {
     [_volumeControlView layoutColumns];
@@ -304,7 +360,7 @@ static NSView *FadeTarget(NSView *view, BOOL animated) {
     AppSettings *settings = AppSettings.sharedInstance;
     if (VolumeControlView.atTopRight) {
         // A bare slider has no text inset of its own, so it ends at the ink.
-        CGFloat inset = settings.currentTheme.showVolumeLabels ? 0 : kLabelInkInset;
+        CGFloat inset = settings.showVolumeLabels ? 0 : kLabelInkInset;
         NSFont *title = [Fonts titleFont];
         frame.origin.x = NSMaxX(_totalTimeTextField.frame) - inset - frame.size.width;
         frame.origin.y = round(NSMaxY(_titleTextField.frame) - (title.ascender - title.capHeight));
@@ -324,11 +380,11 @@ static NSView *FadeTarget(NSView *view, BOOL animated) {
 // panel. There is no area when the slider is off or always shown.
 - (void)placeVolumeHoverArea {
     AppSettings *settings = AppSettings.sharedInstance;
-    AppTheme *theme = settings.currentTheme;
+    NSString *visibility = settings.volumeVisibility;
     NSRect rect = NSZeroRect;
-    if (settings.volumeControl && !VolumeAlwaysShown(theme)) {
+    if (settings.volumeControl && ![visibility isEqualToString:SETTINGS_VALUE_VOLUME_VISIBILITY_ALWAYS]) {
         rect = _volumeControlView.frame;
-        if ([theme.volumeVisibility isEqualToString:SETTINGS_VALUE_VOLUME_VISIBILITY_HOVER_CLOSE]) {
+        if ([visibility isEqualToString:SETTINGS_VALUE_VOLUME_VISIBILITY_HOVER_CLOSE]) {
             rect = NSInsetRect(rect, -kVolumeHoverOutsetX, -kVolumeHoverOutsetY);
         }
         rect = NSIntersectionRect(rect, self.bounds);

@@ -10,8 +10,11 @@
 #import "AudioPlayer.h"
 #import "AudioPlayer+Devices.h"
 #import "AudioTrack.h"
+#import "AudioTrackMetadataCache.h"
+#import "AudioWaveformCache.h"
 #import "MainPlayerController.h"
 #import "MainPlayerController+Playlist.h"
+#import "MainPlayerController+Settings.h"
 #import "FolderWalk.h"
 #import "AboutWindowController.h"
 #import "SettingsWindowController.h"
@@ -20,8 +23,9 @@
 #import "OpenRequestCoordinator.h"
 #import "OpenLinkWindowController.h"
 #import "OpenRecentMenuController.h"
+#import "PINCache+VibeAudioCache.h"
 #import "PlaylistController.h"
-#import "PlaylistFile.h"
+#import "VibePlaylistFile.h"
 #import "NSBundle+BuildInfo.h"
 #import "AppStats.h"
 #import "VibeProductURLs.h"
@@ -29,16 +33,21 @@
 #import "FolderAccessManager.h"
 #import "FolderAccessManager+GrantPanel.h"
 #import "FolderArtResolver.h"
+#import "FolderArtRules.h"
 #import "LinkDropRules.h"
 #import "LinkStore.h"
+#import "StringRules.h"
+#import "VibeStrings.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 #if VIBE_DIRECT_DISTRIBUTION
-#import "AppDelegate+Updates.h"
+#import "VibeUpdater.h"
 #endif
 
 #if DEBUG
+#import "DebugCommonVerbs.h"
 #import "DebugMacEntry.h"
+#import "DebugScreenshot.h"
 #import "OpenBurstCoalescer+Debug.h"
 #import "OpenLinkWindowController+Debug.h"
 #endif
@@ -56,12 +65,39 @@
 // deliberate second open replaces rather than appends.
 static const NSTimeInterval kOpenBurstQuietPeriod = 0.3;
 
+// TRAP: a shipped key. Another spelling forgets every grant.
+static NSString *const kGrantedFoldersDefaultsKey = @"VibeGrantedFolders";
+
+#if VIBE_DIRECT_DISTRIBUTION
+// A Debug build starts the updater only with --update-feed, and checks only
+// the feed it names. So the debug channel, stress runs and screenshots never
+// raise an update dialog. nil keeps the Info.plist's feed.
+static NSString *DebugUpdateFeed(void) {
+#if DEBUG
+    NSArray<NSString *> *args = NSProcessInfo.processInfo.arguments;
+    NSUInteger index = [args indexOfObject:@"--update-feed"];
+    return index != NSNotFound && index + 1 < args.count ? args[index + 1] : nil;
+#else
+    return nil;
+#endif
+}
+#endif
+
+// Launch work the first window does not need runs half a second after it.
+// TRAP: dispatch_async is not enough. A main-queue block queued during launch
+// can still run before the window is up.
+static void VibeAfterLaunch(dispatch_block_t block) {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 2), dispatch_get_main_queue(), block);
+}
+
 @implementation AppDelegate {
     OpenBurstCoalescer *_openBurstCoalescer;
     // Owned here because menu delegates are weak.
     OpenRecentMenuController *_openRecentMenuController;
-    // Repeated ⌘O re-fronts it rather than stacking panels that each replace.
+    // Open and Add to Playlist re-front one panel rather than stacking panels.
+    // The command chosen last sets its button and whether it appends.
     NSOpenPanel *_openPanel;
+    BOOL _openPanelAppends;
     OpenLinkWindowController *_openLinkWindowController;
     // One cancel per open still resolving its links, until it settles.
     NSMutableArray<dispatch_block_t> *_linkOpenCancels;
@@ -77,7 +113,15 @@ static const NSTimeInterval kOpenBurstQuietPeriod = 0.3;
                                    [weakSelf openURLs:urls appending:append];
                                }];
         _linkOpenCancels = [NSMutableArray array];
-        LogInfo(@"Vibe %@ starting", NSBundle.mainBundle.vibeVersionString);
+        // The music read-write entitlement grants ~/Music, so it needs no
+        // bookmark. The real home, since the sandbox's is the container.
+        NSString *music = [FolderAccessManager.realHomeDirectory stringByAppendingPathComponent:@"Music"];
+        _folderAccessManager = [[FolderAccessManager alloc]
+                initWithDefaults:NSUserDefaults.standardUserDefaults
+                             key:kGrantedFoldersDefaultsKey
+                 entitledFolders:@[[NSURL fileURLWithPath:music isDirectory:YES]]];
+        LogInfo(@"Vibe %@ starting as %@", NSBundle.mainBundle.vibeVersionString,
+                NSBundle.mainBundle.bundleIdentifier);
     }
     return self;
 }
@@ -85,25 +129,50 @@ static const NSTimeInterval kOpenBurstQuietPeriod = 0.3;
 #pragma mark - Launch
 
 - (void)applicationWillFinishLaunching:(NSNotification *)notification {
+    // Before the player exists, so every play-path error carries the app's domain.
+    VibeAudioErrorSetDomain(NSBundle.mainBundle.bundleIdentifier);
+#if DEBUG
+    // Before the player exists too, which reads its debug output when it
+    // makes it.
+    VibeDebugApplyLaunchFlags();
+#endif
     // Before the restore, which may name a link. From here a link's
     // placeholder is dataless, and opening it streams it.
     [LinkStore.shared installAsRemoteBackend];
+    FolderAccessManager *folderAccess = self.folderAccessManager;
+    // Folder art asks the app whether it is on and whether a folder's grant
+    // covers a directory, so the resolver reads no setting or grant itself.
+    [FolderArtResolver.sharedInstance setEnabledProvider:^BOOL{
+        return AppSettings.sharedInstance.useFolderArt;
+    } accessProvider:^BOOL(NSString *directory) {
+        return [folderAccess canReadInsideDirectory:directory];
+    }];
     // Installed before any open can run. The walk reports; acting on it
     // (the grant panel, folder art) belongs to the app layer.
     [FolderWalk setPlaylistFolderGrantHandler:^BOOL(NSURL *playlistURL) {
-        return [[FolderAccessManager sharedInstance] requestAccessForPlaylistFolder:playlistURL];
+        NSString *message = [NSString stringWithFormat:STR_PLAYLIST_GRANT_MESSAGE,
+                                                       VibeAppName(), playlistURL.lastPathComponent];
+        return [folderAccess requestAccessForPlaylistFolder:playlistURL
+                                                    message:message
+                                                     prompt:STR_PLAYLIST_GRANT_BUTTON];
+    }];
+    // The walk ranks each file it lists by folder art's cover rank.
+    [FolderWalk setWalkedFileHandler:^NSUInteger(NSString *filename) {
+        return VibeFolderArtCandidateRank(filename);
     }];
     [FolderWalk setWalkedDirectoriesHandler:^(NSSet<NSString *> *directories,
-                                             NSDictionary<NSString *, NSString *> *artFilenameByDirectory) {
+                                             NSDictionary<NSString *, NSString *> *keptFilenameByDirectory) {
         [FolderArtResolver.sharedInstance noteListedDirectories:directories
-                                     artFilenameByDirectory:artFilenameByDirectory];
+                                     artFilenameByDirectory:keptFilenameByDirectory];
     }];
     [FolderWalk setBulkOpenDirectoriesHandler:^(NSSet<NSString *> *directories) {
         [FolderArtResolver.sharedInstance preferListingForDirectories:directories];
     }];
 #if VIBE_DIRECT_DISTRIBUTION
     // Before the menu, whose Check for Updates… targets it.
-    _updaterController = [self makeUpdaterController];
+    _updater = [[VibeUpdater alloc] initWithFeedURLString:DebugUpdateFeed() betaUpdates:^BOOL {
+        return AppSettings.sharedInstance.receiveBetaUpdates;
+    }];
 #endif
     // Window state restoration runs before applicationDidFinishLaunching.
     self.mainPlayerController = [[MainPlayerController alloc] init];
@@ -135,36 +204,53 @@ static const NSTimeInterval kOpenBurstQuietPeriod = 0.3;
     [[AppSettings sharedInstance] applicationDidFinishLaunching];
 
 #if DEBUG
-    VibeInstallDebugScreenshotHook();
+    // `notifyutil -p <bundle id>.debug.screenshot` writes the PNG to the
+    // container's tmp, which `scripts/vibe-env.sh --print VIBE_CONTAINER`
+    // prints. A slotted build has its own bundle id and container.
+    VibeInstallDebugScreenshotHook([NSBundle.mainBundle.bundleIdentifier stringByAppendingString:@".debug.screenshot"],
+                                   [NSTemporaryDirectory() stringByAppendingPathComponent:@"vibe-screenshot.png"]);
     VibeInstallDebugCommandHook();
 #endif
 
-    [self cleanupLegacyCaches];
+    [PINCache removeOtherAudioCacheVersionsKeeping:[AudioTrackMetadataCache.cacheNames arrayByAddingObject:AudioWaveformCache.cacheName]
+                                          rootPath:nil
+                                        completion:nil];
 
     [self.mainPlayerController showWindow:self];
 
+    // The key equivalents read the keyboard layout through TIS. No key reaches
+    // a menu before the window is up.
+    VibeAfterLaunch(^{
+        [self.mainPlayerController applySettingsLiveEffects:VibeSettingsLiveEffectShortcuts];
+    });
+
 #if VIBE_DIRECT_DISTRIBUTION
-    [_updaterController startUpdater];
+#if DEBUG
+    if (DebugUpdateFeed()) {
+        [_updater start];
+    }
+#else
+    [_updater start];
+#endif
 #endif
 
     [self openCommandLineArguments];
 
     // A launch-time open may need a restored grant, so the coalescer's queue
     // drains only once the grants are back (bounded).
-    // Any first launch spends the welcome track, even one a launch-time open
-    // or a restore pre-empts; only Factory reset re-arms it.
-    BOOL firstLaunch = !AppSettings.sharedInstance.welcomeTrackLoaded;
-    AppSettings.sharedInstance.welcomeTrackLoaded = YES;
-    [[FolderAccessManager sharedInstance] restoreGrantedAccessWithCompletion:^{
+    [self.folderAccessManager restoreGrantedAccessWithCompletion:^{
         // A launch-time open outranks the remembered playlist, and the restore
         // is not an open (Mac/App/AGENTS.md).
         [self->_openBurstCoalescer finishLaunchRestoring:^BOOL{
             return [self.mainPlayerController restoreLastPlaylist]
-                || (firstLaunch && [self.mainPlayerController loadWelcomeTrack]);
+                || [self.mainPlayerController loadWelcomeTrack];
         } revealEmpty:^{
             [self.mainPlayerController revealEmptyStateNamingPlaylist:nil];
         }];
-        [self pruneLinks];
+        // The recent documents are a round trip to the system's store.
+        VibeAfterLaunch(^{
+            [self pruneLinks];
+        });
     }];
 }
 
@@ -184,7 +270,10 @@ static const NSTimeInterval kOpenBurstQuietPeriod = 0.3;
     // Off main: a stat can block for an automounter timeout. The survivors
     // race the launch drain; openBurstURLs: queues before start either way.
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        NSArray<NSURL *> *urls = [OpenBurstCoalescer fileURLsInArguments:args existingPath:^BOOL(NSString *path) {
+        // The debug channel's command is the argument after its flag.
+        NSArray<NSURL *> *urls = [OpenBurstCoalescer fileURLsInArguments:args
+                                                            valueOptions:[NSSet setWithObject:@"--debug-cmd"]
+                                                            existingPath:^BOOL(NSString *path) {
             return [NSFileManager.defaultManager fileExistsAtPath:path];
         }];
         if (urls.count == 0) {
@@ -193,27 +282,6 @@ static const NSTimeInterval kOpenBurstQuietPeriod = 0.3;
         run_on_main_thread({
             [self->_openBurstCoalescer openBurstURLs:urls];
         });
-    });
-}
-
-- (void)cleanupLegacyCaches {
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
-        NSString *cachesDir = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
-        if (!cachesDir) {
-            return;
-        }
-        NSArray<NSString *> *legacyCacheNames = @[
-                @"com.pinterest.PINDiskCache.Audio Track Metadata",
-                @"com.pinterest.PINDiskCache.Audio Track Metadata v2",
-                @"com.pinterest.PINDiskCache.Audio Track Metadata v3",
-                @"com.pinterest.PINDiskCache.audio_waveform_cache",
-                @"com.pinterest.PINDiskCache.audio_waveform_cache_v2",
-                @"com.pinterest.PINDiskCache.audio_waveform_cache_v3",
-                @"com.pinterest.PINDiskCache.audio_waveform_cache_v4",
-        ];
-        for (NSString *name in legacyCacheNames) {
-            [[NSFileManager defaultManager] removeItemAtPath:[cachesDir stringByAppendingPathComponent:name] error:nil];
-        }
     });
 }
 
@@ -239,7 +307,7 @@ static const NSTimeInterval kOpenBurstQuietPeriod = 0.3;
 
 - (void)openFiles:(NSArray<NSURL *> *)urls token:(OpenRequestToken *)token {
     __weak AppDelegate *weakSelf = self;
-    [[FolderAccessManager sharedInstance] awaitRestoredAccessForURLs:urls completion:^{
+    [self.folderAccessManager awaitRestoredAccessForURLs:urls completion:^{
         [weakSelf openURLsWithRestoredAccess:urls token:token];
     }];
 }
@@ -314,7 +382,7 @@ static const NSTimeInterval kOpenBurstQuietPeriod = 0.3;
                         else {
                             firstError = firstError ?: error;
                             if (!status) {
-                                status = [LinkStore messageForError:error brief:YES];
+                                status = VibeLinkMessageForError(error, YES);
                                 failed = VibeLinkNameOfText(text);
                             }
                         }
@@ -371,12 +439,18 @@ static const NSTimeInterval kOpenBurstQuietPeriod = 0.3;
     return cancels.count > 0;
 }
 
+// Every open, files and Open URL… alike, mints its token here.
 - (OpenRequestToken *)beginOpenRequestAppending:(BOOL)append fromURLs:(NSArray<NSURL *> *)urls {
+    [self.mainPlayerController spendWelcomeTrack];
     __weak AppDelegate *weakSelf = self;
+    // A walk's finish after its parts holds no rows, and found something.
+    __block NSUInteger delivered = 0;
     OpenRequestToken *token = [OpenRequestCoordinator.sharedCoordinator
             beginRequestAppending:append
                          delivery:^(NSArray<AudioTrack *> *rows, NSUInteger folders, BOOL appending) {
+                             delivered += rows.count;
                              [weakSelf deliverExpandedRows:rows folderCount:folders appending:appending
+                                              foundNothing:delivered == 0
                                                   fromURLs:urls];
                          }];
     // After the supersession, so a superseded open delivers nothing. Its
@@ -409,39 +483,64 @@ static const NSTimeInterval kOpenBurstQuietPeriod = 0.3;
         return;
     }
     // Bookmark while the open's sandbox grant is live.
-    [[FolderAccessManager sharedInstance] noteOpenedURLs:urls];
-    // Read on main; the walk reads no setting itself.
+    [self.folderAccessManager noteOpenedURLs:urls];
+    // Read on main; the walk reads no setting itself. The rows are made on
+    // the expansion worker, off main. The walk's first entry plays before the
+    // rest is sorted. Shuffle gathers the whole walk, so its first track is a
+    // random one.
+    OpenRequestCoordinator *coordinator = OpenRequestCoordinator.sharedCoordinator;
+    BOOL inParts = !AppSettings.sharedInstance.shuffleEnabled;
+    NSMutableArray<AudioTrack *> *gathered = [NSMutableArray array];
+    NSProgress *progress = [NSProgress discreteProgressWithTotalUnitCount:-1];
     [FolderWalk expandAndFilterList:urls
                            sortedBy:AppSettings.sharedInstance.folderOpenSort
-                         completion:^(NSArray<AudioTrack *> *rows, NSUInteger folderCount) {
-        [OpenRequestCoordinator.sharedCoordinator finishRequest:token
-                                                           rows:rows
-                                                    folderCount:folderCount];
+                           progress:progress
+                              batch:^(NSArray<VibePlaylistEntry *> *entries) {
+        NSArray<AudioTrack *> *rows = [AudioTrack rowsForEntries:entries];
+        if (!inParts) {
+            [gathered addObjectsFromArray:rows];
+            return;
+        }
+        run_on_main_thread({
+            // A newer open stops this walk listing a slow share.
+            if (![coordinator isRequestCurrent:token]) {
+                [progress cancel];
+                return;
+            }
+            [coordinator deliverPartOfRequest:token rows:rows];
+        });
+    }
+                         completion:^(NSUInteger folderCount) {
+        NSArray<AudioTrack *> *rows = [gathered copy];
+        run_on_main_thread({
+            [coordinator finishRequest:token rows:rows folderCount:folderCount];
+        });
     }];
 }
 
 - (void)deliverExpandedRows:(NSArray<AudioTrack *> *)rows
                 folderCount:(NSUInteger)folderCount
                   appending:(BOOL)append
+               foundNothing:(BOOL)foundNothing
                    fromURLs:(NSArray<NSURL *> *)urls {
     [[AppStats sharedInstance] recordOpenedFiles:rows.count folders:folderCount];
     // Nothing playable must not wipe the playlist. The empty header names an
     // opened playlist, extension kept so it reads as the sheet rather than its
     // album, and the launch grace ends, or the header would stay blank.
-    if (rows.count == 0) {
+    if (foundNothing) {
         NSString *playlist = nil;
         for (NSURL *url in urls) {
-            if ([PlaylistFile isPlaylistExtension:url.pathExtension.lowercaseString]) {
+            if ([VibePlaylistFile isPlaylistExtension:url.pathExtension.lowercaseString]) {
                 playlist = url.lastPathComponent;
                 break;
             }
         }
         [self.mainPlayerController revealEmptyStateNamingPlaylist:playlist];
     }
-    else if (append) {
+    else if (rows.count > 0 && append) {
         [self.mainPlayerController addTracks:rows];
     }
-    else {
+    else if (rows.count > 0) {
         [self.mainPlayerController play:rows];
     }
     // After the play, which takes the strip for its own open. A drop
@@ -532,11 +631,21 @@ static const NSTimeInterval kOpenBurstQuietPeriod = 0.3;
 }
 
 - (IBAction)openDocument:(id)sender {
-    if (_openPanel) {
-        [_openPanel makeKeyAndOrderFront:sender];
+    [self showOpenPanelAppending:NO];
+}
+
+- (IBAction)addToPlaylist:(id)sender {
+    [self showOpenPanelAppending:YES];
+}
+
+- (void)showOpenPanelAppending:(BOOL)append {
+    _openPanelAppends = append;
+    NSOpenPanel *panel = _openPanel ?: [NSOpenPanel openPanel];
+    panel.prompt = append ? STR_BUTTON_ADD : STR_BUTTON_OPEN;
+    if (panel == _openPanel) {
+        [panel makeKeyAndOrderFront:nil];
         return;
     }
-    NSOpenPanel* panel = [NSOpenPanel openPanel];
     panel.allowsMultipleSelection = YES;
     panel.canChooseFiles = YES;
     panel.canChooseDirectories = YES;
@@ -559,7 +668,7 @@ static const NSTimeInterval kOpenBurstQuietPeriod = 0.3;
     [panel beginWithCompletionHandler:^(NSInteger result){
         self->_openPanel = nil;
         if (result == NSModalResponseOK) {
-            [self->_openBurstCoalescer openDeliberateURLs:panel.URLs appending:NO];
+            [self->_openBurstCoalescer openDeliberateURLs:panel.URLs appending:self->_openPanelAppends];
         }
     }];
 }

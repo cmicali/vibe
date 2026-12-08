@@ -2,7 +2,7 @@
 //  PlayerViewController+Debug.h
 //  Vibe (iOS)
 //
-//  What the debug channel needs from the card; RootViewController+Debug
+//  What the debug channel needs from the card; PlaybackShellHost+Debug
 //  composes it into the surface. The implementation reaches the card's state
 //  through PlayerViewControllerInternal.h.
 //
@@ -39,6 +39,8 @@ NS_ASSUME_NONNULL_BEGIN
 // pages and the persistence are a real gesture's. What is drawn is clamped
 // further by each view's geometry; read back waveformZoomEffective.
 - (void)debugSetWaveformZoom:(CGFloat)fraction;
+// The bound page's loading indicator; see VibeDebugPlayerSurface.
+- (void)debugSetWaveformLoading:(BOOL)shown fraction:(float)fraction;
 
 // Draws the route indicator as `kind` with no session behind it, the only way
 // to see the off-device renderings in the simulator. The model is untouched;

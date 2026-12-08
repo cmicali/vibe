@@ -1,50 +1,82 @@
 # Future: improving tempo detection accuracy
 
-**Status: Not built.** The baseline: `AudioBPMAnalyzer` scored **Accuracy1 85.1%, Accuracy2 92.6%** over the 652 scorable files of the GiantSteps tempo dataset (annotations v2). The current prior center and grid exponent are 140 BPM and 0.5. Re-measure before acting with `scripts/analysis/validate-tempo.py --jobs 6`. How the analyzer works is `Audio/Analysis/AGENTS.md`.
+**Status: In progress.** `AudioBPMAnalyzer` picks among its candidates with a learned picker, fitted on seven corpora. How the analyzer works, its weights, and its baseline on each corpus are in `vibe-libs/audio/Analysis/AGENTS.md`. Re-measure before acting, with `scripts/analysis/validate-tempo.py --jobs 8 --dataset <corpus>`.
 
-## Where the error is
+## Where the error was
 
-97 files fail Accuracy1: 49 octave errors (47 double, 2 half), 36 metrical but not octave (21 of them exactly 3:4 or 4:3), and 12 with no tempo.
+**GiantSteps alone hid the problem.** It is electronic dance music, almost all of it between 120 and 175 BPM. The old prior and grid exponent were fitted to it. GTZAN spans ten genres. On GTZAN, slow tracks read at their double (issue #487):
 
-| Steady four-to-the-floor | Accuracy1 | Broken beat | Accuracy1 |
+| True tempo | GTZAN tracks | Accuracy1 at exponent 0.5 | Read at double |
 | --- | --- | --- | --- |
-| psy-trance, deep-house, tech-house | 100% | drum-and-bass | 81.9% |
-| trance | 98.6% | dubstep | 77.6% |
-| house, electro-house, progressive-house | 95–96% | electronica | 65.4% |
-| techno | 93.3% | glitch-hop | 58.8% |
+| 60–79 BPM | 99 | 2% | 68% |
+| 80–99 BPM | 199 | 32% | 44% |
+| 100–119 BPM | 247 | 77% | 5% |
+| 120–159 BPM | 289 | 93–95% | 0% |
 
-These measurements suggest testing multi-band evidence on syncopated material. Re-run the baseline before comparing a change.
+**The choice among the candidates was the bottleneck.** The true tempo is among the phase comb's candidates for 96.6% of GiantSteps and 85.6% of GTZAN. It is there for 95% of GTZAN's hip-hop.
+
+## What was done
+
+**Exponent 0.6** was the one free step on the constants' frontier. GTZAN's hip-hop went from 53% to 65%. GiantSteps lost one track.
+
+**The learned picker** replaced the prior and the exponent. It is a softmax over each track's candidates, linear in 19 features of each candidate's grid. Held out, it gained on five corpora of seven:
+
+| Corpus | Files | Before | Held out | Fitted on all |
+| --- | --- | --- | --- | --- |
+| GiantSteps | 652 | 85.0% | 84.8% | 87.0% |
+| GTZAN | 998 | 60.9% | 68.1% | 68.9% |
+| Groove | 375 | 64.5% | 77.1% | 78.9% |
+| Ballroom | 698 | 59.3% | 63.0% | 63.2% |
+| BRID | 93 | 67.7% | 93.5% | 94.6% |
+| GuitarSet | 360 | 58.3% | 66.9% | 69.2% |
+| Candombe | 35 | 97.1% | 91.4% | 91.4% |
+
+"Held out" is each corpus scored by weights fitted on the other six. Accuracy1 is a tempo within 4% of the annotation. The cost is +0.04% of the tempo pass's retired instructions.
+
+**A comb peak at the range's edge no longer refuses the track.** It falls back to the strongest local maximum. That gained 1.4 points across the corpora. Groove and GuitarSet lost the most to it.
+
+**The envelope's hop is 512 samples**, half the FFTs of the 256 hop before it. With the weights refitted, it scored 16 tracks better over the seven corpora. BRID lost 7 of its 93. The tempo pass costs half the instructions it did.
+
+**The analyzer ranks every tempo it weighed** (`finishRanked`). The mac's Tempo menu offers them, after the automatic tempo's half and double.
+
+**The fit counts hip-hop six times** (`--group-weight hiphop=6`). That is GTZAN's hip-hop tracks and Groove's hip-hop drum tracks. Counted once, boom-bap near 90 BPM read at double. A private check scored 226 '90s hip-hop and R&B tracks against songbpm.com, with the file's tag standing in where songbpm was an octave off. The fit never saw them. Accuracy1 rose from 78.8% to 86.3%. Held out, GiantSteps lost 0.7 points and Ballroom 1.2. songbpm.com doubles many tracks itself, so check its answer against the tag before scoring against it.
+
+**The genre tag moves an octave slip** (vibe-libs' `AudioBPMAnalyzer tempo:atOctaveForGenre:`, which `AudioTrack.detectedBPM` calls). Hip-hop and R&B above 150 BPM are halved. Drum and bass below 120, and house, techno, and trance below 95, are doubled. Scored on GiantSteps' Beatport genres, GTZAN's genre folders, and the '90s folder's free-text tags, Accuracy1 went from 85.6% to 87.1%, 70.9% to 71.2%, and 86.3% to 89.4%. It broke 6 GiantSteps tracks, each annotated at half-time, and fixed 16. Making each genre's tempo fall inside a range broke more than it fixed: GiantSteps marks some drum and bass at 87, and GTZAN's hip-hop reaches 134.
+
+## Refitting the weights
+
+`scripts/analysis/fit-tempo-picker.py` refits them. Its docstring has the steps. A Debug build's `scan_bpm` reply carries each candidate's features. The script collects them per corpus, and then it fits and scores them. The features are defined only in the analyzer, so the script never has to match them.
+
+The corpora live under `~/projects/`. None is vendored. validate-tempo.py reads GiantSteps, GTZAN, Ballroom, and the Groove MIDI Dataset as published. Three more are read in GiantSteps' layout, an `audio/` folder and `annotations_v2/tempo/<name>.bpm` files:
+
+- **BRID**, from Zenodo record 14051323. It is Brazilian percussion. 93 mixtures have beat annotations.
+- **Candombe**, from Zenodo record 6533068. It is Uruguayan percussion, 35 recordings.
+- **GuitarSet**, from Zenodo record 3371780. It is solo guitar, 360 excerpts. Its tempo is in each JAMS file's `tempo` annotation.
+
+For BRID and Candombe, the tempo is the median beat interval over the middle 40 seconds, the window the analyzer scores.
+
+These are not available: SMC's host is down, Hainsworth is on request, and Extended Ballroom's audio links are dead. ACM Mirum, Harmonix, LMD Tempo, and GiantSteps MTG publish labels without audio.
+
+**Beta testers' libraries are a corpus too.** A beta build's tempo report and its pick log (`Vibe/Mac/App/AGENTS.md`) carry each track's candidates and features, so the script fits them with no audio. A pick log line is labelled by the user's pick. A report line is labelled by the file's BPM tag, which is less reliable. Each line names the track, so a label can also come from a public tempo database.
 
 ## Already tried, so not tried again
 
-**Parameter tuning is at its frontier.** `kTempoPriorCenterBPM` and `kGridNormExponent` both set the halves-against-doubles trade. A joint sweep (centers 120 to 145, exponents 0.25 to 0.5) peaks at the current 140/0.5. Every other combination trades halves for doubles at a net loss.
+- **Retuning the constants** is at its frontier. Every point past exponent 0.6 traded GiantSteps for GTZAN.
+- **More candidates.** Adding 3/4 and 4/3 to the relatives changed nothing and cost 6% more CPU.
+- **A multi-band phase comb**, five flux envelopes with edges at 150, 500, 2500, and 6000 Hz. It gained about two GTZAN points over retuning. Given to the picker as ten more features, it gained nothing held out.
+- **Weighting each corpus equally** in the fit. GiantSteps lost 7 points held out. It is the only dance music corpus.
+- **A picker with one hidden layer** of 8 units. It scored 4 points worse held out.
+- **Every feature times tempo.** It gained less than the four kept.
+- **A kick test** below 110 Hz, on each grid's beats and half-beats. Held out, it gained 12 tracks of 3,212 and lost 3 on GTZAN. That does not pay for a second envelope and three thresholds.
 
-**Candidate coverage is not the bottleneck.** Adding 3/4 and 4/3 to the relatives `finish` synthesizes changed nothing (85.1% to 85.0%) and cost 6% more CPU. The true tempo is already scored, and the comb chooses wrong. The problem is the quality of the evidence, not the search.
+## What is left
 
-## Proposal 1: a multi-band onset envelope
+**The candidates now bound the accuracy.** The true tempo is among them for 85.6% of GTZAN and 78.1% of Ballroom. GTZAN's classical and jazz are often unsteady or outside 60–200 BPM. Ballroom's misses are mostly quicksteps above 200 BPM and waltzes in 3/4.
 
-`processFrame` sums rectified spectral flux across every bin into one broadband envelope. In four-to-the-floor music the kick alone carries the beat, so that is enough. In drum and bass, dubstep and glitch-hop, the kick, snare and hats carry different periodicities. One envelope cannot tell "kick every beat plus snare on the offbeat" from "kick and snare alternating", which is half that tempo.
+**A tempo range past 200 BPM** would reach the quicksteps. It would also offer every fast track its double, so it needs the picker refitted and scored on all seven corpora.
 
-- Split the spectrum into 3 or 4 bands: roughly below 100 Hz, 100 to 800 Hz, 800 to 4000 Hz, and above 4000 Hz. Keep one flux envelope per band, a few hundred KB an hour each.
-- In `finish`, run the detrend, autocorrelation and comb per band, then combine. Prototype more than one combination: summed scores, summed normalized scores, or a per-band phase comb that votes.
-- Keep the fractional-period refinement on the combined winner.
-
-Then re-sweep the constants. A better octave discriminator should let `kTempoPriorCenterBPM` move toward neutral. That would recover the 47 double errors on slow material without losing the drum-and-bass gains. **That recovery is the real prize.** It would remove the deliberate trade where sub-100 BPM tracks read as their double.
-
-Cost: the flux loop scales with band count, and the FFT is shared. Measure with `make bench-components` and the `timing` object of `scan_bpm`. BPM detection runs on iOS too, so measure on a phone, where its cost lands on battery.
-
-Risk: moderate. It can come out worse. One build and a corpus run per experiment makes that safe to find out.
-
-## Proposal 2: a learned model
-
-A learned tempo model is another option if the multi-band experiment does not meet the accuracy goal. Compare candidates on the same files before choosing one.
-
-- **Measure inference.** Prototype a Core ML model and its spectrogram front end on a phone.
-- **The model is hard.** Training needs a corpus and a pipeline that do not exist here. Several published tempo models are research-only. `THIRD-PARTY-NOTICES.md` and `ThirdParty/AGENTS.md` apply to weights as much as to source.
-- **The payoff is unmeasured.** Compare accuracy, runtime and model size with the multi-band result.
-
-**Do proposal 1 first.** It is cheap and reversible, and it targets the same failures. If it lands near 90%, the case for a model largely goes away.
+**A full learned tempo model** stays a later option. It needs a spectrogram front end, a training pipeline, and weights whose license fits the App Store. Several published tempo models are research-only. `THIRD-PARTY-NOTICES.md` and vibe-libs' rules for `third_party/` apply to weights as much as to source.
 
 ## Not worth doing
 
-**Do not tune `kMinConfidence` against this dataset.** Every GiantSteps track has a real tempo, so the corpus cannot measure the cost of a looser gate. The gate protects ambient, speech and rubato material, which the dataset lacks. Tuning it needs negative examples.
+**Do not tune `kMinConfidence` against these datasets.** Every scored track has a real tempo, so no corpus here can measure the cost of a looser gate. The gate protects ambient, speech, and rubato material, which the datasets lack. Lowering it to 1.15 or to nothing gained 0.1 points.

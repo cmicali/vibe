@@ -21,19 +21,13 @@ NS_ASSUME_NONNULL_BEGIN
                       playerController:(MainPlayerController *)playerController
               openRecentMenuController:(OpenRecentMenuController *)openRecentMenuController;
 
-// The main menu's item style, with no key equivalent, for context menus.
+// A context menu's item: a title, an SF Symbol and no key equivalent. The
+// menu bar carries no symbols, as Apple's own menus do not.
 + (NSMenuItem *)symbolItemWithTitle:(NSString *)title
                          symbolName:(NSString *)symbolName
                              action:(SEL)action
                              target:(nullable id)target
                          identifier:(nullable NSString *)identifier;
-
-// Shared with the window-body context menu, so each identifier, symbol and
-// validation branch lives in one place. No key equivalent: the menu bar adds
-// its own.
-+ (NSMenuItem *)copyNameItemWithTarget:(nullable id)target;
-+ (NSMenuItem *)copyFileItemWithTarget:(nullable id)target;
-+ (NSMenuItem *)convertToFLACItemWithTarget:(nullable id)target;
 
 // The ConvertMenu and FX settings effects' hooks. Each menu is always built
 // and hidden in place, and each call re-applies the shortcuts, which a
@@ -53,17 +47,13 @@ NS_ASSUME_NONNULL_BEGIN
 
 + (nullable NSMenuItem *)mainMenuItemWithIdentifier:(NSString *)identifier;
 
-// The key's lowercase character under the current layout, in Command's layer
-// when modifiers hold ⌘, 0 when it has none; what the rules compare against
-// the fixed and character shortcuts.
-+ (unichar)characterForKeyCode:(unsigned short)keyCode modifiers:(NSEventModifierFlags)modifiers;
-
-// The key's name as the menu draws it, in the same layer, nil for a key no
-// layout names.
-+ (nullable NSString *)labelForKeyCode:(unsigned short)keyCode modifiers:(NSEventModifierFlags)modifiers;
-
-// ⌃⌥⇧⌘ then the key, as the menu draws it; the unassigned label for None.
-+ (NSString *)displayStringForShortcut:(VibeShortcut)shortcut;
+// The Keyboard Shortcuts pane's rows: every remappable command under its
+// menu's title, in menu order, as @[title, @[@[identifier, label], …]] per
+// menu. The labels are the menu's own titles, but the items validation
+// retitles take stable names: Play, Convert to FLAC, and the skips in their
+// bars form whatever the track's tempo. A submenu's item reads "Skip Back:
+// 4 Bars". Built from NSApp.mainMenu on each call.
++ (NSArray<NSArray *> *)shortcutCommandRows;
 
 @end
 

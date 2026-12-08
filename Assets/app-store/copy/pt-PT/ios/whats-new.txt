@@ -1,23 +1,3 @@
-* Novo: o navegador de ficheiros do próprio Vibe, ao lado do seletor Ficheiros do sistema, com o Dropbox integrado: inicie sessão para navegar, pesquisar e reproduzir o seu Dropbox, com a reprodução a começar enquanto a faixa é transferida
-* Novo: aleatório, repetir tudo e repetir uma, com botões junto dos controlos de reprodução (oculte-os em Definições > Aspeto)
-* Novo: reprodução de folhas CUE, a partir de um ficheiro .cue ou de um incorporado num FLAC, e listas M3U no navegador de ficheiros
-* Novo: reprodução de Ogg Opus, CAF, W64, M4B, M4R e ADTS
-* Novo: um controlo de deslize de crossfade, de desativado até 3 segundos em décimas de segundo
-* Novo: o estilo de forma de onda 3 bandas
-* Novo: opção para centrar (ou não) as formas de onda
-* Novo: uma opção de linha do cursor de reprodução, com toda a forma de onda a cores
-* Novo: disposições compactas do ecrã A reproduzir para janelas de iPad baixas
-* Melhorado: o avanço e recuo em FLAC são quase instantâneos, mesmo em ficheiros longos, com menos CPU e memória e melhor compatibilidade
-* Melhorado: a descodificação de WAV e AIFF é mais rápida, com melhor compatibilidade
-* Melhorado: a reprodução usa menos CPU e energia, e as etiquetas e capas são analisadas mais depressa
-* Melhorado: abrir pastas já não fica bloqueado em pastas lentas na nuvem
-* Melhorado: deslocar a posição e deslizar entre faixas continuam fluidos enquanto uma forma de onda carrega
-* Corrigido: o crossfade não fazia nada quando uma faixa passava para a seguinte; só funcionava ao mudar de faixa manualmente
-* Corrigido: ao ampliar a forma de onda com o gesto de pinça, a reprodução podia recuar
-* Corrigido: ao deslizar de volta para uma faixa, esta mostrava a posição antiga antes de saltar para o início
-* Corrigido: o pad de FX às vezes abria sem passar do tamanho do círculo depois de algumas mudanças de faixa
-* Corrigido: ficheiros AIFF-C little-endian de 24 e 32 bits eram reproduzidos com a duração errada
-* Corrigido: avançar ou recuar em ficheiros MP3 MPEG-2 de baixo débito parava ligeiramente fora do ponto
-* Corrigido: ficheiros FLAC que não registam a duração não mostravam duração
-* Corrigido: o Vibe podia falhar ao ler etiquetas de certos ficheiros M4A e MP3 malformados
-* Corrigido: o Vibe escrevia registos de diagnóstico no registo do sistema
+* Alterado: os ficheiros MP3, FLAC, WAV, AIFF e Ogg Vorbis são sempre reproduzidos com os descodificadores do próprio Vibe
+* Melhorado: reprodução de ficheiros Ogg Vorbis que também contêm vídeo ou um fluxo Skeleton
+* Corrigido: os MP3 de 320 kbps abriam lentamente

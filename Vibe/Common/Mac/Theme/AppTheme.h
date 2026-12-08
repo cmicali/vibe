@@ -15,6 +15,7 @@
 
 #import <Foundation/Foundation.h>
 #import "PlatformTypes.h"
+#import "Symbols.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -37,6 +38,24 @@ FOUNDATION_EXPORT NSString *const kVibeThemeIdentifierVibe;
 #define SETTINGS_VALUE_WINDOW_BACKGROUND_SOLID              @"solid"
 #define SETTINGS_VALUE_WINDOW_BACKGROUND_CLEAR              @"clear"
 
+// What stands where a track's cover would be when it has none: artwork (the
+// default) draws the placeholder image pair; clear draws nothing, so the
+// window's backdrop shows; window carries the header's panel and tint under
+// the square; glyph is window with an SF Symbol centered on it; custom fills
+// it with the kVibeThemeColorDefaultArtwork pair.
+#define SETTINGS_VALUE_DEFAULT_ARTWORK_ARTWORK              @"artwork"
+#define SETTINGS_VALUE_DEFAULT_ARTWORK_CLEAR                @"clear"
+#define SETTINGS_VALUE_DEFAULT_ARTWORK_WINDOW               @"window"
+#define SETTINGS_VALUE_DEFAULT_ARTWORK_GLYPH                @"glyph"
+#define SETTINGS_VALUE_DEFAULT_ARTWORK_CUSTOM               @"custom"
+
+// The glyph default artwork's factory symbol, the app icon's waveform, and its
+// point size as a fraction of the square's side.
+#define kVibeThemeDefaultArtworkGlyphDefault  kVibeWaveformSymbolName
+#define kVibeThemeDefaultArtworkGlyphSizeMin     0.1
+#define kVibeThemeDefaultArtworkGlyphSizeMax     0.9
+#define kVibeThemeDefaultArtworkGlyphSizeDefault 0.5
+
 #define SETTINGS_VALUE_BUTTON_GRADIENT_NONE                 @"none"
 #define SETTINGS_VALUE_BUTTON_GRADIENT_HOVER                @"hover"
 #define SETTINGS_VALUE_BUTTON_GRADIENT_ARTWORK              @"artwork"
@@ -47,13 +66,6 @@ FOUNDATION_EXPORT NSString *const kVibeThemeIdentifierVibe;
 // adds the bar's color and uses it by default. Mono draws the system's white pill.
 #define SETTINGS_VALUE_VOLUME_WAVEFORM                      @"waveform"
 #define SETTINGS_VALUE_VOLUME_KNOB_BAR                      @"bar"
-// Top right swaps with the corner readouts on hover (MainWindow/LAYOUT.md).
-#define SETTINGS_VALUE_VOLUME_LOCATION_BOTTOM               @"bottom"
-#define SETTINGS_VALUE_VOLUME_LOCATION_TOP_RIGHT            @"top_right"
-// When the volume slider shows.
-#define SETTINGS_VALUE_VOLUME_VISIBILITY_ALWAYS             @"always"
-#define SETTINGS_VALUE_VOLUME_VISIBILITY_HOVER_CLOSE        @"hover_close"
-#define SETTINGS_VALUE_VOLUME_VISIBILITY_HOVER_EXACT        @"hover_exact"
 
 // The transport buttons' factory glyphs. The editor writes play and pause
 // from one pick (SettingsRules.h); a JSON can set either.
@@ -88,7 +100,7 @@ typedef NS_ENUM(NSInteger, VibeFontSlot) {
     VibeFontSlotPlaylist,
     VibeFontSlotPlaylistDuration,
 };
-// Array bound for per-slot storage indexed by VibeFontSlot (entry 0 unused).
+// One past the last slot: the bound of the push into Fonts.
 #define kVibeFontSlotCount 6
 
 // Keys beside the field overrides. The id never leaves the store: export
@@ -103,7 +115,8 @@ FOUNDATION_EXPORT NSString *const kVibeThemeRecordIdentifierKey;
 // The color pairs' base names: each record key less its Dark/Light suffix.
 FOUNDATION_EXPORT NSString *const kVibeThemeColorWaveformPlayed;
 FOUNDATION_EXPORT NSString *const kVibeThemeColorWaveformUnplayed;
-// The line waveformPlayheadLine draws. Unset, white on dark and black on light.
+// The line waveformPlayheadLine draws. Unset, white on dark and black on
+// light, at 80% opacity.
 FOUNDATION_EXPORT NSString *const kVibeThemeColorWaveformPlayhead;
 // 3-Band's bands, in place of the played and unplayed pair; stored opaque.
 // Unset, Rekord Bin's.
@@ -113,6 +126,11 @@ FOUNDATION_EXPORT NSString *const kVibeThemeColorWaveformHigh;
 FOUNDATION_EXPORT NSString *const kVibeThemeColorWindowTint;
 FOUNDATION_EXPORT NSString *const kVibeThemeColorPlaylistTint;
 FOUNDATION_EXPORT NSString *const kVibeThemeColorWindowBackground;
+// The custom default artwork's fill. Unset, a flat neutral square.
+FOUNDATION_EXPORT NSString *const kVibeThemeColorDefaultArtwork;
+// The glyph default artwork's symbol color. Unset, white and black at the
+// buttons' resting strength.
+FOUNDATION_EXPORT NSString *const kVibeThemeColorDefaultArtworkGlyph;
 FOUNDATION_EXPORT NSString *const kVibeThemeColorTitle;
 FOUNDATION_EXPORT NSString *const kVibeThemeColorArtist;
 FOUNDATION_EXPORT NSString *const kVibeThemeColorInfo;
@@ -120,6 +138,8 @@ FOUNDATION_EXPORT NSString *const kVibeThemeColorTime;
 FOUNDATION_EXPORT NSString *const kVibeThemeColorPlaylistBackground;
 FOUNDATION_EXPORT NSString *const kVibeThemeColorPlaylistPlayingRow;
 FOUNDATION_EXPORT NSString *const kVibeThemeColorPlaylistSelectedRow;
+// The playing row's equalizer bars. Unset, white in dark and black in light.
+FOUNDATION_EXPORT NSString *const kVibeThemeColorPlaylistEqualizer;
 // Unset, the bar draws the system accent and the knob white, so choosing
 // Custom starts from None.
 FOUNDATION_EXPORT NSString *const kVibeThemeColorVolumeBar;
@@ -139,6 +159,18 @@ FOUNDATION_EXPORT NSString *const kVibeThemeColorPlaylistNumber;
 FOUNDATION_EXPORT NSString *const kVibeThemeColorPlaylistTitle;
 FOUNDATION_EXPORT NSString *const kVibeThemeColorPlaylistArtist;
 FOUNDATION_EXPORT NSString *const kVibeThemeColorPlaylistDuration;
+// The playing and selected rows' text, one pair per column behind the same
+// switches. On, the pair draws that column of that row, an unset side
+// inheriting the column's label pair. Off (default), the column draws its own
+// color.
+FOUNDATION_EXPORT NSString *const kVibeThemeColorPlaylistPlayingRowNumber;
+FOUNDATION_EXPORT NSString *const kVibeThemeColorPlaylistPlayingRowTitle;
+FOUNDATION_EXPORT NSString *const kVibeThemeColorPlaylistPlayingRowArtist;
+FOUNDATION_EXPORT NSString *const kVibeThemeColorPlaylistPlayingRowDuration;
+FOUNDATION_EXPORT NSString *const kVibeThemeColorPlaylistSelectedRowNumber;
+FOUNDATION_EXPORT NSString *const kVibeThemeColorPlaylistSelectedRowTitle;
+FOUNDATION_EXPORT NSString *const kVibeThemeColorPlaylistSelectedRowArtist;
+FOUNDATION_EXPORT NSString *const kVibeThemeColorPlaylistSelectedRowDuration;
 
 // The image fields. A value is "" (the factory image), "custom:<sha1>.<ext>"
 // (a picked image in the app container) or "bundled:<name>.<ext>" (shipped
@@ -214,12 +246,23 @@ FOUNDATION_EXPORT NSString *const kVibeThemeImageNextButtonLight;
 // Spectrum's palette: rgb (default), blue, green, or custom, which draws the
 // Low/Mid/High wells 3-Band also reads.
 @property (nonatomic, copy) NSString *waveformSpectrumPalette;
+// Spectrum's coloring: sections (default), one color per section, or precise.
+@property (nonatomic, copy) NSString *waveformSpectrumColoring;
 // YES draws the whole waveform as played under a line at the playhead; NO
 // (default) dims the unplayed side.
 @property (nonatomic) BOOL waveformPlayheadLine;
 @property (nonatomic) double waveformBarDensity;            // multiplier of the style's designed count
 @property (nonatomic) double waveformBarWidth;              // multiplier of the style's designed thickness
 @property (nonatomic, copy) NSString *windowTint;           // mono/artwork/custom
+@property (nonatomic, copy) NSString *defaultArtwork;       // artwork (default)/clear/window/glyph/custom
+// The glyph default artwork: an SF Symbol name checked for shape only, drawn
+// at this fraction of the square's side. A name this macOS lacks draws the
+// factory glyph.
+@property (nonatomic, copy) NSString *defaultArtworkGlyph;
+@property (nonatomic) double defaultArtworkGlyphSize;
+// The glyph that draws: the stored name when this macOS has it, else the
+// factory glyph. The editor's caption is the two disagreeing.
+@property (readonly, nonatomic) NSString *resolvedDefaultArtworkGlyph;
 @property (nonatomic, copy) NSString *playlistTint;         // mono/artwork/custom; snaps to mono, the factory playlist wash
 @property (nonatomic, copy) NSString *windowBackgroundStyle; // glass/frosted/solid/clear
 @property (nonatomic, copy) NSString *playlistBackgroundStyle; // glass/solid/clear
@@ -244,9 +287,6 @@ FOUNDATION_EXPORT NSString *const kVibeThemeImageNextButtonLight;
 @property (nonatomic, copy) NSString *nextButtonGlyph;
 @property (nonatomic, copy) NSString *volumeBar;            // mono/artwork/waveform (default)/custom
 @property (nonatomic, copy) NSString *volumeKnob;           // mono/bar (default)/artwork/waveform/custom
-@property (nonatomic) BOOL showVolumeLabels;                // "Vol" and the percentage
-@property (nonatomic, copy) NSString *volumeLocation;       // top_right (default)/bottom
-@property (nonatomic, copy) NSString *volumeVisibility;     // always/hover_close (default)/hover_exact
 
 // An empty face is the built-in font. Faces are not validated: Fonts' never-nil
 // fallback resolves an uninstalled one. The size clamps are narrow because the
@@ -269,12 +309,20 @@ FOUNDATION_EXPORT NSString *const kVibeThemeImageNextButtonLight;
 - (nullable NSImage *)customImageForKey:(NSString *)key;
 // Its own image, else its partner side's; nil means draw the glyph.
 - (nullable NSImage *)buttonImageForKey:(NSString *)key;
-// The placeholder pair as ONE image: when the sides differ, a cached wrapper
-// draws whichever side the drawing appearance asks for.
+// What the header and the playlist rows draw for a track without art, by
+// defaultArtwork: the placeholder pair as ONE image (when the sides differ, a
+// cached wrapper draws whichever side the drawing appearance asks for), the
+// one transparent square for clear and window, the glyph on a transparent
+// square, or the color pair as a square. The drawn squares are memoized on
+// the fields that feed them, so an unchanged theme answers the same object
+// and a changed one a new object, which is what consumers' identity checks
+// reinstall on.
 @property (readonly, nonatomic) NSImage *resolvedDefaultArtworkImage;
-// One side, for a consumer rasterizing outside a view (Now Playing), where
-// the drawing appearance is the system's, not the window's.
-- (NSImage *)defaultArtworkImageForAppearance:(NSAppearance *)appearance;
+// One side of the placeholder pair, for a consumer rasterizing outside a
+// view (Now Playing), where the drawing appearance is the system's, not the
+// window's. nil unless defaultArtwork is artwork: a bare or colored square
+// is not artwork.
+- (nullable NSImage *)defaultArtworkImageForAppearance:(NSAppearance *)appearance;
 
 // Color pairs by base name. nil is unset. Alpha is meaningful throughout.
 - (nullable VibeColor *)colorForBase:(NSString *)base dark:(BOOL)isDark;
@@ -298,7 +346,9 @@ FOUNDATION_EXPORT NSString *const kVibeThemeImageNextButtonLight;
 - (VibeColor *)resolvedInfoColor;
 - (VibeColor *)resolvedTimeColor;
 
-// By the four kVibeThemeColorPlaylist* text bases; captured like the above.
+// By the switched kVibeThemeColorPlaylist* text bases; captured like the
+// above. A row text base's caller checks the switch first, because off means
+// no row color at all.
 - (BOOL)playlistColorEnabledForBase:(NSString *)base;
 - (void)setPlaylistColorEnabled:(BOOL)enabled forBase:(NSString *)base;
 - (VibeColor *)resolvedPlaylistColorForBase:(NSString *)base;

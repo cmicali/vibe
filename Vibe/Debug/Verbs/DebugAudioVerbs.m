@@ -13,11 +13,12 @@
 #import "DebugCommandDispatch.h"
 #import "DebugWireFormat.h"
 #import "DebugChannel.h"
-#import "AudioFileHandle.h"
+#import "AudioAnalysisObservers.h"
 #import "AudioLevelMath.h"
-#import "AudioLoadTiming.h"
+#import "AudioWaveformLoader+Debug.h"
 #import "AudioPlayer.h"
 #import "AudioPlayer+Debug.h"
+#import "AudioTrack.h"
 #import "AudioTrackMetadataCache.h"
 #import "AudioTrackMetadataCache+Debug.h"
 #import "AudioWaveformCache.h"
@@ -53,7 +54,6 @@ NSArray<NSDictionary *> *VibeDebugAudioVerbs(void) {
                 for (NSUInteger i = 0; i < kLevelBandCount; i++) {
                     [bands addObject:@(published ? levels[i] : 0)];
                 }
-                NSArray<NSString *> *arguments = NSProcessInfo.processInfo.arguments;
                 NSDictionary *renderer = @{
                     @"activeDisplayLinks":
                             @([EqualizerIndicatorView vibeDebugActiveDisplayLinkCount]),
@@ -73,8 +73,8 @@ NSArray<NSDictionary *> *VibeDebugAudioVerbs(void) {
                     @"bands": bands,
                     @"audio": audio,
                     @"renderer": renderer,
-                    @"silent": @([arguments containsObject:@"--silent"]),
-                    @"noAudioHw": @([arguments containsObject:@"--no-audio-hw"]),
+                    @"silent": @(VibeDebugLaunchSilent()),
+                    @"noAudioHw": @(VibeDebugLaunchNoAudioHardware()),
                     @"manualRendering": @([player manualRenderingActive]),
                 });
             }),
@@ -84,19 +84,6 @@ NSArray<NSDictionary *> *VibeDebugAudioVerbs(void) {
                          ^NSString *(NSArray<NSString *> *tokens, NSString *commandId,
                                      id<VibeDebugPlayerSurface> surface) {
                 return VibeJSONString(@{@"stages": surface.debugPlayer.audioPathSnapshot});
-            }),
-            // A session override of the MPEG decoder, iOS's only switch;
-            // applies from the next open, so replay the row to hear it.
-            VibeDebugCmd(@"set_decoder <apple|dr_mp3>", 0,
-                         ^NSString *(NSArray<NSString *> *tokens, NSString *commandId,
-                                     id<VibeDebugPlayerSurface> surface) {
-                NSString *arg = tokens.count == 2 ? tokens[1].lowercaseString : @"";
-                BOOL apple = [arg isEqualToString:@"apple"];
-                if (!apple && ![arg isEqualToString:@"dr_mp3"]) {
-                    return VibeErrorJSON(@"usage: set_decoder <apple|dr_mp3>");
-                }
-                AudioFileHandle.appleMPEGDecoder = apple;
-                return VibeJSONString(@{@"ok": @YES, @"decoder": arg});
             }),
             // The resampler's decode-thread CPU since the bus was made or the
             // last reset, file reads excluded; corePercent is the real-time cost.
@@ -169,8 +156,28 @@ NSArray<NSDictionary *> *VibeDebugAudioVerbs(void) {
                     @"cleared": @[AudioTrackMetadataCache.cacheName, AudioWaveformCache.cacheName],
                 });
             }),
+            VibeDebugCmd(@"scan_bpm <file>", 60, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId,
+                                                              id<VibeDebugPlayerSurface> surface) {
+                NSString *errorJSON = nil;
+                NSString *path = VibeExistingFileArgument(tokens, &errorJSON);
+                if (!path) {
+                    return errorJSON;
+                }
+                // A full-file decode: off the main thread.
+                dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                    VibeWriteDebugResponse(commandId, VibeDebugBPMScanJSON(path));
+                });
+                return nil; // response written by the block above
+            }),
+            // Zeroes the cumulative render counters, so a measurement phase
+            // reads on its own rather than as a delta.
+            VibeDebugCmd(@"clear_render_counters", 10, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId,
+                                                                   id<VibeDebugPlayerSurface> surface) {
+                [surface.debugPlayer debugClearRenderCounters];
+                return VibeJSONString(@{@"ok": @YES});
+            }),
             // Every recent waveform decode, playback's or file_cache's. See
-            // AudioLoadTiming.h.
+            // AudioWaveformLoader+Debug.h.
             VibeDebugCmd(@"dump_timing", 5, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId,
                                                         id<VibeDebugPlayerSurface> surface) {
                 return VibeJSONString(@{@"loads": [AudioLoadTiming recentJSON]});
@@ -189,11 +196,14 @@ NSArray<NSDictionary *> *VibeDebugAudioVerbs(void) {
                 }
                 // A cold decode of a long file runs well past the default
                 // client wait, hence the 60s clientTimeout.
-                [surface.debugWaveformCache cacheWaveformForURL:[NSURL fileURLWithPath:path]
-                                                     completion:^(BOOL ok, BOOL wasCached, float bpm, NSInteger key) {
+                [surface.debugWaveformCache cacheWaveformForTrack:[AudioTrack withURL:[NSURL fileURLWithPath:path]]
+                                                       completion:^(BOOL ok, BOOL wasCached, NSDictionary *results) {
+                    NSArray<NSNumber *> *tempos = [AudioBPMAnalyzer temposInResults:results];
+                    float bpm = tempos.firstObject.floatValue;
+                    VibeMusicalKey key = [AudioKeyAnalyzer keyInResults:results];
                     NSDictionary *timing = [AudioLoadTiming newestJSONForPath:path];
                     NSMutableDictionary *body = [@{@"ok": @YES, @"path": path, @"wasCached": @(wasCached),
-                                                   @"bpm": @(bpm), @"key": VibeMusicalKeyMusicalName(key),
+                                                   @"bpm": @(bpm), @"tempos": tempos, @"key": VibeMusicalKeyMusicalName(key),
                                                    @"camelot": VibeMusicalKeyCamelotName(key)} mutableCopy];
                     if (timing && !wasCached) {
                         body[@"timing"] = timing;
@@ -201,6 +211,37 @@ NSArray<NSDictionary *> *VibeDebugAudioVerbs(void) {
                     NSString *reply = ok ? VibeJSONString(body)
                             : VibeErrorJSON(@"waveform decode failed for '%@'", path);
                     VibeWriteDebugResponse(commandId, reply);
+                }];
+                return nil; // response written by the completion above
+            }),
+            // The data the renderers read, for checking a picture against
+            // its source off the app. The columns default to 8,192.
+            VibeDebugCmd(@"dump_waveform [columns] <file>", 60, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId,
+                                                                            id<VibeDebugPlayerSurface> surface) {
+                // The count comes first, as file_drag_drop's point does: the
+                // path is every token after it.
+                double columns = 0;
+                if (tokens.count > 2 && VibeParseDouble(tokens[1], &columns)) {
+                    if (columns < 1) {
+                        return VibeErrorJSON(@"usage: dump_waveform [columns >= 1] <file>");
+                    }
+                    tokens = [@[tokens[0]] arrayByAddingObjectsFromArray:[tokens subarrayWithRange:NSMakeRange(2, tokens.count - 2)]];
+                }
+                NSString *errorJSON = nil;
+                NSString *path = VibeExistingFileArgument(tokens, &errorJSON);
+                if (!path) {
+                    return errorJSON;
+                }
+                [surface.debugWaveformCache dumpWaveformForTrack:[AudioTrack withURL:[NSURL fileURLWithPath:path]]
+                                                         columns:(NSUInteger)columns
+                                                      completion:^(NSDictionary *dump) {
+                    NSMutableDictionary *reply = [dump mutableCopy];
+                    NSDictionary *results = reply[@"results"];
+                    [reply removeObjectForKey:@"results"];
+                    reply[@"bpm"] = @([AudioBPMAnalyzer temposInResults:results].firstObject.floatValue);
+                    reply[@"key"] = @([AudioKeyAnalyzer keyInResults:results]);
+                    VibeWriteDebugResponse(commandId, dump ? VibeJSONString(reply)
+                            : VibeErrorJSON(@"waveform decode failed for '%@'", path));
                 }];
                 return nil; // response written by the completion above
             }),
@@ -222,8 +263,8 @@ NSArray<NSDictionary *> *VibeDebugAudioVerbs(void) {
                 if (!path) {
                     return errorJSON;
                 }
-                [surface.debugWaveformCache clearCachedWaveformForURL:[NSURL fileURLWithPath:path]
-                                                           completion:^(BOOL wasPresent) {
+                [surface.debugWaveformCache clearCachedWaveformForTrack:[AudioTrack withURL:[NSURL fileURLWithPath:path]]
+                                                             completion:^(BOOL wasPresent) {
                     VibeWriteDebugResponse(commandId, VibeJSONString(@{
                         @"ok": @YES, @"path": path, @"wasPresent": @(wasPresent),
                     }));

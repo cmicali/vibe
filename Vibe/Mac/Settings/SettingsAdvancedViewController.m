@@ -16,12 +16,13 @@
 #import "NSBundle+BuildInfo.h"
 #import "OutputDevicesMenuController.h"
 #import "SettingsRules.h"
+#import "TempoReport.h"
 #import "VibeStrings.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 #if VIBE_DIRECT_DISTRIBUTION
 #import "AppDelegate.h"
-#import <Sparkle/Sparkle.h>
+#import "VibeUpdater.h"
 #endif
 
 static const CGFloat kAdvancedPopUpWidth = 200;
@@ -30,12 +31,13 @@ static const CGFloat kAdvancedPopUpWidth = 200;
 @implementation SettingsAdvancedViewController {
     NSPopUpButton *_refreshRatePopUp;
     VibeSwitch *_allowBitPerfectAnyDeviceSwitch;
-    NSPopUpButton *_mp3DecoderPopUp;
     NSButton *_resetButton;
-    NSButton *_factoryResetButton;
     NSTextField *_cacheSizeValue;
     NSButton *_clearCacheButton;
     NSButton *_debugInfoButton;
+    // Beta and debug builds only. The report running, or nil.
+    NSButton *_tempoReportButton;
+    NSProgress *_tempoReport;
     // Drops an older, larger reply landing after Clear Cache.
     NSUInteger _usageRequestGeneration;
     // Keyed by the player's stage name.
@@ -52,6 +54,15 @@ static const CGFloat kAdvancedPopUpWidth = 200;
     NSTimeInterval _lastVersionClick;
 }
 
+- (instancetype)initWithPlayerController:(MainPlayerController *)playerController
+                             effectsSink:(void (^)(NSUInteger))sink {
+    self = [super initWithEffectsSink:sink];
+    if (self) {
+        _playerController = playerController;
+    }
+    return self;
+}
+
 - (void)loadView {
     _refreshRatePopUp = [self popUpButtonWithWidth:kAdvancedPopUpWidth
                                             action:@selector(refreshRateChanged:)];
@@ -66,17 +77,9 @@ static const CGFloat kAdvancedPopUpWidth = 200;
     }
 
     _allowBitPerfectAnyDeviceSwitch = [self switchWithAction:@selector(allowBitPerfectAnyDeviceChanged:)];
-    // Tagged by AppSettings.appleMPEGDecoder.
-    _mp3DecoderPopUp = [self popUpButtonWithWidth:kAdvancedPopUpWidth action:@selector(mp3DecoderChanged:)];
-    [_mp3DecoderPopUp addItemWithTitle:STR_SETTINGS_MP3_DECODER_DR_MP3];
-    _mp3DecoderPopUp.lastItem.tag = NO;
-    [_mp3DecoderPopUp addItemWithTitle:STR_SETTINGS_MP3_DECODER_APPLE];
-    _mp3DecoderPopUp.lastItem.tag = YES;
 
     _resetButton = [NSButton buttonWithTitle:STR_SETTINGS_RESET_DEFAULTS
-                                      target:self action:@selector(resetSettings:)];
-    _factoryResetButton = [NSButton buttonWithTitle:STR_SETTINGS_FACTORY_RESET_BUTTON
-                                             target:self action:@selector(resetSettings:)];
+                                      target:self action:@selector(confirmResetSettings:)];
     _cacheSizeValue = [self valueLabel];
     _clearCacheButton = [NSButton buttonWithTitle:STR_SETTINGS_CLEAR_CACHE
                                            target:self action:@selector(clearCache:)];
@@ -108,33 +111,36 @@ static const CGFloat kAdvancedPopUpWidth = 200;
     [versionRow addGestureRecognizer:[[NSClickGestureRecognizer alloc] initWithTarget:self
                                                                               action:@selector(versionRowClicked:)]];
 
+    NSMutableArray<SettingsRowView *> *buildRows = [NSMutableArray arrayWithArray:@[
+        versionRow,
+        [SettingsRowView rowWithTitle:STR_SETTINGS_GIT_LABEL
+                              control:[self valueLabelWithString:NSBundle.mainBundle.vibeGitString]],
+        [SettingsRowView rowWithTitle:STR_SETTINGS_LANGUAGE_LABEL
+                              control:[self valueLabelWithString:[self currentLanguageText]]],
+        [SettingsRowView rowWithTitle:STR_SETTINGS_LANGUAGES_LABEL
+                              control:[self availableLanguagesLabel]],
+        [SettingsRowView rowWithTitle:STR_SETTINGS_DEBUG_INFO_LABEL
+                              caption:STR_SETTINGS_DEBUG_INFO_CAPTION control:_debugInfoButton],
+    ]];
+#if DEBUG || VIBE_BETA_DEBUG
+    _tempoReportButton = [NSButton buttonWithTitle:STR_SETTINGS_TEMPO_REPORT_CHOOSE
+                                            target:self action:@selector(tempoReportClicked:)];
+    [buildRows addObject:[SettingsRowView rowWithTitle:STR_SETTINGS_TEMPO_REPORT_LABEL
+                                               caption:STR_SETTINGS_TEMPO_REPORT_CAPTION control:_tempoReportButton]];
+#endif
+
     [self loadPaneWithSections:@[
-        [SettingsSectionView sectionWithHeader:STR_SETTINGS_BUILD_SECTION rows:@[
-            versionRow,
-            [SettingsRowView rowWithTitle:STR_SETTINGS_GIT_LABEL
-                                  control:[self valueLabelWithString:NSBundle.mainBundle.vibeGitString]],
-            [SettingsRowView rowWithTitle:STR_SETTINGS_LANGUAGE_LABEL
-                                  control:[self valueLabelWithString:[self currentLanguageText]]],
-            [SettingsRowView rowWithTitle:STR_SETTINGS_LANGUAGES_LABEL
-                                  control:[self availableLanguagesLabel]],
-            [SettingsRowView rowWithTitle:STR_SETTINGS_DEBUG_INFO_LABEL
-                                  caption:STR_SETTINGS_DEBUG_INFO_CAPTION control:_debugInfoButton],
-        ]],
+        [SettingsSectionView sectionWithHeader:STR_SETTINGS_BUILD_SECTION rows:buildRows],
         [SettingsSectionView sectionWithHeader:STR_SETTINGS_ENGINE_SECTION rows:@[
             [SettingsRowView rowWithTitle:STR_SETTINGS_REFRESH_RATE_LABEL control:_refreshRatePopUp],
             [SettingsRowView rowWithTitle:STR_SETTINGS_ALLOW_BIT_PERFECT_ANY_DEVICE
                                   caption:STR_SETTINGS_ALLOW_BIT_PERFECT_ANY_DEVICE_CAPTION
                                   control:_allowBitPerfectAnyDeviceSwitch],
-            [SettingsRowView rowWithTitle:STR_SETTINGS_MP3_DECODER_LABEL
-                                  caption:STR_SETTINGS_MP3_DECODER_CAPTION control:_mp3DecoderPopUp],
         ]],
         [SettingsSectionView sectionWithHeader:STR_SETTINGS_MAINTENANCE_SECTION rows:@[
             [SettingsRowView rowWithTitle:STR_SETTINGS_CACHE_LABEL caption:STR_SETTINGS_CACHE_CAPTION
                                  controls:@[_cacheSizeValue, _clearCacheButton]],
-            [SettingsRowView rowWithTitle:STR_SETTINGS_RESET_LABEL
-                                 caption:STR_SETTINGS_RESET_CAPTION control:_resetButton],
-            [SettingsRowView rowWithTitle:STR_SETTINGS_FACTORY_RESET_LABEL
-                                 caption:STR_SETTINGS_FACTORY_RESET_CAPTION control:_factoryResetButton],
+            [SettingsRowView rowWithTitle:STR_SETTINGS_RESET_LABEL control:_resetButton],
         ]],
         _audioSection,
     ]];
@@ -454,13 +460,8 @@ static NSString *VibeFlagForLanguage(NSString *language) {
     [_refreshRatePopUp selectItemWithTag:AppSettings.sharedInstance.uiUpdateHzCap];
     _allowBitPerfectAnyDeviceSwitch.state = AppSettings.sharedInstance.allowBitPerfectOnAnyDevice
             ? NSControlStateValueOn : NSControlStateValueOff;
-    [_mp3DecoderPopUp selectItemWithTag:AppSettings.sharedInstance.appleMPEGDecoder];
-    [SettingsRowView setControl:_resetButton enabled:!AppSettings.sharedInstance.allSettingsAtDefaults];
-    [SettingsRowView setControl:_factoryResetButton enabled:_resetButton.enabled
-            || AppSettings.sharedInstance.welcomeTrackLoaded
-            || AppSettings.sharedInstance.orderedThemeIdentifiers.count > AppTheme.builtInThemeIdentifiers.count];
+    [SettingsRowView setControl:_resetButton enabled:!AppSettings.sharedInstance.atFactoryDefaults];
     _resetButton.toolTip = _resetButton.enabled ? nil : STR_SETTINGS_RESET_AT_DEFAULTS_TIP;
-    _factoryResetButton.toolTip = _factoryResetButton.enabled ? nil : STR_SETTINGS_RESET_AT_DEFAULTS_TIP;
     [self refreshAudioPath];
 }
 
@@ -511,13 +512,101 @@ static NSString *VibeFlagForLanguage(NSString *language) {
     }];
 }
 
+#if DEBUG || VIBE_BETA_DEBUG
+
+// A folder, then where to save, then the report in the background. The button
+// stops a running report.
+- (void)tempoReportClicked:(id)sender {
+    if (_tempoReport) {
+        [_tempoReport cancel];
+        return;
+    }
+    NSOpenPanel *open = [NSOpenPanel openPanel];
+    open.canChooseDirectories = YES;
+    open.canChooseFiles = NO;
+    open.message = STR_SETTINGS_TEMPO_REPORT_MESSAGE;
+    __weak __typeof(self) weakSelf = self;
+    [open beginSheetModalForWindow:self.view.window completionHandler:^(NSModalResponse response) {
+        NSURL *folder = open.URL;
+        if (response == NSModalResponseOK && folder) {
+            // The open panel's sheet is still closing.
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [weakSelf saveTempoReportOfFolder:folder];
+            });
+        }
+    }];
+}
+
+- (void)saveTempoReportOfFolder:(NSURL *)folder {
+    NSSavePanel *panel = [NSSavePanel savePanel];
+    panel.nameFieldStringValue = [NSString stringWithFormat:VibeNotLocalized(@"Vibe Tempo Report %@.jsonl"),
+                                  folder.lastPathComponent];
+    __weak __typeof(self) weakSelf = self;
+    [panel beginSheetModalForWindow:self.view.window completionHandler:^(NSModalResponse response) {
+        NSURL *output = panel.URL;
+        if (response == NSModalResponseOK && output) {
+            [weakSelf startTempoReportOfFolder:folder toURL:output];
+        }
+    }];
+}
+
+- (void)startTempoReportOfFolder:(NSURL *)folder toURL:(NSURL *)output {
+    NSButton *button = _tempoReportButton;
+    Formatters *formatters = Formatters.sharedInstance;
+    __weak __typeof(self) weakSelf = self;
+    button.title = [NSString stringWithFormat:STR_SETTINGS_TEMPO_REPORT_STOP,
+                    [formatters countString:0], [formatters countString:0]];
+    _tempoReport = [TempoReport writeReportOfFolder:folder toURL:output
+                                      metadataCache:self.playerController.metadataCache
+                                           progress:^(int64_t done, int64_t total) {
+        __typeof(self) strongSelf = weakSelf;
+        if (!strongSelf || strongSelf->_tempoReport.cancelled) {
+            return;
+        }
+        button.title = [NSString stringWithFormat:STR_SETTINGS_TEMPO_REPORT_STOP,
+                        [formatters countString:(unsigned long long)done], [formatters countString:(unsigned long long)total]];
+    } completion:^(NSError *error) {
+        __typeof(self) strongSelf = weakSelf;
+        if (strongSelf) {
+            strongSelf->_tempoReport = nil;
+        }
+        button.title = STR_SETTINGS_TEMPO_REPORT_CHOOSE;
+        if (error) {
+            LogError(@"Tempo report: could not write %@: %@", output.path, error);
+            [button.window presentError:error];
+        } else {
+            [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[output]];
+        }
+    }];
+}
+
+#endif
+
 #pragma mark - Reset to defaults
+
+// Asks first: nothing here is undoable, and the checkbox is the one way to
+// delete custom themes, which a plain reset keeps.
+- (void)confirmResetSettings:(id)sender {
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = STR_SETTINGS_RESET_CONFIRM_TITLE;
+    alert.informativeText = [NSString stringWithFormat:STR_SETTINGS_RESET_CONFIRM_MESSAGE, VibeAppName()];
+    [alert addButtonWithTitle:STR_SETTINGS_RESET_CONFIRM_BUTTON];
+    [alert addButtonWithTitle:STR_BUTTON_CANCEL];
+    NSButton *deleteThemes = [NSButton checkboxWithTitle:STR_SETTINGS_RESET_DELETE_THEMES target:nil action:NULL];
+    alert.accessoryView = deleteThemes;
+    __weak __typeof(self) weakSelf = self;
+    [alert beginSheetModalForWindow:self.view.window completionHandler:^(NSModalResponse response) {
+        if (response == NSAlertFirstButtonReturn) {
+            [weakSelf resetSettingsDeletingThemes:deleteThemes.state == NSControlStateValueOn];
+        }
+    }];
+}
 
 // TRAP: reset clears both window-shape settings and no live effect applies
 // them, so the window is restored separately or it disagrees with the store
 // until the next launch.
-- (void)resetSettings:(id)sender {
-    if (sender == _factoryResetButton) {
+- (void)resetSettingsDeletingThemes:(BOOL)deleteThemes {
+    if (deleteThemes) {
         [AppSettings.sharedInstance factoryReset];
     } else {
         [AppSettings.sharedInstance resetToDefaults];
@@ -527,7 +616,7 @@ static NSString *VibeFlagForLanguage(NSString *language) {
 #if VIBE_DIRECT_DISTRIBUTION
     // Sparkle's check settings went with the rest, and it reschedules only
     // when told.
-    [[(AppDelegate *)NSApp.delegate updaterController].updater resetUpdateCycle];
+    [[(AppDelegate *)NSApp.delegate updater].controller.updater resetUpdateCycle];
 #endif
     // TRAP: reset cleared the saved device UID while the player keeps the old
     // binding, so mode writes would miss. selectOutputDevice: holds the mode
@@ -549,17 +638,12 @@ static NSString *VibeFlagForLanguage(NSString *language) {
 
 - (void)refreshRateChanged:(id)sender {
     AppSettings.sharedInstance.uiUpdateHzCap = _refreshRatePopUp.selectedTag;
-    [self.playerController applySettingsLiveEffects:VibeSettingsLiveEffectUIUpdateRate];
+    [self applyLiveEffects:VibeSettingsLiveEffectUIUpdateRate];
 }
 
 - (void)allowBitPerfectAnyDeviceChanged:(id)sender {
     AppSettings.sharedInstance.allowBitPerfectOnAnyDevice = _allowBitPerfectAnyDeviceSwitch.state == NSControlStateValueOn;
-    [self.playerController applySettingsLiveEffects:VibeSettingsLiveEffectBitPerfectApply];
-}
-
-- (void)mp3DecoderChanged:(id)sender {
-    AppSettings.sharedInstance.appleMPEGDecoder = _mp3DecoderPopUp.selectedTag == YES;
-    [self.playerController applySettingsLiveEffects:VibeSettingsLiveEffectMP3Decoder];
+    [self applyLiveEffects:VibeSettingsLiveEffectBitPerfectApply];
 }
 
 #pragma mark - Cache

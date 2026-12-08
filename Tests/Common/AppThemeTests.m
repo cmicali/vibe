@@ -14,6 +14,7 @@
     XCTAssertEqualObjects(theme.waveformTheme, @"mono");
     XCTAssertTrue(theme.waveformShadeOverlaps);
     XCTAssertEqualObjects(theme.waveformSpectrumPalette, @"rgb");
+    XCTAssertEqualObjects(theme.waveformSpectrumColoring, @"sections");
     XCTAssertEqualObjects(theme.windowTint, @"artwork");
     XCTAssertEqualObjects(theme.playlistTint, @"mono");
     XCTAssertEqualObjects(theme.windowBackgroundStyle, @"glass");
@@ -24,9 +25,6 @@
     XCTAssertTrue(theme.appIconShape);
     XCTAssertEqualObjects(theme.buttonGradient, @"always");
     XCTAssertEqualObjects(theme.volumeBar, @"waveform");
-    XCTAssertTrue(theme.showVolumeLabels);
-    XCTAssertEqualObjects(theme.volumeLocation, @"top_right");
-    XCTAssertEqualObjects(theme.volumeVisibility, @"hover_close");
     XCTAssertEqualObjects(theme.playlistButtonGlyph, @"list.bullet");
     XCTAssertEqualObjects(theme.playButtonGlyph, @"play.fill");
     XCTAssertEqualObjects(theme.pauseButtonGlyph, @"pause.fill");
@@ -44,7 +42,11 @@
     XCTAssertEqual([theme fontSizeForSlot:VibeFontSlotPlaylistDuration], 12);
     XCTAssertEqualObjects(theme.mode, @"dual");
     for (NSString *base in @[kVibeThemeColorPlaylistNumber, kVibeThemeColorPlaylistTitle,
-                             kVibeThemeColorPlaylistArtist, kVibeThemeColorPlaylistDuration]) {
+                             kVibeThemeColorPlaylistArtist, kVibeThemeColorPlaylistDuration,
+                             kVibeThemeColorPlaylistPlayingRowNumber, kVibeThemeColorPlaylistPlayingRowTitle,
+                             kVibeThemeColorPlaylistPlayingRowArtist, kVibeThemeColorPlaylistPlayingRowDuration,
+                             kVibeThemeColorPlaylistSelectedRowNumber, kVibeThemeColorPlaylistSelectedRowTitle,
+                             kVibeThemeColorPlaylistSelectedRowArtist, kVibeThemeColorPlaylistSelectedRowDuration]) {
         XCTAssertFalse([theme playlistColorEnabledForBase:base], @"%@", base);
     }
     XCTAssertEqualObjects([theme fontFaceForSlot:VibeFontSlotTitle], @"");
@@ -235,6 +237,7 @@
         @"waveformTheme": @"purple",
         @"windowTint": @"plaid",
         @"playlistTint": @"plaid",
+        @"defaultArtwork": @"vinyl",
         @"windowBackgroundStyle": @"translucent",
         // The window's alone: the playlist has no panes to keep.
         @"playlistBackgroundStyle": @"frosted",
@@ -244,6 +247,7 @@
     XCTAssertEqualObjects(theme.waveformTheme, @"mono");
     XCTAssertEqualObjects(theme.windowTint, @"artwork");
     XCTAssertEqualObjects(theme.playlistTint, @"mono");
+    XCTAssertEqualObjects(theme.defaultArtwork, @"artwork");
     XCTAssertEqualObjects(theme.windowBackgroundStyle, @"glass");
     XCTAssertEqualObjects(theme.playlistBackgroundStyle, @"glass");
     // The third background style is a real choice on both surfaces.
@@ -316,10 +320,10 @@
 - (void)testBoolsCoerceFromNumbersOnly {
     AppTheme *theme = [[AppTheme alloc] initWithRecord:@{
         @"waveformPlayheadLine": @1,
-        @"showVolumeLabels": @NO,
+        @"showTransportButtons": @NO,
     }];
     XCTAssertTrue(theme.waveformPlayheadLine);
-    XCTAssertFalse(theme.showVolumeLabels);
+    XCTAssertFalse(theme.showTransportButtons);
     XCTAssertEqual(theme.dictionaryRepresentation.count, 2u);
 }
 
@@ -369,7 +373,18 @@
                                    kVibeThemeColorPlaylistSelectedRow, kVibeThemeColorPlaylistButton,
                                    kVibeThemeColorPlayButton, kVibeThemeColorNextButton,
                                    kVibeThemeColorPlaylistNumber, kVibeThemeColorPlaylistTitle,
-                                   kVibeThemeColorPlaylistArtist, kVibeThemeColorPlaylistDuration];
+                                   kVibeThemeColorPlaylistArtist, kVibeThemeColorPlaylistDuration,
+                                   kVibeThemeColorPlaylistPlayingRowTitle,
+                                   kVibeThemeColorPlaylistPlayingRowArtist,
+                                   kVibeThemeColorPlaylistSelectedRowTitle,
+                                   kVibeThemeColorPlaylistSelectedRowArtist,
+                                   kVibeThemeColorPlaylistEqualizer];
+    // The equalizer bars follow the appearance until a theme says: white in
+    // dark, black in light.
+    XCTAssertEqualObjects(VibeHexStringFromColor([theme displayColorForBase:kVibeThemeColorPlaylistEqualizer dark:YES]),
+                          @"#FFFFFF");
+    XCTAssertEqualObjects(VibeHexStringFromColor([theme displayColorForBase:kVibeThemeColorPlaylistEqualizer dark:NO]),
+                          @"#000000");
     for (NSString *base in bases) {
         XCTAssertNotNil([theme displayColorForBase:base dark:YES], @"%@", base);
         XCTAssertNotNil([theme displayColorForBase:base dark:NO], @"%@", base);
@@ -428,6 +443,48 @@ static NSString *HexInAppearance(NSColor *color, NSAppearanceName name) {
                                                   name:NULL error:NULL], record);
 }
 
+// A row's title pair inherits the title pair. Its number, artist and duration
+// pairs inherit the artist pair, as those columns do. All travel beside the
+// row's fill under the playlist section.
+- (void)testPlaylistRowTextColorsInheritTheLabelPairs {
+    AppTheme *theme = [[AppTheme alloc] initWithRecord:nil];
+    [theme setColor:VibeColorFromHexString(@"#FF0000") forBase:kVibeThemeColorTitle dark:YES];
+    [theme setColor:VibeColorFromHexString(@"#0000FF") forBase:kVibeThemeColorArtist dark:YES];
+    XCTAssertEqualObjects(VibeHexStringFromColor([theme displayColorForBase:kVibeThemeColorPlaylistPlayingRowTitle
+                                                                       dark:YES]), @"#FF0000");
+    for (NSString *base in @[kVibeThemeColorPlaylistPlayingRowNumber, kVibeThemeColorPlaylistPlayingRowArtist,
+                             kVibeThemeColorPlaylistPlayingRowDuration, kVibeThemeColorPlaylistSelectedRowNumber,
+                             kVibeThemeColorPlaylistSelectedRowDuration]) {
+        XCTAssertEqualObjects(VibeHexStringFromColor([theme displayColorForBase:base dark:YES]), @"#0000FF", @"%@", base);
+    }
+    [theme setPlaylistColorEnabled:YES forBase:kVibeThemeColorPlaylistSelectedRowTitle];
+    [theme setColor:VibeColorFromHexString(@"#00FF00") forBase:kVibeThemeColorPlaylistSelectedRowTitle dark:NO];
+    XCTAssertEqualObjects(HexInAppearance([theme resolvedPlaylistColorForBase:kVibeThemeColorPlaylistSelectedRowTitle],
+                                          NSAppearanceNameAqua), @"#00FF00");
+    XCTAssertEqualObjects(HexInAppearance([theme resolvedPlaylistColorForBase:kVibeThemeColorPlaylistSelectedRowTitle],
+                                          NSAppearanceNameDarkAqua), @"#FF0000");
+    [theme setPlaylistColorEnabled:YES forBase:kVibeThemeColorPlaylistSelectedRowArtist];
+    XCTAssertEqualObjects(HexInAppearance([theme resolvedPlaylistColorForBase:kVibeThemeColorPlaylistSelectedRowArtist],
+                                          NSAppearanceNameDarkAqua), @"#0000FF");
+
+    NSDictionary *record = @{@"playlistSelectedRowTitleColorEnabled": @YES,
+                             @"playlistSelectedRowTitleColorLight": @"#00FF00",
+                             @"playlistPlayingRowArtistColorEnabled": @YES,
+                             @"playlistPlayingRowArtistColorDark": @"#123456",
+                             @"playlistPlayingRowNumberColorEnabled": @YES,
+                             @"playlistSelectedRowDurationColorDark": @"#654321"};
+    NSDictionary *json = [NSJSONSerialization JSONObjectWithData:
+            [AppTheme JSONDataForRecord:record name:@"Rows"] options:0 error:NULL];
+    XCTAssertEqualObjects(json[@"playlist"], (@{@"selectedRowTitleColorEnabled": @YES,
+                                                @"selectedRowTitleColorLight": @"#00FF00",
+                                                @"playingRowArtistColorEnabled": @YES,
+                                                @"playingRowArtistColorDark": @"#123456",
+                                                @"playingRowNumberColorEnabled": @YES,
+                                                @"selectedRowDurationColorDark": @"#654321"}));
+    XCTAssertEqualObjects([AppTheme recordFromJSONData:[AppTheme JSONDataForRecord:record name:@"Rows"]
+                                                  name:NULL error:NULL], record);
+}
+
 #pragma mark Dice
 
 - (void)testRandomizableFontFacesAreInstalled {
@@ -443,7 +500,7 @@ static NSString *HexInAppearance(NSColor *color, NSAppearanceName name) {
     [theme setColor:VibeColorFromHexString(@"#FF000080") forBase:kVibeThemeColorTitle dark:YES];
     [theme setPlaylistColorEnabled:YES forBase:kVibeThemeColorPlaylistTitle];
     theme.waveformPlayheadLine = YES;
-    [theme setImageReference:@"bundled:cupertino_dark.jpg" forKey:kVibeThemeImagePlayButtonDark];
+    [theme setImageReference:@"bundled:field_dark.png" forKey:kVibeThemeImagePlayButtonDark];
     NSArray<NSString *> *styles = @[@"detailed", @"basic"];
     NSSet<NSString *> *faces = [NSSet setWithArray:AppTheme.randomizableFontFaces];
     NSSet<NSNumber *> *radii = [NSSet setWithArray:@[@0, @8, @12, @16, @20, @28, @36]];
@@ -453,7 +510,7 @@ static NSString *HexInAppearance(NSColor *color, NSAppearanceName name) {
         XCTAssertTrue([theme playlistColorEnabledForBase:kVibeThemeColorPlaylistTitle]);
         XCTAssertTrue(theme.waveformPlayheadLine);
         XCTAssertEqualObjects([theme imageReferenceForKey:kVibeThemeImagePlayButtonDark],
-                              @"bundled:cupertino_dark.jpg");
+                              @"bundled:field_dark.png");
         XCTAssertTrue([styles containsObject:theme.waveformStyle]);
         XCTAssertNotEqualObjects(theme.waveformTheme, @"custom");
         XCTAssertNotEqualObjects(theme.waveformSpectrumPalette, @"custom");
@@ -482,10 +539,13 @@ static NSString *HexInAppearance(NSColor *color, NSAppearanceName name) {
     [theme setFontFace:@"Georgia" size:23 forSlot:VibeFontSlotTitle];
     [theme setColor:VibeColorFromHexString(@"#101010F0") forBase:kVibeThemeColorPlaylistBackground dark:YES];
     theme.waveformSpectrumPalette = @"custom";
+    [theme setPlaylistColorEnabled:YES forBase:kVibeThemeColorPlaylistPlayingRowArtist];
     for (int roll = 0; roll < 40; roll++) {
         [theme randomizeColors];
         // Custom draws the band wells the roll cleared.
         XCTAssertEqualObjects(theme.waveformSpectrumPalette, @"rgb");
+        // No scheme paints a row's text, so a leftover switch goes off.
+        XCTAssertFalse([theme playlistColorEnabledForBase:kVibeThemeColorPlaylistPlayingRowArtist]);
         XCTAssertEqualObjects(theme.waveformStyle, @"detailed");
         XCTAssertEqual(theme.windowCornerRadius, 8);
         XCTAssertEqualObjects(theme.playlistButtonGlyph, @"list.dash");
@@ -654,16 +714,12 @@ static CGFloat Brightness(NSString *hex) {
 }
 
 // The volume slider's section: its ladders snap, and its JSON home is
-// volume.* both ways.
+// volume.* both ways. The slider's place, showing and labels left themes
+// after 1.16, so a theme file that still names them drops them.
 - (void)testVolumeFieldsSnapAndRoundTripUnderTheVolumeSection {
-    AppTheme *snapped = [[AppTheme alloc] initWithRecord:@{
-        @"volumeBar": @"plaid", @"volumeKnob": @"plaid", @"volumeLocation": @"bottom_left",
-        @"volumeVisibility": @"sometimes", @"showVolumeLabels": @"no"}];
+    AppTheme *snapped = [[AppTheme alloc] initWithRecord:@{@"volumeBar": @"plaid", @"volumeKnob": @"plaid"}];
     XCTAssertEqualObjects(snapped.volumeBar, @"waveform");
     XCTAssertEqualObjects(snapped.volumeKnob, @"bar");
-    XCTAssertEqualObjects(snapped.volumeLocation, @"top_right");
-    XCTAssertEqualObjects(snapped.volumeVisibility, @"hover_close");
-    XCTAssertTrue(snapped.showVolumeLabels);
     XCTAssertEqualObjects(snapped.dictionaryRepresentation, @{});
     for (NSString *bar in @[@"mono", @"artwork", @"custom"]) {
         snapped.volumeBar = bar;
@@ -673,10 +729,6 @@ static CGFloat Brightness(NSString *hex) {
         snapped.volumeKnob = knob;
         XCTAssertEqualObjects(snapped.volumeKnob, knob);
     }
-    for (NSString *visibility in @[@"always", @"hover_exact"]) {
-        snapped.volumeVisibility = visibility;
-        XCTAssertEqualObjects(snapped.volumeVisibility, visibility);
-    }
     snapped.volumeBar = @"bar";
     XCTAssertEqualObjects(snapped.volumeBar, @"waveform", @"only the knob can follow the bar");
 
@@ -685,9 +737,7 @@ static CGFloat Brightness(NSString *hex) {
                      "\"showLabels\":false,\"location\":\"bottom\",\"visibility\":\"hover_exact\"}}"
             dataUsingEncoding:NSUTF8StringEncoding];
     NSDictionary *expected = @{@"volumeBar": @"custom", @"volumeBarColorDark": @"#FF0000",
-                               @"volumeKnob": @"custom", @"volumeKnobColorDark": @"#00FF00",
-                               @"showVolumeLabels": @NO, @"volumeLocation": @"bottom",
-                               @"volumeVisibility": @"hover_exact"};
+                               @"volumeKnob": @"custom", @"volumeKnobColorDark": @"#00FF00"};
     NSDictionary *record = [AppTheme recordFromJSONData:json name:NULL error:NULL];
     XCTAssertEqualObjects(record, expected);
     AppTheme *theme = [[AppTheme alloc] initWithRecord:record];
@@ -697,8 +747,8 @@ static CGFloat Brightness(NSString *hex) {
                           @"#00FF00");
     NSData *exported = [AppTheme JSONDataForRecord:record name:@"Volume"];
     NSDictionary *object = [NSJSONSerialization JSONObjectWithData:exported options:0 error:NULL];
-    XCTAssertEqualObjects(object[@"volume"][@"location"], @"bottom");
-    XCTAssertEqualObjects(object[@"volume"][@"visibility"], @"hover_exact");
+    XCTAssertEqualObjects(object[@"volume"], (@{@"bar": @"custom", @"barColorDark": @"#FF0000",
+                                                 @"knob": @"custom", @"knobColorDark": @"#00FF00"}));
     XCTAssertEqualObjects([AppTheme recordFromJSONData:exported name:NULL error:NULL], expected);
 }
 
@@ -721,26 +771,34 @@ static CGFloat Brightness(NSString *hex) {
     }
 }
 
-- (void)testGlassyUsesArtworkOnlyButtonGradient {
+// Clear is what makes the window one sheet: the gradient would darken the
+// bare backdrop, so it shows over a cover only.
+- (void)testGlassyIsClearWithArtworkOnlyButtonGradient {
     AppTheme *theme = [[AppTheme alloc] initWithRecord:[AppTheme builtInRecordForIdentifier:@"glassy"]];
     XCTAssertEqualObjects(theme.buttonGradient, @"artwork");
+    XCTAssertEqualObjects(theme.defaultArtwork, @"clear");
+}
+
+// A symbol on the header's own gray, without shipping a tile.
+- (void)testCupertinoDrawsTheWaveformSymbol {
+    AppTheme *theme = [[AppTheme alloc] initWithRecord:[AppTheme builtInRecordForIdentifier:@"cupertino"]];
+    XCTAssertEqualObjects(theme.defaultArtwork, @"glyph");
+    XCTAssertEqualObjects(theme.defaultArtworkGlyph, @"waveform");
 }
 
 - (void)testHiddenControlsRoundTripWithoutLosingTheirAppearance {
     NSDictionary *record = @{
-        @"showTransportButtons": @NO, @"showVolumeLabels": @NO,
+        @"showTransportButtons": @NO,
         @"playButtonGlyph": @"play.circle.fill", @"buttonGradient": @"none",
         @"timeColorDark": @"#123456", @"infoFontSize": @11,
     };
     NSData *data = [AppTheme JSONDataForRecord:record name:@"Hidden"];
     NSDictionary *json = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
     XCTAssertEqualObjects(json[@"player"][@"showTransportButtons"], @NO);
-    XCTAssertEqualObjects(json[@"volume"][@"showLabels"], @NO);
     NSDictionary *back = [AppTheme recordFromJSONData:data name:NULL error:NULL];
     XCTAssertEqualObjects(back, record);
     AppTheme *theme = [[AppTheme alloc] initWithRecord:back];
     theme.showTransportButtons = YES;
-    theme.showVolumeLabels = YES;
     XCTAssertEqualObjects(theme.dictionaryRepresentation, (@{
         @"playButtonGlyph": @"play.circle.fill", @"buttonGradient": @"none",
         @"timeColorDark": @"#123456", @"infoFontSize": @11,
@@ -772,8 +830,8 @@ static CGFloat Brightness(NSString *hex) {
     XCTAssertTrue([AppTheme isBuiltInIdentifier:@"snake"]);
     XCTAssertTrue([AppTheme isBuiltInIdentifier:@"sonic_cirrus"]);
     XCTAssertEqualObjects([AppTheme builtInThemeIdentifiers],
-                          (@[@"vibe", @"cupertino", @"dark_wolf", @"dengine", @"field", @"glassy", @"rekord_bin",
-                              @"snake", @"sonic_cirrus", @"tangerine", @"technical"]));
+                          (@[@"vibe", @"cupertino", @"dark_wolf", @"dengine", @"field", @"glassy", @"kinda_blue", @"rekord_bin",
+                              @"rgb", @"sectioned", @"snake", @"sonic_cirrus", @"tangerine", @"technical"]));
 }
 
 - (void)testVibeBuiltInIsTheEmptyRecord {
@@ -796,7 +854,7 @@ static CGFloat Brightness(NSString *hex) {
 // A dual built-in spells out both sides: the custom waveform theme falls back
 // to mono unless its pair is complete.
 - (void)testDualModeBuiltInsAreCompleteAndOwnTheirArtwork {
-    NSDictionary *artworked = @{@"cupertino": @"jpg", @"field": @"png"};
+    NSDictionary *artworked = @{@"field": @"png"};
     for (NSString *identifier in @[@"cupertino", @"field", @"technical"]) {
         NSDictionary *record = [AppTheme builtInRecordForIdentifier:identifier];
         AppTheme *theme = [[AppTheme alloc] initWithRecord:record];

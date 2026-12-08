@@ -24,8 +24,9 @@ extern NSString *const kPlaylistColumnLength;
 // layout or a cell font.
 @interface PlaylistTableView : NSTableView
 
-// The PlaylistAppearance effect's hook; the caller reloads the table.
-+ (void)invalidateCellAttributes;
+// The visible rows redraw their fills and push their text colors again. The
+// PlaylistRowColors effect stops here. PlaylistAppearance reloads after it.
+- (void)refreshRowColors;
 
 // Applies the three optional columns (number, artwork, duration) from AppSettings.
 - (void)applyColumnVisibility;
@@ -39,9 +40,15 @@ extern NSString *const kPlaylistColumnLength;
 
 + (NSAttributedString *)numberCellString:(NSUInteger)number;
 // The title plus a dimmed artist, or the single-line fallback. Never varies
-// with the playing state: the equalizer and the row wash are the marking.
+// with the row's state: PlaylistRowView recolors a playing or selected row.
 + (NSAttributedString *)titleCellStringForTrack:(AudioTrack *)track;
 + (NSAttributedString *)durationCellString:(NSString *)duration;
+// A row's text colors by the column base each draws (PlaylistColumnAttributeName).
+// A column absent, or nil, means the column's own color.
++ (nullable NSDictionary<NSString *, NSColor *> *)textColorsForRowSelected:(BOOL)selected playing:(BOOL)playing;
+// The theme's equalizer color, dynamic over the appearance. PlaylistRowView
+// pushes it with the text colors.
++ (NSColor *)equalizerBarColor;
 // The thumbnail, or the theme's placeholder sleeve.
 + (NSImage *)artworkCellImage:(nullable NSImage *)thumbnail;
 

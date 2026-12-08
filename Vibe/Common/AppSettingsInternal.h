@@ -19,6 +19,7 @@ NS_ASSUME_NONNULL_BEGIN
 #define SETTING_WAVEFORM_CUSTOM_UNPLAYED_LIGHT      @"Settings.waveformCustomUnplayedColorLight"
 #define SETTING_WAVEFORM_BAND_THEME                 @"Settings.waveformBandTheme"
 #define SETTING_WAVEFORM_SPECTRUM_PALETTE           @"Settings.waveformSpectrumPalette"
+#define SETTING_WAVEFORM_SPECTRUM_COLORING          @"Settings.waveformSpectrumColoring"
 #define SETTING_WAVEFORM_CUSTOM_LOW_DARK            @"Settings.waveformCustomLowColorDark"
 #define SETTING_WAVEFORM_CUSTOM_MID_DARK            @"Settings.waveformCustomMidColorDark"
 #define SETTING_WAVEFORM_CUSTOM_HIGH_DARK           @"Settings.waveformCustomHighColorDark"
@@ -35,7 +36,7 @@ NS_ASSUME_NONNULL_BEGIN
 #define SETTING_SHUFFLE_ENABLED                     @"Transport.shuffleEnabled"
 #define SETTING_AUDIO_FX_ENABLED                    @"AudioPlayer.fxEnabled"
 #define SETTING_ANALYZE_BPM                         @"Audio.analyzeBPM"
-#define SETTING_WELCOME_TRACK_LOADED                @"Welcome.trackLoaded"
+#define SETTING_WELCOME_TRACK_SPENT                @"Welcome.trackSpent"
 // The player display keys, each under the name its platform shipped.
 #if TARGET_OS_OSX
 #define SETTING_SHOW_REMAINING_TIME                 @"MainWindow.showRemainingTime"
@@ -55,8 +56,9 @@ NS_ASSUME_NONNULL_BEGIN
 #define SETTING_USER_THEMES                         @"Appearance.userThemes"
 #define SETTING_CURRENT_THEME                       @"Appearance.currentTheme"
 
-// The display keys predate themes, and themes carried their choices through
-// 1.14 (migrateThemeDisplaySettings).
+// The display keys predate themes. Themes carried their choices through 1.14,
+// and the volume slider's place, showing and labels through 1.16
+// (migrateThemeDisplaySettings).
 #define SETTING_SHOW_TIME_LABELS                    @"MainWindow.showTimeLabels"
 #define SETTING_SHOW_STATUS_ICONS                   @"MainWindow.showStatusIcons"
 #define SETTING_PLAYLIST_NUMBER_COLUMN              @"Playlist.showNumberColumn"
@@ -67,6 +69,9 @@ NS_ASSUME_NONNULL_BEGIN
 #define SETTING_KEY_COLORS                          @"Appearance.keyColors"
 #define SETTING_SHOW_BPM                            @"Appearance.showBPM"
 #define SETTING_SHOW_KEY                            @"Appearance.showKey"
+#define SETTING_VOLUME_LOCATION                     @"Appearance.volumeLocation"
+#define SETTING_VOLUME_VISIBILITY                   @"Appearance.volumeVisibility"
+#define SETTING_SHOW_VOLUME_LABELS                  @"Appearance.showVolumeLabels"
 
 @class AppTheme;
 

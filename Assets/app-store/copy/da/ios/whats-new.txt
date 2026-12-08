@@ -1,23 +1,3 @@
-* Nyt: Vibes egen filbrowser ved siden af systemets Filer-vælger, med Dropbox indbygget: log ind for at gennemse, søge i og afspille din Dropbox, og afspilningen starter, mens et nummer hentes
-* Nyt: bland, gentag alle og gentag ét nummer, med knapper ved siden af afspilningsknapperne (skjul dem i Indstillinger > Udseende)
-* Nyt: afspilning af CUE-ark, fra en .cue-fil eller et, der er indlejret i en FLAC, og M3U-afspilningslister i filbrowseren
-* Nyt: afspilning af Ogg Opus, CAF, W64, M4B, M4R og ADTS
-* Nyt: en crossfade-skyder fra slukket op til 3 sekunder i tiendedele af et sekund
-* Nyt: bølgeformstilen 3-bånd
-* Nyt: mulighed for at centrere bølgeformer (eller ej)
-* Nyt: en indstilling for en afspilningshovedlinje, med hele bølgeformen i fuld farve
-* Nyt: kompakte layouts til skærmen Afspiller nu i lave iPad-vinduer
-* Forbedret: FLAC-spoling er næsten øjeblikkelig selv i lange filer, bruger mindre CPU og hukommelse og har bedre kompatibilitet
-* Forbedret: afkodning af WAV og AIFF er hurtigere med bedre kompatibilitet
-* Forbedret: afspilning bruger mindre CPU og energi, og tags og illustrationer scannes hurtigere
-* Forbedret: åbning af mapper hænger ikke længere på langsomme skymapper
-* Forbedret: skrubning og strygning mellem numre forbliver flydende, mens en bølgeform indlæses
-* Rettet: crossfade gjorde ingenting, når ét nummer gik over i det næste; det virkede kun, når du skiftede nummer manuelt
-* Rettet: knibezoom på bølgeformen kunne få afspilningen til at springe tilbage
-* Rettet: stryg tilbage til et nummer viste dets gamle position, før det sprang til starten
-* Rettet: FX-paddet åbnede nogle gange ikke større end sin cirkel efter nogle få nummerskift
-* Rettet: 24- og 32-bit little-endian AIFF-C-filer blev afspillet med forkert længde
-* Rettet: spoling i MPEG-2 MP3-filer med lav bitrate landede en smule ved siden af
-* Rettet: FLAC-filer, der ikke registrerer deres længde, viste ingen varighed
-* Rettet: Vibe kunne gå ned ved læsning af tags fra visse ødelagte M4A- og MP3-filer
-* Rettet: Vibe skrev diagnostisk logning til systemloggen
+* Ændret: MP3-, FLAC-, WAV-, AIFF- og Ogg Vorbis-filer afspilles altid med Vibes egne dekodere
+* Forbedret: afspilning af Ogg Vorbis-filer, der også indeholder video eller en Skeleton-strøm
+* Rettet: MP3-filer på 320 kbps åbnede langsomt

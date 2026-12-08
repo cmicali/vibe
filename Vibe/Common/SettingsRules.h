@@ -6,6 +6,7 @@
 #import <Foundation/Foundation.h>
 #import "AppSettings.h"
 #import "VibeStrings.h"
+#import "WaveformTheme.h"
 #if TARGET_OS_OSX
 #import "AppSettings+Mac.h"
 #endif
@@ -42,32 +43,26 @@ static inline NSInteger VibeNormalizedCrossfadeMilliseconds(NSInteger millisecon
     return stepped > 0 ? stepped : kVibeCrossfadeOffMilliseconds;
 }
 
+// A stored identifier in its list, or the list's first, its default.
+static inline NSString *VibeIdentifierInList(NSArray<NSString *> *list, NSString *_Nullable identifier) {
+    return identifier && [list containsObject:identifier] ? identifier : list.firstObject;
+}
+
 static inline NSString *VibeNormalizedWaveformTheme(NSString *_Nullable identifier) {
-    if ([identifier isEqualToString:SETTINGS_VALUE_WAVEFORM_THEME_ORANGE] ||
-        [identifier isEqualToString:SETTINGS_VALUE_WAVEFORM_THEME_ALBUM_ART] ||
-        [identifier isEqualToString:SETTINGS_VALUE_WAVEFORM_THEME_CUSTOM]) {
-        return identifier;
-    }
-    return SETTINGS_VALUE_WAVEFORM_THEME_MONO;
+    return VibeIdentifierInList(WaveformTheme.themeIdentifiers, identifier);
 }
 
 static inline NSString *VibeNormalizedWaveformBandTheme(NSString *_Nullable identifier) {
-    if ([identifier isEqualToString:SETTINGS_VALUE_WAVEFORM_BAND_THEME_DENGINE] ||
-        [identifier isEqualToString:SETTINGS_VALUE_WAVEFORM_BAND_THEME_CUSTOM]) {
-        return identifier;
-    }
-    return SETTINGS_VALUE_WAVEFORM_BAND_THEME_REKORD_BIN;
+    return VibeIdentifierInList(WaveformTheme.bandThemeIdentifiers, identifier);
 }
 
 // Spectrum's palettes in every chooser's order. Custom is last.
 static inline NSArray<NSString *> *VibeWaveformSpectrumPalettes(void) {
-    return @[SETTINGS_VALUE_WAVEFORM_SPECTRUM_PALETTE_RGB, SETTINGS_VALUE_WAVEFORM_SPECTRUM_PALETTE_BLUE,
-             SETTINGS_VALUE_WAVEFORM_SPECTRUM_PALETTE_GREEN, SETTINGS_VALUE_WAVEFORM_SPECTRUM_PALETTE_CUSTOM];
+    return WaveformTheme.spectrumPaletteIdentifiers;
 }
 
 static inline NSString *VibeNormalizedWaveformSpectrumPalette(NSString *_Nullable identifier) {
-    return identifier && [VibeWaveformSpectrumPalettes() containsObject:identifier]
-            ? identifier : SETTINGS_VALUE_WAVEFORM_SPECTRUM_PALETTE_RGB;
+    return VibeIdentifierInList(VibeWaveformSpectrumPalettes(), identifier);
 }
 
 // The label every chooser of Spectrum's palette shows for each choice.
@@ -82,6 +77,20 @@ static inline NSString *VibeWaveformSpectrumPaletteDisplayName(NSString *palette
         return STR_SETTINGS_WAVEFORM_THEME_CUSTOM;
     }
     return STR_SETTINGS_WAVEFORM_SPECTRUM_RGB;
+}
+
+// Spectrum's colorings in every chooser's order. Sections is the default.
+static inline NSArray<NSString *> *VibeWaveformSpectrumColorings(void) {
+    return WaveformTheme.spectrumColoringIdentifiers;
+}
+
+static inline NSString *VibeNormalizedWaveformSpectrumColoring(NSString *_Nullable identifier) {
+    return VibeIdentifierInList(VibeWaveformSpectrumColorings(), identifier);
+}
+
+static inline NSString *VibeWaveformSpectrumColoringDisplayName(NSString *coloring) {
+    return [coloring isEqualToString:SETTINGS_VALUE_WAVEFORM_SPECTRUM_COLORING_SECTIONS]
+            ? STR_SETTINGS_WAVEFORM_SPECTRUM_SECTIONS : STR_SETTINGS_WAVEFORM_SPECTRUM_PRECISE;
 }
 
 static inline VibeFolderOpenSort VibeNormalizedFolderOpenSort(NSString *_Nullable identifier) {
@@ -132,8 +141,8 @@ static inline NSString *VibeRepeatModeIdentifier(VibeRepeatMode mode) {
     return SETTINGS_VALUE_REPEAT_MODE_OFF;
 }
 
-// The repeat control names the mode it is in — the mac's menu title, the iOS
-// button's accessibility label — and choosing it moves to the next.
+// The iOS repeat button's accessibility label names the mode it is in, and a
+// tap moves to the next.
 static inline NSString *VibeRepeatModeTitle(VibeRepeatMode mode) {
     switch (mode) {
         case VibeRepeatModeAll: return STR_TRANSPORT_REPEAT_ALL;
@@ -223,6 +232,18 @@ static inline NSString *VibeNormalizedWindowBackgroundStyle(NSString *_Nullable 
             ? identifier : VibeNormalizedPlaylistBackgroundStyle(identifier);
 }
 
+// The default artwork's ladder: the placeholder images, nothing, the header's
+// own background, a glyph on it, or a color.
+static inline NSString *VibeNormalizedDefaultArtwork(NSString *_Nullable identifier) {
+    if ([identifier isEqualToString:SETTINGS_VALUE_DEFAULT_ARTWORK_CLEAR] ||
+        [identifier isEqualToString:SETTINGS_VALUE_DEFAULT_ARTWORK_WINDOW] ||
+        [identifier isEqualToString:SETTINGS_VALUE_DEFAULT_ARTWORK_GLYPH] ||
+        [identifier isEqualToString:SETTINGS_VALUE_DEFAULT_ARTWORK_CUSTOM]) {
+        return identifier;
+    }
+    return SETTINGS_VALUE_DEFAULT_ARTWORK_ARTWORK;
+}
+
 // Frosted and solid both lay the theme's color over the backdrop; solid also
 // drops the glass panes over it.
 static inline BOOL VibeWindowBackgroundTakesColor(NSString *_Nullable style) {
@@ -259,6 +280,26 @@ static inline NSArray<NSString *> *VibePlaylistButtonGlyphs(void) {
     return @[@"list.bullet", @"list.dash", @"list.triangle", @"list.number", @"music.note.list",
              @"text.justify", @"line.3.horizontal", @"square.stack", @"rectangle.stack",
              @"tablecells", @"sidebar.left", @"chevron.up.chevron.down"];
+}
+
+// Window and glyph carry the header's panel and tint under the art square,
+// so a track without art shows the play area's own background there.
+static inline BOOL VibeDefaultArtworkCarriesHeaderPanel(NSString *_Nullable mode) {
+    return [mode isEqualToString:SETTINGS_VALUE_DEFAULT_ARTWORK_WINDOW] ||
+           [mode isEqualToString:SETTINGS_VALUE_DEFAULT_ARTWORK_GLYPH];
+}
+
+// The glyph default artwork's menu: the app icon's waveform, then the music
+// and audio symbols macOS 13 carries. Apple's device symbols (AirPods, Beats,
+// HomePod, Apple TV) are restricted to Apple's own use and stay out. Any other
+// name goes in the editor's Symbol name field.
+static inline NSArray<NSString *> *VibeDefaultArtworkGlyphs(void) {
+    return @[kVibeThemeDefaultArtworkGlyphDefault, @"music.quarternote.3", @"music.note", @"music.note.list",
+             @"music.note.house", @"music.note.tv", @"music.mic", @"mic",
+             @"guitars", @"pianokeys", @"metronome", @"tuningfork", @"amplifier",
+             @"headphones", @"hifispeaker", @"hifispeaker.2", @"hifireceiver", @"speaker.wave.2", @"radio",
+             @"recordingtape", @"record.circle", @"opticaldisc", @"waveform", @"waveform.circle", @"waveform.path",
+             @"photo", @"star", @"heart", @"questionmark"];
 }
 
 // Pairs, because one pick dresses both states: the play field stores the
@@ -356,6 +397,27 @@ static inline BOOL VibeSettingsAreAtDefaults(NSDictionary<NSString *, id> *_Null
         }
     }
     return YES;
+}
+
+// The sizes the Dropbox downloads may reach before the oldest go back to
+// placeholders, smallest first. The default is 10 GB.
+static const NSInteger kVibeDropboxDownloadBudgets[] = {
+    1000L * 1000 * 1000, 2000L * 1000 * 1000, 5000L * 1000 * 1000,
+    10000L * 1000 * 1000, 20000L * 1000 * 1000, 50000L * 1000 * 1000,
+};
+static const size_t kVibeDropboxDownloadBudgetCount = sizeof(kVibeDropboxDownloadBudgets) / sizeof(kVibeDropboxDownloadBudgets[0]);
+static const size_t kVibeDropboxDefaultDownloadBudgetIndex = 3;
+
+// A saved budget's place among the choices: absent (0), the default's; off
+// the list, the nearest's (VibeNearestPreset).
+static inline size_t VibeDropboxDownloadBudgetIndex(NSInteger saved) {
+    NSInteger budget = saved > 0 ? VibeNearestPreset(saved, kVibeDropboxDownloadBudgets, kVibeDropboxDownloadBudgetCount)
+                                 : kVibeDropboxDownloadBudgets[kVibeDropboxDefaultDownloadBudgetIndex];
+    size_t index = 0;
+    while (kVibeDropboxDownloadBudgets[index] != budget) {
+        index++;
+    }
+    return index;
 }
 
 #if TARGET_OS_OSX

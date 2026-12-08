@@ -11,16 +11,19 @@
 #   --wrangler-login     authenticate with this machine's `wrangler login`
 #                        instead of CLOUDFLARE_API_TOKEN
 #
-# The site is static: this uploads the directory as it stands. GitHub Pages is
-# the other copy, published by .github/workflows/pages.yml on a push to main.
+# This uploads the directory as it stands. Its functions/ holds the Pages
+# Functions that count update checks (Assets/Web/README.md, Update checks).
+# wrangler compiles that directory and does not upload it.
+# GitHub Pages is the other copy, published by .github/workflows/pages.yml on a
+# push to main. It serves the same files with no Functions.
 #
 # LOCAL ONLY, and it refuses to run in CI. The Cloudflare token lives in the
 # gitignored .release-env rather than in CI secrets, where any workflow change
 # could read it; GitHub Pages is the copy CI publishes because it needs none.
 #
-# Before uploading it checks that Assets/Web matches origin/main, that the
-# asset stamps are current, that the page's .dmg link resolves, and that the
-# /download rules in _redirects name the same file.
+# Before uploading it checks that Assets/Web matches origin/main,
+# that the asset stamps are current, that the page's .dmg link resolves, and
+# that the /download rules in _redirects name the same file.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -149,8 +152,10 @@ MSG
 fi
 
 if [[ -n "$DRY_RUN" ]]; then
-    echo "🔊 dry run — would upload $(find "$DIR" -type f | wc -l | tr -d ' ') files ($(du -sh "$DIR" | cut -f1)) to Pages project '$PROJECT':"
-    find "$DIR" -type f | sed 's|^|     |' | sort
+    echo "🔊 dry run — would upload $(find "$DIR" -path "$DIR/functions" -prune -o -type f -print | wc -l | tr -d ' ') files ($(du -sh "$DIR" | cut -f1)) to Pages project '$PROJECT':"
+    find "$DIR" -path "$DIR/functions" -prune -o -type f -print | sed 's|^|     |' | sort
+    echo "🔊 and compile these Functions:"
+    find "$DIR/functions" -type f | sed 's|^|     |' | sort
     exit 0
 fi
 
@@ -190,7 +195,10 @@ fi
 
 echo "🔊 deploying $DIR to Cloudflare Pages project '$PROJECT'"
 set +e
-npx --yes wrangler@latest pages deploy "$DIR" \
+# TRAP: wrangler finds Functions only at ./functions under its working
+# directory, and nothing else names the path. --cwd is what reaches
+# Assets/Web/functions. Without it the deploy carries no Functions.
+npx --yes wrangler@latest pages deploy . --cwd "$DIR" \
     --project-name "$PROJECT" \
     --branch main \
     --commit-dirty=true

@@ -49,6 +49,7 @@ static id RandomPick(NSArray *choices) {
     self.waveformSpectrumPalette = RandomPick(@[SETTINGS_VALUE_WAVEFORM_SPECTRUM_PALETTE_RGB,
                                                 SETTINGS_VALUE_WAVEFORM_SPECTRUM_PALETTE_BLUE,
                                                 SETTINGS_VALUE_WAVEFORM_SPECTRUM_PALETTE_GREEN]);
+    self.waveformSpectrumColoring = RandomPick(VibeWaveformSpectrumColorings());
     self.waveformGradient = RandomChance(50);
     self.waveformCentered = RandomChance(75);
     self.buttonGradient = RandomPick(VibeButtonGradientModes());
@@ -111,6 +112,9 @@ static NSColor *HueColor(CGFloat hue, BOOL dark, CGFloat alpha) {
     }
     if ([self.windowTint isEqualToString:SETTINGS_VALUE_WINDOW_TINT_CUSTOM]) {
         self.windowTint = SETTINGS_VALUE_WINDOW_TINT_ARTWORK;
+    }
+    if ([self.defaultArtwork isEqualToString:SETTINGS_VALUE_DEFAULT_ARTWORK_CUSTOM]) {
+        self.defaultArtwork = SETTINGS_VALUE_DEFAULT_ARTWORK_ARTWORK;
     }
     if ([self.playlistTint isEqualToString:SETTINGS_VALUE_WINDOW_TINT_CUSTOM]) {
         self.playlistTint = SETTINGS_VALUE_WINDOW_TINT_MONO;

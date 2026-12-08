@@ -4,6 +4,8 @@
 //
 
 #import "DebugInfo.h"
+#import "TempoReport.h"
+#import "AppDelegate.h"
 #import "AppSettings.h"
 #import "AppSettings+Mac.h"
 #import "AppStats.h"
@@ -22,13 +24,10 @@
 #import "PlaylistController.h"
 
 #if VIBE_DIRECT_DISTRIBUTION
-#import "AppDelegate.h"
-#import <Sparkle/Sparkle.h>
+#import "VibeUpdater.h"
 #endif
 #import <OSLog/OSLog.h>
 #import <sys/sysctl.h>
-
-static NSString *const kVibeLogSubsystem = @"com.commonwealthrecordings.Vibe";
 
 // A bound on the file, not a filter: a long session keeps its newest lines.
 static const NSUInteger kVibeDebugInfoMaxLogLines = 100000;
@@ -109,7 +108,7 @@ static id VibeJSONSafe(id value) {
 // What the updater will actually do, not just what is stored: a Debug build's
 // --update-feed and the Info.plist's defaults included.
 static NSDictionary *VibeUpdatesDictionary(void) {
-    SPUUpdater *updater = [(AppDelegate *)NSApp.delegate updaterController].updater;
+    SPUUpdater *updater = [(AppDelegate *)NSApp.delegate updater].controller.updater;
     if (!updater) {
         return @{@"running": @NO};
     }
@@ -194,7 +193,7 @@ static NSDictionary *VibePlayerDictionary(MainPlayerController *controller) {
             @"shortDelaySend": @(fx.shortDelaySendEnabled),
         };
     }
-    AudioTrack *track = player.currentTrack;
+    AudioTrack *track = (AudioTrack *)player.currentTrack;
     if (track) {
         AudioTrackMetadata *metadata = track.metadata;
         d[@"track"] = @{
@@ -232,7 +231,7 @@ static NSArray *VibeWindowsArray(void) {
 
 NSDictionary<NSString *, id> *VibeDebugInfoSnapshot(MainPlayerController *controller) {
     NSMutableArray *folders = [NSMutableArray array];
-    for (VibeGrantedFolder *folder in FolderAccessManager.sharedInstance.grantedFolders) {
+    for (VibeGrantedFolder *folder in ((AppDelegate *)NSApp.delegate).folderAccessManager.grantedFolders) {
         [folders addObject:@{@"path": folder.path ?: @"", @"state": VibeGrantedFolderStateName(folder.state)}];
     }
     AppStats *stats = AppStats.sharedInstance;
@@ -282,13 +281,15 @@ static NSArray<NSString *> *VibeLogLines(NSUInteger *dropped) {
     NSDateFormatter *time = [[NSDateFormatter alloc] init];
     time.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
     time.dateFormat = @"HH:mm:ss.SSS";
+    // The Log* macros' subsystem, which a slotted Debug build changes.
+    NSString *subsystem = NSBundle.mainBundle.bundleIdentifier;
     NSMutableArray<NSString *> *lines = [NSMutableArray array];
     for (OSLogEntry *entry in entries) {
         if (![entry isKindOfClass:OSLogEntryLog.class]) {
             continue;
         }
         OSLogEntryLog *log = (OSLogEntryLog *)entry;
-        BOOL ours = [log.subsystem isEqualToString:kVibeLogSubsystem];
+        BOOL ours = [log.subsystem isEqualToString:subsystem];
         BOOL audio = [log.subsystem hasPrefix:@"com.apple.coreaudio"] || [log.subsystem hasPrefix:@"com.apple.audio"]
                 || [log.subsystem hasPrefix:@"com.apple.avfaudio"];
         if (!ours && !audio && log.level < OSLogEntryLogLevelError) {
@@ -394,5 +395,11 @@ NSString *VibeDebugInfoText(NSDictionary<NSString *, id> *snapshot, AudioPlayer 
      dropped ? [NSString stringWithFormat:@", %lu older lines dropped", (unsigned long)dropped] : @""];
     [text appendString:[log componentsJoinedByString:@"\n"]];
     [text appendString:@"\n"];
+#if DEBUG || VIBE_BETA_DEBUG
+    NSString *picks = TempoReport.pickLogText;
+    if (picks) {
+        [text appendFormat:@"\n=== Tempo picks (tempo-picks.jsonl) ===\n%@", picks];
+    }
+#endif
     return text;
 }

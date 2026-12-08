@@ -6,13 +6,19 @@
 #import "MainPlayerController+Menus.h"
 #import "AppDelegate.h" // showThemeSettings:, the Edit tail's nil-targeted action
 #import "MainPlayerControllerInternal.h"
-#import "MainPlayerController+Convert.h" // the two actions the Convert item swaps between
+#import "MainPlayerController+Convert.h"
+#import "MainPlayerController+Delivery.h" // stampTracksSounding:usingBlock:, the Tempo pick // the two actions the Convert item swaps between
 #import "MainPlayerController+Settings.h"
+#import "MainPlayerController+Transport.h" // cycleRepeatMode:, the Repeat key's
 #import "MainPlayerController+Window.h" // contentWidthForSizeIdentifier:, for the Size checkmarks
 #import "MainMenuBuilder.h"
+#import "MainPlayerContentView.h" // the BPM readout, whose menu is the Tempo menu
 #import "MenuValidationRules.h"
-#import "PlaybackDeliveryRules.h"
+#import "PlaybackShellRules.h"
 #import "SettingsRules.h"
+#import "SettingsThemesViewController.h" // the theme list's swatches
+#import "TempoReport.h" // the beta's pick log
+#import "NSView+DarkMode.h"
 #import "AppSettings.h"
 #import "AppSettings+Mac.h"
 #import "AudioFX.h"
@@ -23,22 +29,6 @@
 #import "AudioFileConverter.h"
 #import "PlaceholderFiles.h"
 #import "VibeStrings.h"
-
-// Validation runs on every menu open and every bound keypress, a held skip
-// key's at key-repeat rate, so each symbol is built once. Its description is
-// the title it first draws beside, which the symbol alone decides.
-static NSImage *MenuSymbolImage(NSString *symbol, NSString *description) {
-    static NSMutableDictionary<NSString *, NSImage *> *images;
-    if (!images) {
-        images = [NSMutableDictionary dictionary];
-    }
-    NSImage *image = images[symbol];
-    if (!image) {
-        image = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:description];
-        images[symbol] = image;
-    }
-    return image;
-}
 
 @implementation MainPlayerController (Menus)
 
@@ -55,6 +45,11 @@ static NSImage *MenuSymbolImage(NSString *symbol, NSString *description) {
 }
 
 - (BOOL)performMenuCommandWithIdentifier:(NSString *)identifier {
+    // Repeat is a submenu, whose own item performs nothing: its key cycles.
+    if ([identifier isEqualToString:kVibeMenuRepeat]) {
+        [self cycleRepeatMode:nil];
+        return YES;
+    }
     NSMenuItem *item = [MainMenuBuilder mainMenuItemWithIdentifier:identifier];
     if (!item) {
         return NO;
@@ -111,10 +106,10 @@ static NSImage *MenuSymbolImage(NSString *symbol, NSString *description) {
 - (void)applyViewToggleStateToMenuItem:(NSMenuItem *)menuItem {
     MainWindow *window = (MainWindow *)self.window;
     if ([menuItem.identifier isEqualToString:kVibeMenuShowPlaylist]) {
-        menuItem.state = StateForBOOL(window.isPlaylistShown);
+        menuItem.title = VibeViewToggleTitle(menuItem.identifier, window.isPlaylistShown);
     }
     else if ([menuItem.identifier isEqualToString:kVibeMenuShowPitch]) {
-        menuItem.state = StateForBOOL(window.isPitchPanelShown);
+        menuItem.title = VibeViewToggleTitle(menuItem.identifier, window.isPitchPanelShown);
     }
     else if ([menuItem.identifier isEqualToString:kVibeMenuAlwaysOnTop]) {
         menuItem.state = StateForBOOL(AppSettings.sharedInstance.alwaysOnTop);
@@ -165,10 +160,8 @@ static NSImage *MenuSymbolImage(NSString *symbol, NSString *description) {
         menuItem.state = StateForBOOL(settings.shuffleEnabled);
         return;
     }
-    VibeRepeatMode mode = settings.repeatMode;
-    menuItem.title = VibeRepeatModeTitle(mode);
-    menuItem.state = StateForBOOL(mode != VibeRepeatModeOff);
-    menuItem.image = MenuSymbolImage(VibeRepeatModeSymbolName(mode), menuItem.title);
+    // The Repeat submenu's radio mark.
+    menuItem.state = StateForBOOL(VibeRepeatModeForMenuIdentifier(menuItem.identifier) == settings.repeatMode);
 }
 
 #pragma mark - Conditional domains
@@ -184,6 +177,10 @@ static NSImage *MenuSymbolImage(NSString *symbol, NSString *description) {
 }
 
 - (BOOL)validateTransportMenuItem:(NSMenuItem *)menuItem {
+    // A skip names its distance in bars while the tempo is known.
+    NSString *title = VibeSkipMenuTitle(menuItem.identifier, AppSettings.sharedInstance.skipBaseBars,
+                                        self.playlistController.currentTrack.bpm > 0);
+    if (title) menuItem.title = title;
     return VibeTransportMenuEnabled(menuItem.identifier, self.playlistController.hasNextTrack,
             VibePlaybackPreviousIsAvailable(self.playlistController.hasPreviousTrack,
                     self.playlistController.currentTrack != nil, self.audioPlayer.isStopped),
@@ -195,9 +192,6 @@ static NSImage *MenuSymbolImage(NSString *symbol, NSString *description) {
     NSString *title = VibeFileMenuTitle(menuItem.identifier, self.playlistController.count,
             self.audioPlayer.isPlaying);
     if (title) menuItem.title = title;
-    if ([menuItem.identifier isEqualToString:kVibeMenuPlay]) {
-        menuItem.image = MenuSymbolImage(self.audioPlayer.isPlaying ? @"pause.fill" : @"play.fill", menuItem.title);
-    }
     return VibeFileMenuEnabled(menuItem.identifier, self.playlistController.count,
             self.window.isKeyWindow, self.playlistController.currentTrack.url != nil);
 }
@@ -207,10 +201,13 @@ static NSImage *MenuSymbolImage(NSString *symbol, NSString *description) {
     NSUndoManager *manager = self.window.undoManager;
     if ([menuItem.identifier isEqualToString:kVibeMenuEditUndo]) menuItem.title = manager.undoMenuItemTitle;
     if ([menuItem.identifier isEqualToString:kVibeMenuEditRedo]) menuItem.title = manager.redoMenuItemTitle;
-    return VibeEditMenuEnabled(menuItem.identifier, self.isConversionUndoRedoInFlight,
+    MainWindow *window = (MainWindow *)self.window;
+    BOOL hasTrack = self.playlistController.currentTrack != nil;
+    return VibeEditMenuEnabled(menuItem.identifier, self.isFileMoveInFlight,
             manager.canUndo, manager.canRedo, [self hasVisiblePlaylistSelection],
-            self.playlistController.currentTrack != nil, self.playlistController.currentTrack.url != nil,
-            [self focusedTextView] != nil);
+            VibeMenuHasTrashTarget(window.isKeyWindow, window.isPlaylistShown,
+                    self.playlistController.selectedRow, hasTrack),
+            hasTrack, self.playlistController.currentTrack.url != nil, [self focusedTextView] != nil);
 }
 
 - (nullable NSTextView *)focusedTextView {
@@ -245,6 +242,13 @@ static NSImage *MenuSymbolImage(NSString *symbol, NSString *description) {
 }
 
 - (void)menuNeedsUpdate:(NSMenu *)menu {
+    if (menu == self.playerContentView.bpmTextField.menu) {
+        AudioTrack *track = self.displayedTrack;
+        _tempoMenuTrack = track;
+        [PlaylistController fillTempoMenu:menu forTrack:track target:self
+                                   action:@selector(chooseDisplayedTrackTempo:)];
+        return;
+    }
     if (![menu.identifier isEqualToString:kVibeMenuThemeSubmenu]) {
         return;
     }
@@ -252,6 +256,7 @@ static NSImage *MenuSymbolImage(NSString *symbol, NSString *description) {
     [menu removeAllItems];
     AppSettings *settings = AppSettings.sharedInstance;
     NSString *active = settings.activeThemeIdentifier;
+    BOOL dark = NSApp.effectiveAppearance.isDark;
     for (NSString *identifier in settings.orderedThemeIdentifiers) {
         NSMenuItem *item = [[NSMenuItem alloc]
                 initWithTitle:[settings displayNameForThemeIdentifier:identifier] ?: identifier
@@ -261,6 +266,13 @@ static NSImage *MenuSymbolImage(NSString *symbol, NSString *description) {
         item.representedObject = identifier;
         item.identifier = VibeThemeMenuIdentifier(identifier);
         item.state = StateForBOOL([identifier isEqualToString:active]);
+        item.image = [SettingsThemesViewController swatchForThemeIdentifier:identifier dark:dark];
+        // TRAP: macOS 27 hides a menu item's image unless the item asks to
+        // show it. KVC, because CI's SDK predates the property. 1 is
+        // NSMenuItemImageVisibilityVisible.
+        if (@available(macOS 27.0, *)) {
+            [item setValue:@1 forKey:@"preferredImageVisibility"];
+        }
         item.target = self;
         [menu addItem:item];
     }
@@ -271,6 +283,25 @@ static NSImage *MenuSymbolImage(NSString *symbol, NSString *description) {
                                            keyEquivalent:@""];
     edit.identifier = kVibeMenuEditThemes;
     [menu addItem:edit];
+}
+
+- (IBAction)chooseDisplayedTrackTempo:(NSMenuItem *)sender {
+    AudioTrack *track = _tempoMenuTrack;
+    if (!track) {
+        return;
+    }
+    [self chooseTempo:[sender.representedObject floatValue] forTrack:track];
+}
+
+- (void)chooseTempo:(float)bpm forTrack:(AudioTrack *)track {
+#if DEBUG || VIBE_BETA_DEBUG
+    if (bpm > 0) {
+        [TempoReport logPickOfTempo:bpm forTrack:track];
+    }
+#endif
+    [self stampTracksSounding:track usingBlock:^(AudioTrack *row) {
+        row.chosenBPM = bpm;
+    }];
 }
 
 // Without this, AppKit's key-equivalent scan rebuilds the submenu through

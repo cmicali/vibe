@@ -13,7 +13,9 @@
 #import "ArtworkDisplayController.h"
 #import "AppSettings+Mac.h"
 #import "AudioPlayer.h"
-#import "MainMenuBuilder.h" // vends the context-menu items shared with the main menu
+#import "Formatters.h"
+#import "MainMenuBuilder.h" // the context menu's symbol items
+#import "MainPlayerController+Convert.h" // convertCurrentTrackToFLAC:, the context menu's
 #import "MainPlayerContentView.h"
 #import "MainWindow.h"
 #import "MenuValidationRules.h"
@@ -89,8 +91,8 @@
     [content.totalTimeTextField addGestureRecognizer:timeModeClick];
 
     // On the content view, so it covers the pitch panel too; the playlist
-    // table's row menu shadows it. The vended items share the main menu's
-    // validation. The title is never drawn.
+    // table's row menu shadows it. Each item shares its identifier, and so
+    // its validation, with the menu bar's. The title is never drawn.
     NSMenu *contextMenu = [[NSMenu alloc] initWithTitle:VibeNotLocalized(@"Popup Menu")];
     [contextMenu addItem:[MainMenuBuilder symbolItemWithTitle:STR_MENU_SHOW_IN_FINDER
                                                    symbolName:@"folder"
@@ -98,11 +100,29 @@
                                                        target:self
                                                    identifier:kVibeMenuShowInFinder]];
     [contextMenu addItem:[NSMenuItem separatorItem]];
-    [contextMenu addItem:[MainMenuBuilder copyNameItemWithTarget:self]];
-    [contextMenu addItem:[MainMenuBuilder copyFileItemWithTarget:self]];
+    [contextMenu addItem:[MainMenuBuilder symbolItemWithTitle:STR_MENU_EDIT_COPY_NAME
+                                                   symbolName:@"textformat"
+                                                       action:@selector(copyName:)
+                                                       target:self
+                                                   identifier:kVibeMenuEditCopyName]];
+    [contextMenu addItem:[MainMenuBuilder symbolItemWithTitle:STR_MENU_EDIT_COPY_FILE
+                                                   symbolName:@"doc.on.doc"
+                                                       action:@selector(copyFile:)
+                                                       target:self
+                                                   identifier:kVibeMenuEditCopyFile]];
     [contextMenu addItem:[NSMenuItem separatorItem]];
-    [contextMenu addItem:[MainMenuBuilder convertToFLACItemWithTarget:self]];
+    [contextMenu addItem:[MainMenuBuilder symbolItemWithTitle:STR_MENU_CONVERT_TO_FLAC
+                                                   symbolName:@"arrow.triangle.2.circlepath"
+                                                       action:@selector(convertCurrentTrackToFLAC:)
+                                                       target:self
+                                                   identifier:kVibeMenuConvertToFLAC]];
     contentView.menu = contextMenu;
+
+    // The row menu's Tempo menu, for the track the header shows.
+    NSMenu *tempoMenu = [[NSMenu alloc] initWithTitle:STR_MENU_TEMPO];
+    tempoMenu.delegate = self;
+    tempoMenu.autoenablesItems = NO;
+    content.bpmTextField.menu = tempoMenu;
 }
 
 // The masks keep both frames through a drag; these compute them outright.
@@ -127,6 +147,12 @@
     _pitchPanel = [[PitchControlPanel alloc] initWithFrame:[self pitchPanelFrame]];
     _pitchPanel.autoresizingMask = NSViewMinXMargin | NSViewHeightSizable;
     _pitchPanel.delegate = self;
+    _pitchPanel.title = STR_LABEL_PITCH;
+    _pitchPanel.faderAccessibilityLabel = STR_A11Y_PITCH_FADER;
+    _pitchPanel.pitchFormatter = ^NSString *(double pitch) {
+        return [Formatters.sharedInstance signedPercentString:pitch];
+    };
+    _pitchPanel.cornerRadius = AppSettings.sharedInstance.currentTheme.resolvedWindowCornerRadius;
     [contentView addSubview:_pitchPanel];
     [self applyPitchRange];
 }
@@ -266,7 +292,7 @@
     contentView.layer.cornerRadius = radius;
     [MainPlayerContentView applyCornerRadius:radius toBackdrop:self.windowBackdropView];
     [self applyWindowBackground];
-    self->_pitchPanel.needsDisplay = YES;
+    self->_pitchPanel.cornerRadius = radius;
     [self.window invalidateShadow];
 }
 

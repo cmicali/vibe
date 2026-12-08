@@ -19,7 +19,15 @@ NS_ASSUME_NONNULL_BEGIN
 // A hidden sibling of the section stack. Runs after loadPaneWithSections:.
 - (void)buildEditorPage;
 
+// Selects the jump bar's segment for the card at the top of the page.
+- (void)syncEditorJumpSelection;
+
 @end
+
+// The placeholder changed, whichever field: the header and the rows redraw
+// it.
+static const VibeSettingsLiveEffect kVibeThemeDefaultArtworkEffect =
+        VibeSettingsLiveEffectTrackDisplay | VibeSettingsLiveEffectPlaylistAppearance;
 
 static inline VibeSettingsLiveEffect VibeThemeImageEditEffect(NSString *key) {
     if ([key isEqualToString:kVibeThemeImageAppIcon]) {
@@ -27,9 +35,21 @@ static inline VibeSettingsLiveEffect VibeThemeImageEditEffect(NSString *key) {
     }
     if ([key isEqualToString:kVibeThemeImageDefaultArtworkDark]
             || [key isEqualToString:kVibeThemeImageDefaultArtworkLight]) {
-        return VibeSettingsLiveEffectTrackDisplay | VibeSettingsLiveEffectPlaylistAppearance;
+        return kVibeThemeDefaultArtworkEffect;
     }
     return VibeSettingsLiveEffectTransportButtons;
+}
+
+// A row's text is pushed by its row view, as its fill is drawn. A column's
+// color is in the cell strings, which rebuild.
+static inline VibeSettingsLiveEffect VibeThemePlaylistColorEditEffect(NSString *base) {
+    if ([base isEqualToString:kVibeThemeColorPlaylistNumber]
+            || [base isEqualToString:kVibeThemeColorPlaylistTitle]
+            || [base isEqualToString:kVibeThemeColorPlaylistArtist]
+            || [base isEqualToString:kVibeThemeColorPlaylistDuration]) {
+        return VibeSettingsLiveEffectPlaylistAppearance;
+    }
+    return VibeSettingsLiveEffectPlaylistRowColors;
 }
 
 NS_ASSUME_NONNULL_END

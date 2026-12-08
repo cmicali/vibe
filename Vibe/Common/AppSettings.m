@@ -6,6 +6,7 @@
 #import "AppSettings.h"
 #import "AppSettingsInternal.h"
 #import "SettingsRules.h"
+#import "WaveformRendererRegistry.h"
 #import "PlatformColor.h"
 
 
@@ -78,11 +79,14 @@ static NSString *WaveformKey(NSString *key, BOOL widget) {
     [self registerMacDefaultsInto:appDefaults];
 #else
     appDefaults[SETTING_WAVEFORM_STYLE] = SETTINGS_VALUE_WAVEFORM_STYLE_DEFAULT;
-    appDefaults[SETTING_WIDGET_WAVEFORM_STYLE] = SETTINGS_VALUE_WIDGET_WAVEFORM_STYLE_DEFAULT;
+    // The widget's default is Wiggle, which reads at a strip's height.
+    appDefaults[SETTING_WIDGET_WAVEFORM_STYLE] = SETTINGS_VALUE_WAVEFORM_STYLE_WIGGLE;
     for (int widget = 0; widget <= 1; widget++) {
         appDefaults[WaveformKey(SETTING_WAVEFORM_THEME, widget)] = SETTINGS_VALUE_WAVEFORM_THEME_MONO;
         appDefaults[WaveformKey(SETTING_WAVEFORM_BAND_THEME, widget)] = SETTINGS_VALUE_WAVEFORM_BAND_THEME_REKORD_BIN;
         appDefaults[WaveformKey(SETTING_WAVEFORM_SPECTRUM_PALETTE, widget)] = SETTINGS_VALUE_WAVEFORM_SPECTRUM_PALETTE_RGB;
+        appDefaults[WaveformKey(SETTING_WAVEFORM_SPECTRUM_COLORING, widget)] =
+                SETTINGS_VALUE_WAVEFORM_SPECTRUM_COLORING_SECTIONS;
         appDefaults[WaveformKey(SETTING_WAVEFORM_CENTERED, widget)] = @(YES);
     }
 #endif
@@ -189,6 +193,16 @@ static NSString *WaveformKey(NSString *key, BOOL widget) {
 - (void)setWaveformSpectrumPalette:(NSString *)identifier forWidget:(BOOL)widget {
     [[NSUserDefaults standardUserDefaults] setObject:identifier
                                               forKey:WaveformKey(SETTING_WAVEFORM_SPECTRUM_PALETTE, widget)];
+}
+
+- (NSString *)waveformSpectrumColoringForWidget:(BOOL)widget {
+    return VibeNormalizedWaveformSpectrumColoring([[NSUserDefaults standardUserDefaults]
+            stringForKey:WaveformKey(SETTING_WAVEFORM_SPECTRUM_COLORING, [self readsWidgetCopy:widget])]);
+}
+
+- (void)setWaveformSpectrumColoring:(NSString *)identifier forWidget:(BOOL)widget {
+    [[NSUserDefaults standardUserDefaults] setObject:identifier
+                                              forKey:WaveformKey(SETTING_WAVEFORM_SPECTRUM_COLORING, widget)];
 }
 
 static NSString *WaveformCustomBandKey(NSUInteger band, BOOL isDark, BOOL widget) {
@@ -316,12 +330,12 @@ static NSString *WaveformCustomBandKey(NSUInteger band, BOOL isDark, BOOL widget
     [[NSUserDefaults standardUserDefaults] setBool:show forKey:SETTING_SHOW_SHUFFLE_REPEAT];
 }
 
-- (BOOL)welcomeTrackLoaded {
-    return [[NSUserDefaults standardUserDefaults] boolForKey:SETTING_WELCOME_TRACK_LOADED];
+- (BOOL)welcomeTrackSpent {
+    return [[NSUserDefaults standardUserDefaults] boolForKey:SETTING_WELCOME_TRACK_SPENT];
 }
 
-- (void)setWelcomeTrackLoaded:(BOOL)loaded {
-    [[NSUserDefaults standardUserDefaults] setBool:loaded forKey:SETTING_WELCOME_TRACK_LOADED];
+- (void)setWelcomeTrackSpent:(BOOL)spent {
+    [[NSUserDefaults standardUserDefaults] setBool:spent forKey:SETTING_WELCOME_TRACK_SPENT];
 }
 
 #if !TARGET_OS_OSX

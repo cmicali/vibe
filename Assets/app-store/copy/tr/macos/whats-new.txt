@@ -1,25 +1,7 @@
-* Yeni: Karıştır, Tümünü Tekrarla ve Birini Tekrarla, Çalma menüsünde (⌥⌘S, ⌘R) ve simgeleri dosya bilgisi satırında
-* Yeni: CUE sayfası çalma, bir .cue dosyasından veya bir FLAC’e gömülü olandan
-* Yeni: Ogg Opus, Ogg Vorbis, CAF, W64, M4B, M4R ve ADTS çalma
-* Yeni: Ayarlar’da, her kestirmeyi değiştirmenizi sağlayan Klavye Kestirmeleri bölümü
-* Yeni: kapalıdan 3 saniyeye kadar, saniyenin onda biri adımlarla ayarlanan crossfade kaydırıcısı
-* Yeni: özelleştirilebilir 3 Bant dalga biçimi stili ve onu kullanan iki tema
-* Yeni: dalga biçimlerini ortalama (ya da ortalamama) seçeneği
-* Yeni: oynatma kafası çizgisi seçeneği, dalga biçiminin tamamı renkli olarak
-* Değişiklik: Ayarlar penceresi yeniden düzenlendi ve arama eklendi
-* İyileştirme: FLAC’te konum atlama uzun dosyalarda bile neredeyse anında, daha az CPU ve bellek kullanarak ve daha iyi uyumlulukla
-* İyileştirme: WAV ve AIFF kod çözme 1,4x–3,2x daha hızlı ve daha iyi uyumlu
-* İyileştirme: çalma %20–30 daha az CPU ve %15–25 daha az enerji kullanıyor
-* İyileştirme: etiketler ve resimler 2 kat hızlı taranıyor, kitaplık taramaları %20 daha az CPU kullanıyor
-* İyileştirme: daha hızlı açılış, büyük M3U çalma listeleri ve çok büyük çalma listelerinin düzenlenmesi
-* İyileştirme: Varsayılan Yap artık CUE ve M3U dosyalarını da kapsıyor ve bir dosya türünü reddettiğinizde devam ediyor
-* Düzeltme: bir parça diğerine kendiliğinden geçerken crossfade hiçbir şey yapmıyordu; yalnızca parçalar elle değiştirildiğinde çalışıyordu
-* Düzeltme: tek tuşlu kestirmeler AZERTY, Yunanca, Kiril ve ABD dışı diğer klavye düzenlerinde çalışmıyordu
-* Düzeltme: pencere yeniden boyutlandırılırken dalga biçimi çubukları dalgalanıyordu
-* Düzeltme: 24 ve 32 bit little-endian AIFF-C dosyaları yanlış uzunlukta çalınıyordu
-* Düzeltme: düşük bit hızlı MPEG-2 MP3 dosyalarında konum atlama hafifçe yanlış yere iniyordu
-* Düzeltme: uzunluğunu kaydetmeyen FLAC dosyaları süre göstermiyordu
-* Düzeltme: Vibe, bozuk biçimli bazı M4A ve MP3 dosyalarının etiketlerini okurken çökebiliyordu
-* Düzeltme: FLAC’e Dönüştür, float dosyalarda tam ölçekli her tepe noktasına bir tıkırtı ekliyordu
-* Düzeltme: tüm dosyaları eksik olan bir CUE sayfasını veya M3U çalma listesini açmak hiçbir şey yapmıyordu; Vibe artık bunları açamadığını söylüyor
-* Düzeltme: Vibe sistem günlüğüne tanılama kaydı yazıyordu
+* Yeni: fare veya izleme dörtgeniyle kaydırarak ve yukarı ve aşağı ok tuşlarıyla ses düzeyini değiştirme (açıksa)
+* Yeni: tema düzenleyicinin sağ tık menüsünde renkler ve fontlar için “Kopyala” ve “Yapıştır”
+* Yeni: “Görüntü > Tema” menüsünde her temanın renk örneği
+* Değişiklik: MP3, FLAC, WAV, AIFF ve Ogg Vorbis dosyaları her zaman Vibe’ın kendi kod çözücüleriyle çalınır
+* Değişiklik: ses düzeyi sürgüsünün görünüm ve davranış ayarları temalardan “Ayarlar > Görünüm” bölümüne taşındı
+* İyileştirme: video veya Skeleton akışı da içeren Ogg Vorbis dosyalarının çalınması
+* Düzeltme: 320 kbps MP3’lerin yavaş açılması

@@ -38,9 +38,10 @@ typedef NS_OPTIONS(NSUInteger, VibeSettingsLiveEffect) {
     // redraw, and the background under the rows re-resolves (glass lift or
     // solid cover — the tint wash above it rides WindowTint).
     VibeSettingsLiveEffectPlaylistAppearance = 1UL << 16,
-    // Row fills only: PlaylistRowView reads its fill per draw, so a live drag
-    // skips the cell rebuild.
-    VibeSettingsLiveEffectPlaylistRowFills = 1UL << 17,
+    // The row fills and the playing and selected rows' text. PlaylistRowView
+    // reads its fill per draw and pushes its text color, so a live drag skips
+    // the cell rebuild.
+    VibeSettingsLiveEffectPlaylistRowColors = 1UL << 17,
     // The background under the rows only, a layer color the cells never read.
     VibeSettingsLiveEffectPlaylistBackground = 1UL << 18,
     // Normalize and gain: the renderer refills its morph target, so the bars
@@ -61,9 +62,8 @@ typedef NS_OPTIONS(NSUInteger, VibeSettingsLiveEffect) {
     // Pushes effectiveVolume to the player, shows or hides the slider, and
     // dresses it from the theme: tint, labels, and the corner it takes.
     VibeSettingsLiveEffectVolume           = 1UL << 26,
-    // Pushes the MP3 decoder choice to AudioFileHandle, reopens the park and
-    // replays a playing MPEG file where it was, under the new decoder.
-    VibeSettingsLiveEffectMP3Decoder       = 1UL << 27,
+    // What a drag on the waveform does: the General pane's popup.
+    VibeSettingsLiveEffectWaveformDrag     = 1UL << 27,
     // The menu's key equivalents and the empty-state hints' Open shortcut,
     // under the current layout; also requested on an input source change.
     VibeSettingsLiveEffectShortcuts        = 1UL << 28,
@@ -91,12 +91,6 @@ typedef NS_OPTIONS(NSUInteger, VibeSettingsLiveEffect) {
     VibeSettingsLiveEffectAll              = NSUIntegerMax,
 };
 
-typedef NS_ENUM(NSInteger, VibeShortcutAssignment) {
-    VibeShortcutAssignmentStored,
-    VibeShortcutAssignmentReserved,   // a fixed system shortcut, the arrows or Escape
-    VibeShortcutAssignmentUnusable,   // a key no layout names, so no menu could draw it
-};
-
 @interface MainPlayerController (Settings)
 
 // The one write path for shortcuts, the Keyboard Shortcuts pane's and the
@@ -105,13 +99,20 @@ typedef NS_ENUM(NSInteger, VibeShortcutAssignment) {
 // named in *loser.
 - (VibeShortcutAssignment)assignShortcut:(VibeShortcut)shortcut toCommand:(NSString *)identifier
                                    loser:(NSString *_Nullable *_Nullable)loser;
-- (void)resetShortcuts;
-// The whole override set at once, for undo; resetShortcuts is it with none.
+// The whole override set at once: undo's, and Reset All's with none.
 - (void)setShortcutOverrides:(NSDictionary<NSString *, NSNumber *> *)overrides;
+// The drop hint's half of the Shortcuts effect. Launch sets it with the menu,
+// and the key equivalents after the window is up.
+- (void)applyOpenShortcutHint;
 
-// Pushes the theme's fonts into Fonts, which may not read a setting.
-// buildContentInWindow: runs it before any label exists.
+// Pushes the theme's fonts into Fonts' slots (Fonts+Theme), which read no
+// setting. buildContentInWindow: runs it before any label exists.
 - (void)applyStoredFonts;
+
+// Pushes every waveform setting into the view, which reads none: the
+// theme's style and geometry, Normalize and gain, and the drag behavior.
+// Launch and the WaveformStyle, WaveformLevels and WaveformDrag effects.
+- (void)applyWaveformSettings;
 
 // Applies stored settings. Dependent effects can close the pitch panel and
 // save its resulting geometry.

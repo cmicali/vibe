@@ -10,6 +10,7 @@
 #import "Fonts.h"
 #import "NSImage+Util.h"
 #import "SettingsRules.h"
+#import "Symbols.h"
 #import "VibeStrings.h"
 
 static const CGFloat kImagePreviewSize = 64;
@@ -40,52 +41,51 @@ static const CGFloat kImageBadgeInset = 1.5;
     [self refreshFromSettings];
 }
 
-// Bound to one side of the pair at base. Alpha is part of every choice but an
-// opaque pair's (3-Band's bands): a fill's strength, a background's opacity, a
-// waveform side's resting level.
-- (NSColorWell *)wellForDark:(BOOL)isDark base:(NSString *)base effect:(VibeSettingsLiveEffect)effect {
-    NSColorWell *well = [[NSColorWell alloc] init];
-    well.target = self;
-    well.action = @selector(colorWellChanged:);
-    if (!_wellBindings) {
-        _wellBindings = [NSMapTable strongToStrongObjectsMapTable];
+// One row per themed color set: Dark/Light, the waveform's Played/Unplayed,
+// or 3-Band's Low/Mid/High. Well i is bound to bases[i] on the dark or light
+// side darkSides[i] names. Alpha is part of every choice but an opaque set's
+// (3-Band's bands): a fill's strength, a background's opacity, a waveform
+// side's resting level. A pick is continuous, as the panel streams; a paste
+// is one edit, so it forks a built-in and undoes in one step.
+- (SettingsColorRow *)colorRowForBases:(NSArray<NSString *> *)bases
+                             darkSides:(NSArray<NSNumber *> *)darkSides
+                              captions:(NSArray<NSString *> *)captions
+                                effect:(VibeSettingsLiveEffect)effect {
+    __weak __typeof(self) weakSelf = self;
+    SettingsColorRow *row = [SettingsColorRow rowWithCaptions:captions
+            supportsAlpha:![AppTheme storesOpaqueColorBase:bases.firstObject]
+            read:^NSColor *(NSUInteger index) {
+                return [AppSettings.sharedInstance.currentTheme displayColorForBase:bases[index]
+                                                                              dark:darkSides[index].boolValue];
+            }
+            write:^(NSUInteger index, NSColor *color) {
+                [AppSettings.sharedInstance.currentTheme setColor:color forBase:bases[index]
+                                                             dark:darkSides[index].boolValue];
+            }
+            changed:^(BOOL continuous) {
+                [weakSelf themeFieldDidChange:effect continuous:continuous];
+                if (!continuous) {
+                    [weakSelf refreshFromSettings];
+                }
+            }];
+    if (!_colorRows) {
+        _colorRows = [NSMutableArray array];
     }
-    [_wellBindings setObject:@{kWellBase: base, kWellEffect: @(effect), kWellDark: @(isDark)}
-                      forKey:well];
-    if (@available(macOS 14.0, *)) {
-        well.supportsAlpha = ![AppTheme storesOpaqueColorBase:base];
-    } else {
-        // Pre-14 wells follow the shared panel, which nothing else opens; an
-        // opaque pair stores its alpha opaque.
-        NSColorPanel.sharedColorPanel.showsAlpha = YES;
-    }
-    [well.widthAnchor constraintEqualToConstant:44].active = YES;
-    [well.heightAnchor constraintEqualToConstant:24].active = YES;
-    return well;
-}
-
-// [well caption] [well caption] … — one row per themed color set: Dark/Light,
-// the waveform's Played/Unplayed, or 3-Band's Low/Mid/High.
-- (NSStackView *)wells:(NSArray<NSView *> *)wells captions:(NSArray<NSString *> *)captions {
-    NSStackView *row = [NSStackView stackViewWithViews:@[]];
-    row.spacing = 6;
-    for (NSUInteger i = 0; i < wells.count; i++) {
-        NSTextField *label = [NSTextField labelWithString:captions[i]];
-        label.textColor = NSColor.secondaryLabelColor;
-        [row addArrangedSubview:wells[i]];
-        [row addArrangedSubview:label];
-        [row setCustomSpacing:16 afterView:label];
-    }
+    [_colorRows addObject:row];
     return row;
 }
 
 - (NSStackView *)captionedPairWithDark:(NSView *)dark light:(NSView *)light {
-    return [self wells:@[dark, light] captions:@[STR_SETTINGS_THEME_DARK, STR_SETTINGS_THEME_LIGHT]];
+    return [SettingsRowView captionedControls:@[dark, light]
+                                     captions:@[STR_SETTINGS_THEME_DARK, STR_SETTINGS_THEME_LIGHT]];
 }
 
 // An appearance-keyed pair: registered with the single-mode collapse.
 - (NSStackView *)darkLightPairWithDark:(NSView *)dark light:(NSView *)light {
-    NSStackView *pair = [self captionedPairWithDark:dark light:light];
+    return [self registerDarkLightPair:[self captionedPairWithDark:dark light:light]];
+}
+
+- (NSStackView *)registerDarkLightPair:(NSStackView *)pair {
     if (!_darkLightPairs) {
         _darkLightPairs = [NSMutableArray array];
     }
@@ -94,21 +94,22 @@ static const CGFloat kImageBadgeInset = 1.5;
 }
 
 - (NSStackView *)darkLightPairForBase:(NSString *)base effect:(VibeSettingsLiveEffect)effect {
-    return [self darkLightPairWithDark:[self wellForDark:YES base:base effect:effect]
-                                 light:[self wellForDark:NO base:base effect:effect]];
+    return [self registerDarkLightPair:[self colorRowForBases:@[base, base] darkSides:@[@YES, @NO]
+                                                     captions:@[STR_SETTINGS_THEME_DARK, STR_SETTINGS_THEME_LIGHT]
+                                                       effect:effect]];
 }
 
 // A transport button's pairs are art-keyed (kVibeThemeColorPlaylistButton),
 // so they never join the single-mode collapse.
 - (NSStackView *)artKeyedImagePairForDarkKey:(NSString *)darkKey lightKey:(NSString *)lightKey {
-    return [self wells:@[[self imageClusterForKey:darkKey], [self imageClusterForKey:lightKey]]
-              captions:@[STR_SETTINGS_THEME_ON_DARK_ART, STR_SETTINGS_THEME_ON_LIGHT_ART]];
+    return [SettingsRowView captionedControls:@[[self imageClusterForKey:darkKey], [self imageClusterForKey:lightKey]]
+                                     captions:@[STR_SETTINGS_THEME_ON_DARK_ART, STR_SETTINGS_THEME_ON_LIGHT_ART]];
 }
 
 - (NSStackView *)artKeyedColorPairForBase:(NSString *)base {
-    return [self wells:@[[self wellForDark:YES base:base effect:VibeSettingsLiveEffectTransportButtons],
-                         [self wellForDark:NO base:base effect:VibeSettingsLiveEffectTransportButtons]]
-              captions:@[STR_SETTINGS_THEME_ON_DARK_ART, STR_SETTINGS_THEME_ON_LIGHT_ART]];
+    return [self colorRowForBases:@[base, base] darkSides:@[@YES, @NO]
+                         captions:@[STR_SETTINGS_THEME_ON_DARK_ART, STR_SETTINGS_THEME_ON_LIGHT_ART]
+                           effect:VibeSettingsLiveEffectTransportButtons];
 }
 
 // A setting's own value or the theme's custom one, which reveals its controls.
@@ -205,6 +206,24 @@ static const CGFloat kImageBadgeInset = 1.5;
     return cluster;
 }
 
+// A glyph menu: each item the symbol alone, since its name is an identifier,
+// never shown, and the system symbol carries its own accessibility
+// description. Item 0, hidden, stands in for a stored glyph the menu does
+// not list — a JSON-authored one — shown only while that is the selection
+// (selectGlyph:in:).
+- (NSPopUpButton *)glyphPopUpWithGlyphs:(NSArray<NSString *> *)glyphs action:(SEL)action {
+    NSPopUpButton *popUp = [self popUpButtonWithWidth:kAppearancePopUpWidth action:action];
+    NSMenuItem *unlisted = [[NSMenuItem alloc] initWithTitle:@"" action:NULL keyEquivalent:@""];
+    unlisted.hidden = YES;
+    [popUp.menu addItem:unlisted];
+    for (NSString *glyph in glyphs) {
+        [self addItem:@"" value:glyph to:popUp];
+        popUp.lastItem.image = VibeSymbolImageNamed(glyph);
+        popUp.lastItem.toolTip = VibeNotLocalized(glyph);
+    }
+    return popUp;
+}
+
 // Keyed by the button's dark image field. The color and image rows swap on
 // whether an image is set (resolveLayoutStateFromSettings).
 - (NSArray<SettingsRowView *> *)buttonRowsForImageKey:(NSString *)imageKey
@@ -213,24 +232,10 @@ static const CGFloat kImageBadgeInset = 1.5;
                                             colorBase:(NSString *)colorBase
                                                glyphs:(NSArray<NSString *> *)glyphs
                                             imageRows:(NSArray<SettingsRowView *> *)imageRows {
-    NSPopUpButton *popUp = [self popUpButtonWithWidth:kAppearancePopUpWidth
-                                               action:@selector(buttonGlyphChanged:)];
+    NSPopUpButton *popUp = [self glyphPopUpWithGlyphs:glyphs action:@selector(buttonGlyphChanged:)];
     popUp.identifier = imageKey;
-    // The glyph alone: its symbol name is an identifier, never shown. The
-    // system symbol carries its own accessibility description.
-    for (NSString *glyph in glyphs) {
-        [self addItem:@"" value:glyph to:popUp];
-        popUp.lastItem.image = [NSImage imageWithSystemSymbolName:glyph accessibilityDescription:nil];
-        popUp.lastItem.toolTip = VibeNotLocalized(glyph);
-    }
     [popUp.menu addItem:NSMenuItem.separatorItem];
     [self addItem:STR_SETTINGS_THEME_BUTTON_CUSTOM_IMAGE value:kGlyphChoiceCustomImage to:popUp];
-    // Item 0 stands in for a stored glyph the menu does not list — a
-    // JSON-authored one — shown only while that is the selection
-    // (selectGlyphChoiceForButtonImageKey:).
-    NSMenuItem *unlisted = [[NSMenuItem alloc] initWithTitle:@"" action:NULL keyEquivalent:@""];
-    unlisted.hidden = YES;
-    [popUp.menu insertItem:unlisted atIndex:0];
     SettingsRowView *colorRow = [SettingsRowView rowWithTitle:colorTitle
                                                       control:[self artKeyedColorPairForBase:colorBase]];
     _glyphPopUps[imageKey] = popUp;
@@ -246,10 +251,12 @@ static const CGFloat kImageBadgeInset = 1.5;
     _imagePreviews = [NSMutableDictionary dictionary];
     _imageClearBadges = [NSMutableDictionary dictionary];
     _imageMissingBadges = [NSMutableDictionary dictionary];
+    _imagePickTokens = [NSMutableDictionary dictionary];
     _glyphPopUps = [NSMutableDictionary dictionary];
     _buttonColorRows = [NSMutableDictionary dictionary];
     _buttonImageRows = [NSMutableDictionary dictionary];
-    NSArray<NSView *> *sections = @[
+    // Name first: the Theme segment is the way back to the top.
+    _editorJumpSections = @[
         [self buildNameSection],
         [self buildAppIconSection],
         [self buildWindowSection],
@@ -259,10 +266,26 @@ static const CGFloat kImageBadgeInset = 1.5;
         [self buildVolumeSection],
         [self buildPlaylistSection],
     ];
+    // Short labels, since eight must fit the pane's minimum width; the
+    // tooltips carry the cards' full headers.
+    NSArray<NSString *> *jumpLabels = @[STR_SETTINGS_THEME_JUMP_THEME, STR_SETTINGS_THEME_JUMP_ICON,
+                                        STR_SETTINGS_WINDOW_SECTION,
+                                        STR_SETTINGS_THEME_JUMP_PLAYER, STR_SETTINGS_THEME_JUMP_BUTTONS,
+                                        STR_SETTINGS_THEME_JUMP_INFO, STR_SETTINGS_THEME_JUMP_VOLUME,
+                                        STR_SETTINGS_PLAYLIST_SECTION];
+    _editorJumpControl = [NSSegmentedControl segmentedControlWithLabels:jumpLabels
+                                                           trackingMode:NSSegmentSwitchTrackingSelectOne
+                                                                 target:self action:@selector(jumpToSection:)];
+    _editorJumpControl.segmentStyle = NSSegmentStyleCapsule;
+    _editorJumpControl.translatesAutoresizingMaskIntoConstraints = NO;
+    for (NSUInteger i = 0; i < _editorJumpSections.count; i++) {
+        [_editorJumpControl setToolTip:_editorJumpSections[i].headerLabel.stringValue ?: STR_SETTINGS_THEME_NAME_LABEL
+                            forSegment:(NSInteger)i];
+    }
 
     SettingsStackView *editorStack =
             [[SettingsStackView alloc] initWithFrame:NSZeroRect];
-    for (NSView *section in sections) {
+    for (NSView *section in _editorJumpSections) {
         [editorStack addArrangedSubview:section];
     }
     _editorStack = editorStack;
@@ -271,9 +294,10 @@ static const CGFloat kImageBadgeInset = 1.5;
     _editorStack.spacing = 20;
     _editorStack.translatesAutoresizingMaskIntoConstraints = NO;
     _editorStack.wantsLayer = YES;
-    for (NSView *section in sections) {
+    for (NSView *section in _editorJumpSections) {
         [section.widthAnchor constraintEqualToAnchor:_editorStack.widthAnchor].active = YES;
     }
+    [self addCopyPasteMenusIn:_editorStack];
 
     NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSZeroRect];
     scroll.translatesAutoresizingMaskIntoConstraints = NO;
@@ -288,9 +312,16 @@ static const CGFloat kImageBadgeInset = 1.5;
     NSView *container = [[NSView alloc] initWithFrame:NSZeroRect];
     container.translatesAutoresizingMaskIntoConstraints = NO;
     container.hidden = YES;
+    [container addSubview:_editorJumpControl];
     [container addSubview:scroll];
     [self.view addSubview:container];
     _detailContainer = container;
+    // The selected segment follows every scroll: by hand, a click's animation,
+    // a search reveal and settings_reveal.
+    scroll.contentView.postsBoundsChangedNotifications = YES;
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(editorDidScroll:)
+                                               name:NSViewBoundsDidChangeNotification
+                                             object:scroll.contentView];
 
     NSLayoutGuide *safeArea = self.view.safeAreaLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
@@ -298,7 +329,9 @@ static const CGFloat kImageBadgeInset = 1.5;
         [container.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:kPanePadding],
         [container.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-kPanePadding],
         [container.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor constant:-kPanePadding],
-        [scroll.topAnchor constraintEqualToAnchor:container.topAnchor],
+        [_editorJumpControl.topAnchor constraintEqualToAnchor:container.topAnchor],
+        [_editorJumpControl.centerXAnchor constraintEqualToAnchor:container.centerXAnchor],
+        [scroll.topAnchor constraintEqualToAnchor:_editorJumpControl.bottomAnchor constant:12],
         [scroll.leadingAnchor constraintEqualToAnchor:container.leadingAnchor],
         [scroll.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
         [scroll.bottomAnchor constraintEqualToAnchor:container.bottomAnchor],
@@ -307,6 +340,34 @@ static const CGFloat kImageBadgeInset = 1.5;
         [_editorStack.leadingAnchor constraintEqualToAnchor:scroll.contentView.leadingAnchor],
         [_editorStack.widthAnchor constraintEqualToAnchor:scroll.contentView.widthAnchor],
     ]];
+}
+
+#pragma mark - The jump bar
+
+- (void)jumpToSection:(NSSegmentedControl *)sender {
+    [SettingsPaneViewController scrollCardToTop:_editorJumpSections[(NSUInteger)sender.selectedSegment]
+                                       animated:YES];
+}
+
+- (void)editorDidScroll:(NSNotification *)notification {
+    [self syncEditorJumpSelection];
+}
+
+// The selected segment is the last card whose header sits at the top, within
+// twice the reveal inset, which is where a reveal and a hand scroll leave it.
+// Also run when the page shows, since no scroll fires then.
+- (void)syncEditorJumpSelection {
+    NSClipView *clip = _editorStack.enclosingScrollView.contentView;
+    CGFloat top = NSMinY(clip.bounds) + 2 * kSettingsCardRevealInset;
+    NSInteger selected = 0;
+    for (NSUInteger i = 0; i < _editorJumpSections.count; i++) {
+        if (NSMinY(_editorJumpSections[i].frame) <= top) {
+            selected = (NSInteger)i;
+        }
+    }
+    if (_editorJumpControl.selectedSegment != selected) {
+        _editorJumpControl.selectedSegment = selected;
+    }
 }
 
 - (SettingsSectionView *)buildNameSection {
@@ -342,18 +403,15 @@ static const CGFloat kImageBadgeInset = 1.5;
     [self addItem:STR_SETTINGS_THEME_BACKGROUND_FROSTED value:SETTINGS_VALUE_WINDOW_BACKGROUND_FROSTED to:_backgroundPopUp];
     [self addItem:STR_SETTINGS_THEME_BACKGROUND_SOLID value:SETTINGS_VALUE_WINDOW_BACKGROUND_SOLID to:_backgroundPopUp];
     [self addItem:STR_SETTINGS_THEME_BACKGROUND_CLEAR value:SETTINGS_VALUE_WINDOW_BACKGROUND_CLEAR to:_backgroundPopUp];
-    _backgroundColorsRow = [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_BACKGROUND_COLORS
-            control:[self darkLightPairForBase:kVibeThemeColorWindowBackground
-                                        effect:VibeSettingsLiveEffectWindowChrome]];
+    _backgroundColorsPair = [self darkLightPairForBase:kVibeThemeColorWindowBackground
+                                                effect:VibeSettingsLiveEffectWindowChrome];
 
     _windowTintPopUp = [self popUpButtonWithWidth:kAppearancePopUpWidth action:@selector(windowTintChanged:)];
     [self addItem:STR_SETTINGS_WINDOW_TINT_NONE value:SETTINGS_VALUE_WINDOW_TINT_MONO to:_windowTintPopUp];
     [self addItem:STR_SETTINGS_WINDOW_TINT_ARTWORK value:SETTINGS_VALUE_WINDOW_TINT_ARTWORK to:_windowTintPopUp];
     [self addItem:STR_SETTINGS_WINDOW_TINT_CUSTOM value:SETTINGS_VALUE_WINDOW_TINT_CUSTOM to:_windowTintPopUp];
-    _windowTintDarkRow = [SettingsRowView rowWithTitle:STR_SETTINGS_WINDOW_TINT_CUSTOM_DARK_LABEL
-            control:[self wellForDark:YES base:kVibeThemeColorWindowTint effect:VibeSettingsLiveEffectWindowTint]];
-    _windowTintLightRow = [SettingsRowView rowWithTitle:STR_SETTINGS_WINDOW_TINT_CUSTOM_LIGHT_LABEL
-            control:[self wellForDark:NO base:kVibeThemeColorWindowTint effect:VibeSettingsLiveEffectWindowTint]];
+    _windowTintPair = [self darkLightPairForBase:kVibeThemeColorWindowTint
+                                          effect:VibeSettingsLiveEffectWindowTint];
 
     _cornerRadiusCluster = [self detentSliderClusterWithDetent:kVibeThemeCornerRadiusDefault
             min:0 max:kVibeThemeCornerRadiusMax action:@selector(cornerRadiusChanged:)
@@ -361,22 +419,53 @@ static const CGFloat kImageBadgeInset = 1.5;
 
     return [SettingsSectionView sectionWithHeader:STR_SETTINGS_WINDOW_SECTION rows:@[
         [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_APPEARANCE control:_modePopUp],
-        [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_BACKGROUND_LABEL control:_backgroundPopUp],
-        _backgroundColorsRow,
-        [SettingsRowView rowWithTitle:STR_SETTINGS_BACKGROUND_TINT_LABEL control:_windowTintPopUp],
-        _windowTintDarkRow,
-        _windowTintLightRow,
+        [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_BACKGROUND_LABEL
+                             controls:@[_backgroundColorsPair, _backgroundPopUp]],
+        [SettingsRowView rowWithTitle:STR_SETTINGS_BACKGROUND_TINT_LABEL
+                             controls:@[_windowTintPair, _windowTintPopUp]],
         [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_CORNER_RADIUS
                              controls:@[_cornerRadiusCluster, _cornerRadiusPopUp]],
     ]];
 }
 
 - (SettingsSectionView *)buildPlayerSection {
+    _defaultArtworkPopUp = [self popUpButtonWithWidth:kAppearancePopUpWidth action:@selector(defaultArtworkChanged:)];
+    [self addItem:STR_SETTINGS_THEME_DEFAULT_ARTWORK_ARTWORK value:SETTINGS_VALUE_DEFAULT_ARTWORK_ARTWORK to:_defaultArtworkPopUp];
+    [self addItem:STR_SETTINGS_THEME_DEFAULT_ARTWORK_CLEAR value:SETTINGS_VALUE_DEFAULT_ARTWORK_CLEAR to:_defaultArtworkPopUp];
+    [self addItem:STR_SETTINGS_THEME_DEFAULT_ARTWORK_WINDOW value:SETTINGS_VALUE_DEFAULT_ARTWORK_WINDOW to:_defaultArtworkPopUp];
+    [self addItem:STR_SETTINGS_THEME_DEFAULT_ARTWORK_GLYPH value:SETTINGS_VALUE_DEFAULT_ARTWORK_GLYPH to:_defaultArtworkPopUp];
+    [self addItem:STR_SETTINGS_THEME_DEFAULT_ARTWORK_CUSTOM value:SETTINGS_VALUE_DEFAULT_ARTWORK_CUSTOM to:_defaultArtworkPopUp];
     NSStackView *artPair = [self darkLightPairWithDark:
             [self imageClusterForKey:kVibeThemeImageDefaultArtworkDark]
             light:[self imageClusterForKey:kVibeThemeImageDefaultArtworkLight]];
-    NSMutableArray<SettingsRowView *> *rows = [NSMutableArray arrayWithObject:
-            [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_ALBUM_ART control:artPair]];
+    _defaultArtworkImageRow = [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_DEFAULT_ARTWORK_IMAGE control:artPair];
+    _defaultArtworkColorsPair = [self darkLightPairForBase:kVibeThemeColorDefaultArtwork
+                                                    effect:kVibeThemeDefaultArtworkEffect];
+    _defaultArtworkGlyphPopUp = [self glyphPopUpWithGlyphs:VibeDefaultArtworkGlyphs()
+                                                    action:@selector(defaultArtworkGlyphChanged:)];
+    NSStackView *glyphColors = [self darkLightPairForBase:kVibeThemeColorDefaultArtworkGlyph
+                                                   effect:kVibeThemeDefaultArtworkEffect];
+    SettingsRowView *glyphRow = [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_DEFAULT_ARTWORK_GLYPH
+                                                     controls:@[glyphColors, _defaultArtworkGlyphPopUp]];
+    _defaultArtworkGlyphNameField = [[NSTextField alloc] initWithFrame:NSZeroRect];
+    _defaultArtworkGlyphNameField.delegate = self;
+    _defaultArtworkGlyphNameField.placeholderString = VibeNotLocalized(kVibeThemeDefaultArtworkGlyphDefault);
+    [_defaultArtworkGlyphNameField.widthAnchor constraintEqualToConstant:kAppearancePopUpWidth].active = YES;
+    _defaultArtworkGlyphNameRow = [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_DEFAULT_ARTWORK_GLYPH_NAME
+                                                        control:_defaultArtworkGlyphNameField];
+    NSStackView *glyphSizeCluster = [self detentSliderClusterWithDetent:kVibeThemeDefaultArtworkGlyphSizeDefault
+            min:kVibeThemeDefaultArtworkGlyphSizeMin max:kVibeThemeDefaultArtworkGlyphSizeMax
+            action:@selector(defaultArtworkGlyphSizeChanged:)
+            width:kAppearancePopUpWidth slider:&_defaultArtworkGlyphSizeSlider valueLabel:&_defaultArtworkGlyphSizeValue];
+    _defaultArtworkGlyphRows = @[glyphRow, _defaultArtworkGlyphNameRow,
+                                 [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_DEFAULT_ARTWORK_GLYPH_SIZE
+                                                       control:glyphSizeCluster]];
+    NSMutableArray<SettingsRowView *> *rows = [NSMutableArray arrayWithArray:@[
+        [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_ALBUM_ART
+                             controls:@[_defaultArtworkColorsPair, _defaultArtworkPopUp]],
+        _defaultArtworkImageRow,
+    ]];
+    [rows addObjectsFromArray:_defaultArtworkGlyphRows];
     [rows addObjectsFromArray:[self buildWaveformRows]];
 
     // Title and artist paint the playlist rows too.
@@ -402,6 +491,8 @@ static const CGFloat kImageBadgeInset = 1.5;
 
 - (NSArray<SettingsRowView *> *)buildWaveformRows {
     _waveformPopUp = [self waveformStylePopUpButton];
+    _waveformTypePopUp = [self popUpButtonWithWidth:kAppearancePopUpWidth action:@selector(waveformTypeChanged:)];
+    _waveformTypeRow = [SettingsRowView rowWithTitle:STR_SETTINGS_WAVEFORM_TYPE control:_waveformTypePopUp];
     NSStackView *densityCluster = [self detentSliderClusterWithDetent:kVibeThemeWaveformBarScaleDefault
             min:kVibeThemeWaveformBarScaleMin max:kVibeThemeWaveformBarScaleMax
             action:@selector(waveformBarSizingChanged:)
@@ -419,6 +510,11 @@ static const CGFloat kImageBadgeInset = 1.5;
     for (NSString *palette in VibeWaveformSpectrumPalettes()) {
         [self addItem:VibeWaveformSpectrumPaletteDisplayName(palette) value:palette to:_spectrumPalettePopUp];
     }
+    _spectrumColoringPopUp = [self popUpButtonWithWidth:kAppearancePopUpWidth
+                                                 action:@selector(spectrumColoringChanged:)];
+    for (NSString *coloring in VibeWaveformSpectrumColorings()) {
+        [self addItem:VibeWaveformSpectrumColoringDisplayName(coloring) value:coloring to:_spectrumColoringPopUp];
+    }
 
     _waveformGradientSwitch = [self themeSwitchWithEffect:VibeSettingsLiveEffectWaveformTheme
             write:^(AppTheme *theme, BOOL on) { theme.waveformGradient = on; }];
@@ -431,11 +527,12 @@ static const CGFloat kImageBadgeInset = 1.5;
                                         effect:VibeSettingsLiveEffectWaveformTheme]];
     NSStackView *(^wellRow)(NSArray<NSString *> *, NSArray<NSString *> *, BOOL) =
             ^(NSArray<NSString *> *bases, NSArray<NSString *> *captions, BOOL dark) {
-        NSMutableArray<NSColorWell *> *wells = [NSMutableArray array];
-        for (NSString *base in bases) {
-            [wells addObject:[self wellForDark:dark base:base effect:VibeSettingsLiveEffectWaveformTheme]];
+        NSMutableArray<NSNumber *> *sides = [NSMutableArray array];
+        for (NSUInteger i = 0; i < bases.count; i++) {
+            [sides addObject:@(dark)];
         }
-        return [self wells:wells captions:captions];
+        return [self colorRowForBases:bases darkSides:sides captions:captions
+                               effect:VibeSettingsLiveEffectWaveformTheme];
     };
     NSArray<NSString *> *sides = @[kVibeThemeColorWaveformPlayed, kVibeThemeColorWaveformUnplayed];
     NSArray<NSString *> *sideCaptions = @[STR_SETTINGS_WAVEFORM_CUSTOM_PLAYED, STR_SETTINGS_WAVEFORM_CUSTOM_UNPLAYED];
@@ -446,6 +543,8 @@ static const CGFloat kImageBadgeInset = 1.5;
     _waveformThemeRow = [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_WAVEFORM_COLOR control:_waveformThemePopUp];
     _spectrumPaletteRow = [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_WAVEFORM_COLOR
                                                 control:_spectrumPalettePopUp];
+    _spectrumColoringRow = [SettingsRowView rowWithTitle:STR_SETTINGS_WAVEFORM_SPECTRUM_COLORING
+                                                 control:_spectrumColoringPopUp];
     NSArray<NSString *> *bands = @[kVibeThemeColorWaveformLow, kVibeThemeColorWaveformMid,
                                    kVibeThemeColorWaveformHigh];
     NSArray<NSString *> *bandCaptions = @[STR_SETTINGS_WAVEFORM_BAND_LOW, STR_SETTINGS_WAVEFORM_BAND_MID,
@@ -461,6 +560,10 @@ static const CGFloat kImageBadgeInset = 1.5;
 
     return @[
         [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_WAVEFORM_STYLE control:_waveformPopUp],
+        // A style's own settings sit under its picker.
+        _waveformTypeRow,
+        _spectrumColoringRow,
+        _shadeOverlapsRow,
         [SettingsRowView rowWithContentView:[self waveformPreviewView]],
         [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_WAVEFORM_BAR_DENSITY control:densityCluster],
         [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_WAVEFORM_BAR_WIDTH control:widthCluster],
@@ -471,7 +574,6 @@ static const CGFloat kImageBadgeInset = 1.5;
         _customLightRow,
         _bandsDarkRow,
         _bandsLightRow,
-        _shadeOverlapsRow,
         [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_WAVEFORM_GRADIENT control:_waveformGradientSwitch],
         [SettingsRowView rowWithTitle:STR_SETTINGS_WAVEFORM_PLAYHEAD_LINE control:_waveformPlayheadSwitch],
         _playheadColorsRow,
@@ -519,9 +621,11 @@ static const CGFloat kImageBadgeInset = 1.5;
     [self addItem:STR_SETTINGS_THEME_BUTTON_GRADIENT_ARTWORK value:SETTINGS_VALUE_BUTTON_GRADIENT_ARTWORK to:_buttonGradientPopUp];
     [self addItem:STR_SETTINGS_THEME_BUTTON_GRADIENT_ALWAYS value:SETTINGS_VALUE_BUTTON_GRADIENT_ALWAYS to:_buttonGradientPopUp];
 
-    NSMutableArray<SettingsRowView *> *transportRows =
-        [NSMutableArray arrayWithObject:[SettingsRowView rowWithTitle:STR_SETTINGS_THEME_SHOW_TRANSPORT_BUTTONS
-                                                            control:_transportButtonsSwitch]];
+    NSMutableArray<SettingsRowView *> *transportRows = [@[
+        [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_SHOW_TRANSPORT_BUTTONS control:_transportButtonsSwitch],
+        // Said once here, so each well's caption can be two words.
+        [SettingsRowView rowWithContentView:[self wrappingLabelWithString:STR_SETTINGS_TRANSPORT_ART_EXPLAIN]],
+    ] mutableCopy];
     [transportRows addObjectsFromArray:playlistButtonRows];
     [transportRows addObjectsFromArray:playButtonRows];
     [transportRows addObjectsFromArray:nextButtonRows];
@@ -557,49 +661,32 @@ static const CGFloat kImageBadgeInset = 1.5;
     [self addItem:STR_SETTINGS_WINDOW_TINT_CUSTOM value:SETTINGS_VALUE_WINDOW_TINT_CUSTOM to:_volumeBarPopUp];
     // Every waveform theme resolution re-resolves the slider's fill and knob,
     // so a well drag takes that effect rather than Volume's relayout.
-    _volumeBarDarkRow = [SettingsRowView rowWithTitle:STR_SETTINGS_WINDOW_TINT_CUSTOM_DARK_LABEL
-            control:[self wellForDark:YES base:kVibeThemeColorVolumeBar effect:VibeSettingsLiveEffectWaveformTheme]];
-    _volumeBarLightRow = [SettingsRowView rowWithTitle:STR_SETTINGS_WINDOW_TINT_CUSTOM_LIGHT_LABEL
-            control:[self wellForDark:NO base:kVibeThemeColorVolumeBar effect:VibeSettingsLiveEffectWaveformTheme]];
+    _volumeBarPair = [self darkLightPairForBase:kVibeThemeColorVolumeBar
+                                         effect:VibeSettingsLiveEffectWaveformTheme];
     _volumeKnobPopUp = [self popUpButtonWithWidth:kAppearancePopUpWidth action:@selector(volumeKnobChanged:)];
     [self addItem:STR_SETTINGS_WINDOW_TINT_NONE value:SETTINGS_VALUE_WINDOW_TINT_MONO to:_volumeKnobPopUp];
     [self addItem:STR_SETTINGS_THEME_VOLUME_KNOB_BAR value:SETTINGS_VALUE_VOLUME_KNOB_BAR to:_volumeKnobPopUp];
     [self addItem:STR_SETTINGS_WINDOW_TINT_ARTWORK value:SETTINGS_VALUE_WINDOW_TINT_ARTWORK to:_volumeKnobPopUp];
     [self addItem:STR_SETTINGS_THEME_VOLUME_WAVEFORM value:SETTINGS_VALUE_VOLUME_WAVEFORM to:_volumeKnobPopUp];
     [self addItem:STR_SETTINGS_WINDOW_TINT_CUSTOM value:SETTINGS_VALUE_WINDOW_TINT_CUSTOM to:_volumeKnobPopUp];
-    _volumeKnobDarkRow = [SettingsRowView rowWithTitle:STR_SETTINGS_WINDOW_TINT_CUSTOM_DARK_LABEL
-            control:[self wellForDark:YES base:kVibeThemeColorVolumeKnob effect:VibeSettingsLiveEffectWaveformTheme]];
-    _volumeKnobLightRow = [SettingsRowView rowWithTitle:STR_SETTINGS_WINDOW_TINT_CUSTOM_LIGHT_LABEL
-            control:[self wellForDark:NO base:kVibeThemeColorVolumeKnob effect:VibeSettingsLiveEffectWaveformTheme]];
-    _volumeLabelsSwitch = [self themeSwitchWithEffect:VibeSettingsLiveEffectVolume
-            write:^(AppTheme *theme, BOOL on) { theme.showVolumeLabels = on; }];
-    _volumeLocationPopUp = [self popUpButtonWithWidth:kAppearancePopUpWidth action:@selector(volumeLocationChanged:)];
-    [self addItem:STR_SETTINGS_THEME_VOLUME_LOCATION_BOTTOM value:SETTINGS_VALUE_VOLUME_LOCATION_BOTTOM
-               to:_volumeLocationPopUp];
-    [self addItem:STR_SETTINGS_THEME_VOLUME_LOCATION_TOP_RIGHT value:SETTINGS_VALUE_VOLUME_LOCATION_TOP_RIGHT
-               to:_volumeLocationPopUp];
-    _volumeVisibilityPopUp = [self popUpButtonWithWidth:kAppearancePopUpWidth
-                                                 action:@selector(volumeVisibilityChanged:)];
-    [self addItem:STR_SETTINGS_THEME_VOLUME_VISIBILITY_ALWAYS value:SETTINGS_VALUE_VOLUME_VISIBILITY_ALWAYS
-               to:_volumeVisibilityPopUp];
-    [self addItem:STR_SETTINGS_THEME_VOLUME_VISIBILITY_HOVER_CLOSE value:SETTINGS_VALUE_VOLUME_VISIBILITY_HOVER_CLOSE
-               to:_volumeVisibilityPopUp];
-    [self addItem:STR_SETTINGS_THEME_VOLUME_VISIBILITY_HOVER_EXACT value:SETTINGS_VALUE_VOLUME_VISIBILITY_HOVER_EXACT
-               to:_volumeVisibilityPopUp];
+    _volumeKnobPair = [self darkLightPairForBase:kVibeThemeColorVolumeKnob
+                                          effect:VibeSettingsLiveEffectWaveformTheme];
 
     return [SettingsSectionView sectionWithHeader:STR_SETTINGS_VOLUME_SECTION rows:@[
-        [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_VOLUME_LOCATION
-                              caption:STR_SETTINGS_THEME_VOLUME_LOCATION_CAPTION
-                              control:_volumeLocationPopUp],
-        [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_VOLUME_VISIBILITY control:_volumeVisibilityPopUp],
-        [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_SHOW_VOLUME_LABELS control:_volumeLabelsSwitch],
-        [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_VOLUME_BAR control:_volumeBarPopUp],
-        _volumeBarDarkRow,
-        _volumeBarLightRow,
-        [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_VOLUME_KNOB control:_volumeKnobPopUp],
-        _volumeKnobDarkRow,
-        _volumeKnobLightRow,
+        [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_VOLUME_BAR controls:@[_volumeBarPair, _volumeBarPopUp]],
+        [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_VOLUME_KNOB controls:@[_volumeKnobPair, _volumeKnobPopUp]],
     ]];
+}
+
+// Automatic or Custom, with the pair's wells beside the choice.
+- (SettingsRowView *)switchedPlaylistColorRowForBase:(NSString *)base title:(NSString *)title {
+    NSPopUpButton *popUp = [self standardOrCustomPopUpWithAction:@selector(playlistColorModeChanged:)
+                                                       standard:STR_SETTINGS_THEME_AUTOMATIC];
+    popUp.identifier = base;
+    NSStackView *pair = [self darkLightPairForBase:base effect:VibeThemePlaylistColorEditEffect(base)];
+    _playlistColorPopUps[base] = popUp;
+    _playlistColorPairs[base] = pair;
+    return [SettingsRowView rowWithTitle:title controls:@[pair, popUp]];
 }
 
 - (SettingsSectionView *)buildPlaylistSection {
@@ -609,46 +696,21 @@ static const CGFloat kImageBadgeInset = 1.5;
     [self addItem:STR_SETTINGS_THEME_BACKGROUND_SOLID value:SETTINGS_VALUE_WINDOW_BACKGROUND_SOLID to:_playlistBackgroundPopUp];
     [self addItem:STR_SETTINGS_THEME_BACKGROUND_CLEAR value:SETTINGS_VALUE_WINDOW_BACKGROUND_CLEAR to:_playlistBackgroundPopUp];
 
-    // The background is one layer color and the row fills are read per draw,
-    // so their drags take lighter effects than PlaylistAppearance.
-    _playlistBackgroundColorsRow = [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_PLAYLIST_BACKGROUND_COLORS
-            control:[self darkLightPairForBase:kVibeThemeColorPlaylistBackground
-                                        effect:VibeSettingsLiveEffectPlaylistBackground]];
+    // The background is one layer color and the row colors skip the cell
+    // rebuild, so their drags take lighter effects than PlaylistAppearance.
+    _playlistBackgroundColorsPair = [self darkLightPairForBase:kVibeThemeColorPlaylistBackground
+                                                        effect:VibeSettingsLiveEffectPlaylistBackground];
 
     _playlistTintPopUp = [self popUpButtonWithWidth:kAppearancePopUpWidth
                                              action:@selector(playlistTintChanged:)];
     [self addItem:STR_SETTINGS_WINDOW_TINT_NONE value:SETTINGS_VALUE_WINDOW_TINT_MONO to:_playlistTintPopUp];
     [self addItem:STR_SETTINGS_WINDOW_TINT_ARTWORK value:SETTINGS_VALUE_WINDOW_TINT_ARTWORK to:_playlistTintPopUp];
     [self addItem:STR_SETTINGS_WINDOW_TINT_CUSTOM value:SETTINGS_VALUE_WINDOW_TINT_CUSTOM to:_playlistTintPopUp];
-    _playlistTintDarkRow = [SettingsRowView rowWithTitle:STR_SETTINGS_WINDOW_TINT_CUSTOM_DARK_LABEL
-            control:[self wellForDark:YES base:kVibeThemeColorPlaylistTint effect:VibeSettingsLiveEffectWindowTint]];
-    _playlistTintLightRow = [SettingsRowView rowWithTitle:STR_SETTINGS_WINDOW_TINT_CUSTOM_LIGHT_LABEL
-            control:[self wellForDark:NO base:kVibeThemeColorPlaylistTint effect:VibeSettingsLiveEffectWindowTint]];
+    _playlistTintPair = [self darkLightPairForBase:kVibeThemeColorPlaylistTint
+                                            effect:VibeSettingsLiveEffectWindowTint];
 
     _playlistColorPopUps = [NSMutableDictionary dictionary];
     _playlistColorPairs = [NSMutableDictionary dictionary];
-    NSMutableArray<SettingsRowView *> *playlistColorRows = [NSMutableArray array];
-    NSArray<NSArray *> *playlistColumns = @[
-        @[kVibeThemeColorPlaylistNumber, STR_SETTINGS_THEME_PLAYLIST_NUMBER_COLOR],
-        @[kVibeThemeColorPlaylistTitle, STR_SETTINGS_THEME_COLOR_TITLE],
-        @[kVibeThemeColorPlaylistArtist, STR_SETTINGS_THEME_COLOR_ARTIST],
-        @[kVibeThemeColorPlaylistDuration, STR_SETTINGS_THEME_PLAYLIST_DURATION_COLOR],
-    ];
-    for (NSArray *column in playlistColumns) {
-        NSString *base = column[0];
-        NSPopUpButton *popUp = [self standardOrCustomPopUpWithAction:@selector(playlistColorModeChanged:)
-                                                           standard:STR_SETTINGS_THEME_AUTOMATIC];
-        popUp.identifier = base;
-        NSStackView *pair = [self darkLightPairForBase:base effect:VibeSettingsLiveEffectPlaylistAppearance];
-        _playlistColorPopUps[base] = popUp;
-        _playlistColorPairs[base] = pair;
-        [playlistColorRows addObject:[SettingsRowView rowWithTitle:column[1] controls:@[pair, popUp]]];
-    }
-
-    NSStackView *playingRowColors = [self darkLightPairForBase:kVibeThemeColorPlaylistPlayingRow
-                                                        effect:VibeSettingsLiveEffectPlaylistRowFills];
-    NSStackView *selectedRowColors = [self darkLightPairForBase:kVibeThemeColorPlaylistSelectedRow
-                                                         effect:VibeSettingsLiveEffectPlaylistRowFills];
 
     NSTextField *playlistFontValue = nil;
     NSStackView *playlistFontCluster = [self fontClusterForSlot:VibeFontSlotPlaylist valueLabel:&playlistFontValue];
@@ -659,22 +721,47 @@ static const CGFloat kImageBadgeInset = 1.5;
     _playlistFontValue = playlistFontValue;
     _playlistDurationFontValue = playlistDurationFontValue;
 
-    NSMutableArray<SettingsRowView *> *playlistRows = [NSMutableArray arrayWithArray:@[
+    return [SettingsSectionView sectionWithHeader:STR_SETTINGS_PLAYLIST_SECTION rows:@[
         [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_BACKGROUND_LABEL
-                control:_playlistBackgroundPopUp],
-        _playlistBackgroundColorsRow,
+                             controls:@[_playlistBackgroundColorsPair, _playlistBackgroundPopUp]],
         [SettingsRowView rowWithTitle:STR_SETTINGS_BACKGROUND_TINT_LABEL
-                control:_playlistTintPopUp],
-        _playlistTintDarkRow,
-        _playlistTintLightRow,
+                             controls:@[_playlistTintPair, _playlistTintPopUp]],
         [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_FONT_PLAYLIST control:playlistFontCluster],
         [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_FONT_PLAYLIST_DURATION
                 control:playlistDurationFontCluster],
+        [self switchedPlaylistColorRowForBase:kVibeThemeColorPlaylistNumber
+                                        title:STR_SETTINGS_THEME_PLAYLIST_NUMBER_COLOR],
+        [self switchedPlaylistColorRowForBase:kVibeThemeColorPlaylistTitle title:STR_SETTINGS_THEME_COLOR_TITLE],
+        [self switchedPlaylistColorRowForBase:kVibeThemeColorPlaylistArtist title:STR_SETTINGS_THEME_COLOR_ARTIST],
+        [self switchedPlaylistColorRowForBase:kVibeThemeColorPlaylistDuration
+                                        title:STR_SETTINGS_THEME_PLAYLIST_DURATION_COLOR],
+        // Each row fill, then its columns' text in the columns' order.
+        [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_PLAYING_ROW
+                control:[self darkLightPairForBase:kVibeThemeColorPlaylistPlayingRow
+                                            effect:VibeSettingsLiveEffectPlaylistRowColors]],
+        [self switchedPlaylistColorRowForBase:kVibeThemeColorPlaylistPlayingRowNumber
+                                        title:STR_SETTINGS_THEME_PLAYING_ROW_NUMBER],
+        [self switchedPlaylistColorRowForBase:kVibeThemeColorPlaylistPlayingRowTitle
+                                        title:STR_SETTINGS_THEME_PLAYING_ROW_TITLE],
+        [self switchedPlaylistColorRowForBase:kVibeThemeColorPlaylistPlayingRowArtist
+                                        title:STR_SETTINGS_THEME_PLAYING_ROW_ARTIST],
+        [self switchedPlaylistColorRowForBase:kVibeThemeColorPlaylistPlayingRowDuration
+                                        title:STR_SETTINGS_THEME_PLAYING_ROW_DURATION],
+        [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_PLAYING_ROW_EQUALIZER
+                control:[self darkLightPairForBase:kVibeThemeColorPlaylistEqualizer
+                                            effect:VibeSettingsLiveEffectPlaylistRowColors]],
+        [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_SELECTED_ROW
+                control:[self darkLightPairForBase:kVibeThemeColorPlaylistSelectedRow
+                                            effect:VibeSettingsLiveEffectPlaylistRowColors]],
+        [self switchedPlaylistColorRowForBase:kVibeThemeColorPlaylistSelectedRowNumber
+                                        title:STR_SETTINGS_THEME_SELECTED_ROW_NUMBER],
+        [self switchedPlaylistColorRowForBase:kVibeThemeColorPlaylistSelectedRowTitle
+                                        title:STR_SETTINGS_THEME_SELECTED_ROW_TITLE],
+        [self switchedPlaylistColorRowForBase:kVibeThemeColorPlaylistSelectedRowArtist
+                                        title:STR_SETTINGS_THEME_SELECTED_ROW_ARTIST],
+        [self switchedPlaylistColorRowForBase:kVibeThemeColorPlaylistSelectedRowDuration
+                                        title:STR_SETTINGS_THEME_SELECTED_ROW_DURATION],
     ]];
-    [playlistRows addObjectsFromArray:playlistColorRows];
-    [playlistRows addObject:[SettingsRowView rowWithTitle:STR_SETTINGS_THEME_PLAYING_ROW control:playingRowColors]];
-    [playlistRows addObject:[SettingsRowView rowWithTitle:STR_SETTINGS_THEME_SELECTED_ROW control:selectedRowColors]];
-    return [SettingsSectionView sectionWithHeader:STR_SETTINGS_PLAYLIST_SECTION rows:playlistRows];
 }
 
 @end

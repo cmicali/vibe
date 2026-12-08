@@ -16,6 +16,8 @@
 #import "VibeBenchComponents.h"
 
 #import <AVFAudio/AVFAudio.h>
+#import <AudioToolbox/AudioFile.h>
+#import <QuartzCore/QuartzCore.h>
 
 #import "AppSettings.h"
 #import "AudioWaveformLoader.h"
@@ -25,6 +27,13 @@
 #if VIBE_BENCH_COMPONENTS_AVF_WAVEFORM_LOADER
 #import "AVFAudioWaveformLoader.h"
 #endif
+#if VIBE_BENCH_COMPONENTS_WAVEFORM_OBSERVERS
+#import "AudioAnalysisObservers.h"
+#endif
+#if __has_include("Fonts+Theme.h")
+#import "AppTheme.h"
+#import "Fonts+Theme.h"
+#endif
 
 #include <libproc.h>
 #include <mach/mach.h>
@@ -33,6 +42,15 @@
 #include <algorithm>
 
 // MARK: - Measurement
+
+static const char *sBenchmark = "setup";
+
+void VibeBenchComponentsRequire(BOOL condition, const char *message) {
+    if (!condition) {
+        fprintf(stderr, "%s FAILED: %s\n", sBenchmark, message);
+        exit(1);
+    }
+}
 
 struct VibeBenchComponentsSample {
     double wallMs;
@@ -48,7 +66,9 @@ static uint64_t VibeBenchComponentsNow(void) {
 
 static struct rusage_info_v4 VibeBenchComponentsUsage(void) {
     struct rusage_info_v4 info = {};
-    proc_pid_rusage(getpid(), RUSAGE_INFO_V4, (rusage_info_t *)&info);
+    VibeBenchComponentsRequire(proc_pid_rusage(getpid(), RUSAGE_INFO_V4, (rusage_info_t *)&info) == 0,
+                               "process counters unavailable");
+    VibeBenchComponentsRequire(info.ri_instructions > 0, "instruction counter unavailable");
     return info;
 }
 
@@ -63,7 +83,8 @@ static double VibeBenchComponentsMachToMs(uint64_t mach) {
 static double VibeBenchComponentsSyscalls(void) {
     task_events_info_data_t events = {};
     mach_msg_type_number_t count = TASK_EVENTS_INFO_COUNT;
-    task_info(mach_task_self(), TASK_EVENTS_INFO, (task_info_t)&events, &count);
+    VibeBenchComponentsRequire(task_info(mach_task_self(), TASK_EVENTS_INFO, (task_info_t)&events, &count) == KERN_SUCCESS,
+                               "system call counter unavailable");
     return (double)events.syscalls_unix;
 }
 
@@ -192,16 +213,28 @@ NSString *VibeBenchComponentsFile(NSString *name) {
 }
 
 - (BOOL)read:(AVAudioPCMBuffer *)buffer {
+    return [self read:buffer frames:buffer.frameCapacity];
+}
+
+- (BOOL)read:(AVAudioPCMBuffer *)buffer frames:(AVAudioFrameCount)frames {
 #if VIBE_BENCH_COMPONENTS_FILE_HANDLE
-    return [_handle readIntoBuffer:buffer error:nil] && buffer.frameLength > 0;
+    BOOL ok = [_handle readIntoBuffer:buffer frameCount:frames error:nil];
 #else
-    return [_file readIntoBuffer:buffer error:nil] && buffer.frameLength > 0;
+    NSError *error = nil;
+    BOOL ok = [_file readIntoBuffer:buffer frameCount:frames error:&error];
+    // AVAudioFile fails a read that starts at the end with kAudioFileEndOfFileError. That read is the end.
+    if (!ok && buffer.frameLength == 0 && error.code == kAudioFileEndOfFileError &&
+        [error.domain isEqualToString:NSOSStatusErrorDomain]) {
+        return NO;
+    }
 #endif
+    VibeBenchComponentsRequire(ok, "audio read failed");
+    return buffer.frameLength > 0;
 }
 
 - (void)seekTo:(long long)frame {
 #if VIBE_BENCH_COMPONENTS_FILE_HANDLE
-    [_handle seekToFrame:frame error:nil];
+    VibeBenchComponentsRequire([_handle seekToFrame:frame error:nil], "audio seek failed");
 #else
     _file.framePosition = frame;
 #endif
@@ -210,8 +243,10 @@ NSString *VibeBenchComponentsFile(NSString *name) {
 @end
 
 double VibeBenchComponentsAudioSeconds(NSString *path) {
+    if (!path) return -1;
     VibeBenchComponentsReader *reader = [[VibeBenchComponentsReader alloc] initWithPath:path interleaved:NO];
-    return reader ? (double)reader.length / reader.processingFormat.sampleRate : -1;
+    VibeBenchComponentsRequire(reader != nil && reader.length > 0, "audio fixture could not be opened");
+    return (double)reader.length / reader.processingFormat.sampleRate;
 }
 
 id VibeBenchComponentsWaveformLoader(BOOL analyzers) {
@@ -220,7 +255,12 @@ id VibeBenchComponentsWaveformLoader(BOOL analyzers) {
 #else
     AudioWaveformLoader *loader = [[AudioWaveformLoader alloc] init];
 #endif
-#if VIBE_BENCH_COMPONENTS_ANALYSIS_VALUE
+#if VIBE_BENCH_COMPONENTS_WAVEFORM_OBSERVERS
+    if (analyzers) {
+        loader.analysis = (VibeWaveformAnalysis){
+            .observers = @[AudioBPMAnalyzer.waveformObserver, AudioKeyAnalyzer.waveformObserver]};
+    }
+#elif VIBE_BENCH_COMPONENTS_ANALYSIS_VALUE
     if (analyzers) {
         loader.analysis = (VibeWaveformAnalysis){.bpm = YES, .key = YES};
     }
@@ -249,6 +289,12 @@ void VibeBenchComponentsSetAnalyzeTree(VibeBenchComponentsAnalyzeTreeFunction fu
     sAnalyzeTree = function;
 }
 
+static VibeBenchComponentsWaveformProbeFunction sWaveformProbe;
+
+void VibeBenchComponentsSetWaveformProbe(VibeBenchComponentsWaveformProbeFunction function) {
+    sWaveformProbe = function;
+}
+
 // MARK: - Shared fixtures
 
 void VibeBenchComponentsNoise(float *samples, size_t count, uint32_t seed) {
@@ -268,10 +314,10 @@ VibeBenchComponentsPCM *VibeBenchComponentsDecoded(NSString *name) {
     if (hit) {
         return (VibeBenchComponentsPCM *)hit.pointerValue;
     }
-    VibeBenchComponentsReader *file = [[VibeBenchComponentsReader alloc] initWithPath:VibeBenchComponentsFile(name) interleaved:YES];
-    if (!file) {
-        return nullptr;
-    }
+    NSString *path = VibeBenchComponentsFile(name);
+    if (!path) return nullptr;
+    VibeBenchComponentsReader *file = [[VibeBenchComponentsReader alloc] initWithPath:path interleaved:YES];
+    VibeBenchComponentsRequire(file != nil, "PCM fixture could not be opened");
     VibeBenchComponentsPCM *pcm = new VibeBenchComponentsPCM();
     pcm->rate = file.processingFormat.sampleRate;
     pcm->channels = file.processingFormat.channelCount;
@@ -281,6 +327,7 @@ VibeBenchComponentsPCM *VibeBenchComponentsDecoded(NSString *name) {
         pcm->interleaved.insert(pcm->interleaved.end(), data, data + (size_t)buffer.frameLength * pcm->channels);
     }
     pcm->frames = pcm->interleaved.size() / pcm->channels;
+    VibeBenchComponentsRequire(pcm->frames > 0, "PCM fixture decoded no frames");
     // A fixture, so a plain average: the loader's own downmix is what the
     // chunker benchmark measures.
     pcm->mono.resize(pcm->frames);
@@ -333,6 +380,18 @@ NSString *VibeBenchComponentsTemporaryDirectory(NSString *label) {
     return root;
 }
 
+// Before Fonts+Theme, Fonts pushed the default theme itself, so every version
+// draws the same text. The default theme, never currentTheme: the settings
+// benchmarks leave a built-in's copy current, with its own fonts.
+void VibeBenchComponentsPushThemeFonts(void) {
+#if __has_include("Fonts+Theme.h")
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        [Fonts applyThemeFonts:[[AppTheme alloc] init]];
+    });
+#endif
+}
+
 void VibeBenchComponentsUIDump(NSString *name, NSData *bytes) {
     const char *directory = getenv("VIBE_BENCH_COMPONENTS_UI_DUMP");
     if (!directory || !bytes) {
@@ -342,8 +401,10 @@ void VibeBenchComponentsUIDump(NSString *name, NSData *bytes) {
     [bytes writeToFile:path atomically:YES];
 }
 
-// Set by a wait that ran out, so the driver fails the benchmark it ran in.
-static BOOL sWaitTimedOut;
+NSData *VibeBenchComponentsUIContents(CALayer *layer) {
+    CGImageRef image = (__bridge CGImageRef)layer.contents;
+    return image ? CFBridgingRelease(CGDataProviderCopyData(CGImageGetDataProvider(image))) : [NSData data];
+}
 
 // Runs the main queue, where metadata deliveries land, until done or a
 // generous bound; running out fails the benchmark.
@@ -352,9 +413,7 @@ void VibeBenchComponentsSpinMainUntil(BOOL (^done)(void)) {
     while (!done() && deadline.timeIntervalSinceNow > 0) {
         CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.002, true);
     }
-    if (!done()) {
-        sWaitTimedOut = YES;
-    }
+    VibeBenchComponentsRequire(done(), "main queue wait timed out");
 }
 
 // `count` one-byte files in folders of 100, the relative paths returned.
@@ -380,13 +439,15 @@ NSArray<NSString *> *VibeBenchComponentsMakeFiles(NSString *root, NSUInteger cou
 
 static void VibeBenchComponentsUsageText(void) {
     printf("usage: VibeBenchComponents --corpus <dir> [--reps N] [--filter <regex>] [--json <out>] [--list] [--loop <seconds>] [--analyze <dir>]\n"
+           "       VibeBenchComponents --waveform <file> [--help for its options]\n"
            "  --corpus   the corpus root (play/, extra/, library/); default build/bench/corpus\n"
            "  --reps     measured repetitions per benchmark, after one warm-up (default 5)\n"
            "  --filter   ECMAScript regex over benchmark names\n"
            "  --json     write every sample as JSON\n"
            "  --list     print the benchmark names and exit\n"
            "  --loop     run each selected benchmark repeatedly for that long, unmeasured, for a profiler\n"
-           "  --analyze  print tempo and key for every audio file under a folder, and exit\n");
+           "  --analyze  print tempo and key for every audio file under a folder, and exit\n"
+           "  --waveform draw one file's waveform as the iOS scrubber does, and print what it is drawn from\n");
 }
 
 int main(int argc, const char *argv[]) {
@@ -421,6 +482,12 @@ int main(int argc, const char *argv[]) {
                     return 69;
                 }
                 return sAnalyzeTree(@(argv[++i]));
+            } else if (arg == "--waveform" && hasValue) {
+                if (!sWaveformProbe) {
+                    fprintf(stderr, "this version's build has no waveform probe\n");
+                    return 69;
+                }
+                return sWaveformProbe(@(argv[i + 1]), argc - i - 2, argv + i + 2);
             } else if (arg == "--list") {
                 list = YES;
             } else {
@@ -442,9 +509,10 @@ int main(int argc, const char *argv[]) {
                 printf("%s\n", bench.name.c_str());
                 continue;
             }
+            sBenchmark = bench.name.c_str();
             double units = bench.prepare();
             if (units < 0) {
-                printf("%-34s skipped (missing corpus file)\n", bench.name.c_str());
+                printf("%-34s skipped (fixture or feature unavailable)\n", bench.name.c_str());
                 continue;
             }
             if (loopSeconds > 0) {
@@ -459,22 +527,15 @@ int main(int argc, const char *argv[]) {
                 printf("%-34s looped %d times\n", bench.name.c_str(), runs);
                 continue;
             }
-            sWaitTimedOut = NO;
             VibeBenchComponentsMeasure(bench.body);
             std::vector<double> wall, cpu, instructions, cycles, syscalls;
-            for (int r = 0; r < reps && !sWaitTimedOut; r++) {
+            for (int r = 0; r < reps; r++) {
                 VibeBenchComponentsSample sample = VibeBenchComponentsMeasure(bench.body);
                 wall.push_back(sample.wallMs);
                 cpu.push_back(sample.cpuMs);
                 instructions.push_back(sample.instructions);
                 cycles.push_back(sample.cycles);
                 syscalls.push_back(sample.syscalls);
-            }
-            // Absent from the JSON, as perf.py reads a benchmark a version
-            // cannot build, rather than a stopped clock in the median.
-            if (sWaitTimedOut) {
-                fprintf(stderr, "%-34s FAILED: a wait timed out; left out of the results\n", bench.name.c_str());
-                continue;
             }
             double medianInstructions = VibeBenchComponentsMedian(instructions);
             std::string perUnit = "";

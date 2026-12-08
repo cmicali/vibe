@@ -4,6 +4,8 @@
 //
 
 #import "Formatters.h"
+#import "AudioTrackMetadata.h"
+#import "VibeDSD.h"
 #import "VibeStrings.h"
 #import "AppSettings.h"
 
@@ -154,6 +156,10 @@ enum { kDecimalMaxFractionDigits = 3 };
     return [NSString stringWithFormat:STR_LABEL_BPM, [self decimalString:bpm fractionDigits:1]];
 }
 
+- (NSString *)wholeBPMString:(double)bpm {
+    return [NSString stringWithFormat:STR_LABEL_BPM, [self decimalString:bpm fractionDigits:0]];
+}
+
 - (NSString *)infoLineFromFields:(NSArray<NSString *> *)fields {
     NSIndexSet *filled = [fields indexesOfObjectsPassingTest:^BOOL(NSString *field, NSUInteger i, BOOL *stop) {
         return field.length > 0;
@@ -163,6 +169,23 @@ enum { kDecimalMaxFractionDigits = 3 };
 
 - (NSString *)tempoLineWithBPM:(double)bpm keyText:(NSString *)keyText {
     return [self infoLineFromFields:@[bpm > 0 ? [self bpmString:bpm] : @"", keyText ?: @""]];
+}
+
+- (NSString *)fileInfoLineForMetadata:(AudioTrackMetadata *)metadata {
+    if (!metadata.fileType) {
+        return @"";
+    }
+    NSMutableArray<NSString *> *parts = [NSMutableArray arrayWithObject:metadata.fileType];
+    if (!metadata.isLossless && metadata.bitrate != nil) {
+        [parts addObject:[NSString stringWithFormat:STR_LABEL_BITRATE,
+                [self decimalString:metadata.bitrate.doubleValue fractionDigits:0]]];
+    }
+    if (metadata.sampleRate != nil) {
+        uint32_t multiple = VibeDSDRateMultiple(metadata.sampleRate.doubleValue);
+        [parts addObject:multiple > 0 ? [NSString stringWithFormat:VibeNotLocalized(@"DSD%u"), 64 * multiple]
+                                      : [self sampleRateString:metadata.sampleRate.doubleValue]];
+    }
+    return [self infoLineFromFields:parts];
 }
 
 - (NSString *)decimalString:(double)value fractionDigits:(NSInteger)digits {

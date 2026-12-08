@@ -5,18 +5,31 @@
 
 #import "VibeiOSSceneDelegate.h"
 #import "AudioTrack.h"
-#import "BrowserRules.h"
+#import "FilesTabRules.h"
 #import "LinkStore.h"
-#import "LocationStore.h"
+#import "VibeLocationStore.h"
 #import "PlaybackController.h"
-#import "Playlist.h"
+#import "PlaybackShellHost.h"
+#import "VibePlaylist.h"
 #import "RecentsStore.h"
 #import "RootViewController.h"
+#import "Vibe-Swift.h"                  // VibeWidgetActions is declared in Swift
+#import "WidgetPublisher.h"
+
+// The widget's buttons, each on the connected scene. With no scene, an
+// intent opens the app, and the playlist button does nothing.
+@interface VibeWidgetSceneActions : NSObject <VibeWidgetActions>
+@end
+
+@interface VibeiOSSceneDelegate ()
++ (nullable VibeiOSSceneDelegate *)connectedDelegate;
+- (void)showPlaylist;
+@end
 
 @implementation VibeiOSSceneDelegate {
     // One engine per process, so multi-scene is off.
     PlaybackController *_playback;
-    RootViewController *_root;
+    PlaybackShellHost *_shellHost;
 }
 
 - (void)scene:(UIScene *)scene
@@ -29,8 +42,8 @@
     // The card's strip layout needs room for 150pt art and insets. Nil on iPhone.
     windowScene.sizeRestrictions.minimumSize = CGSizeMake(320, 200);
     _playback = [[PlaybackController alloc] init];
-    RootViewController *root = [[RootViewController alloc] initWithPlayback:_playback];
-    _root = root;
+    _shellHost = [[PlaybackShellHost alloc] initWithPlayback:_playback];
+    RootViewController *root = _shellHost.root;
     self.window = [[UIWindow alloc] initWithWindowScene:windowScene];
     self.window.rootViewController = root;
     [self.window makeKeyAndVisible];
@@ -39,7 +52,7 @@
     [root loadViewIfNeeded];
     [self setSceneActive:scene.activationState == UISceneActivationStateForegroundActive];
     // Opens and plays nothing, and resolves off main.
-    [LocationStore.shared restorePersistedFolders];
+    [VibeLocationStore.shared restorePersistedFolders];
     if (connectionOptions.URLContexts.count > 0) {
         [_playback handleOpenURLContexts:connectionOptions.URLContexts];
     }
@@ -68,7 +81,7 @@
 // closed there.
 - (void)setSceneActive:(BOOL)active {
     _playback.sceneActive = active;
-    _root.sceneActive = active;
+    _shellHost.root.sceneActive = active;
 }
 
 - (void)sceneDidBecomeActive:(UIScene *)scene {
@@ -91,16 +104,64 @@
 
 // A scene can be connected before building its controller, and an intent can
 // find the app launched with no scene at all.
-+ (PlaybackController *)connectedPlayback {
++ (nullable VibeiOSSceneDelegate *)connectedDelegate {
     for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
         if ([scene.delegate isKindOfClass:VibeiOSSceneDelegate.class]) {
-            PlaybackController *playback = ((VibeiOSSceneDelegate *)scene.delegate).playback;
-            if (playback) {
-                return playback;
+            VibeiOSSceneDelegate *delegate = (VibeiOSSceneDelegate *)scene.delegate;
+            if (delegate.playback) {
+                return delegate;
             }
         }
     }
     return nil;
+}
+
++ (void)installWidgetActions {
+    VibeWidgetIntents.installed = [[VibeWidgetSceneActions alloc] init];
+}
+
+- (void)showPlaylist {
+    [_shellHost showPlaylist];
+}
+
+@end
+
+@implementation VibeWidgetSceneActions
+
+static PlaybackController *ConnectedPlayback(void) {
+    return [VibeiOSSceneDelegate connectedDelegate].playback;
+}
+
+- (BOOL)widgetHasPlayback {
+    return ConnectedPlayback() != nil;
+}
+
+- (void)widgetWhenRestored:(void (^)(void))block {
+    [ConnectedPlayback() performWhenLaunchOpenSettled:block];
+}
+
+- (void)widgetPlayPause {
+    [ConnectedPlayback() playPause];
+}
+
+- (void)widgetNext {
+    [ConnectedPlayback() next];
+}
+
+- (void)widgetPrevious {
+    [ConnectedPlayback() previous];
+}
+
+- (NSString *)widgetDisplayedTrackKey {
+    return [WidgetPublisher trackKeyForTrack:ConnectedPlayback().displayedTrack];
+}
+
+- (void)widgetSeekToProgress:(float)progress {
+    [ConnectedPlayback() seekToProgress:progress];
+}
+
+- (void)widgetShowPlaylist {
+    [[VibeiOSSceneDelegate connectedDelegate] showPlaylist];
 }
 
 @end

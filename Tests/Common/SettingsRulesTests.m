@@ -43,6 +43,17 @@
     }
 }
 
+- (void)testASavedDownloadBudgetIsOneOfTheChoices {
+    XCTAssertEqual(kVibeDropboxDownloadBudgets[VibeDropboxDownloadBudgetIndex(0)], 10000L * 1000 * 1000);
+    for (size_t i = 0; i < kVibeDropboxDownloadBudgetCount; i++) {
+        XCTAssertEqual(VibeDropboxDownloadBudgetIndex(kVibeDropboxDownloadBudgets[i]), i);
+        XCTAssertTrue(i == 0 || kVibeDropboxDownloadBudgets[i] > kVibeDropboxDownloadBudgets[i - 1], @"smallest first");
+    }
+    XCTAssertEqual(kVibeDropboxDownloadBudgets[VibeDropboxDownloadBudgetIndex(3000L * 1000 * 1000)], 2000L * 1000 * 1000);
+    XCTAssertEqual(kVibeDropboxDownloadBudgets[VibeDropboxDownloadBudgetIndex(NSIntegerMax)], 50000L * 1000 * 1000);
+    XCTAssertEqual(kVibeDropboxDownloadBudgets[VibeDropboxDownloadBudgetIndex(-1)], 10000L * 1000 * 1000);
+}
+
 - (void)testAppearancePreviewIsTransientAndExplicitChoiceClearsIt {
     AppSettings *settings = [self freshSettings];
     XCTAssertNil(settings.windowAppearance);
@@ -257,6 +268,14 @@
     XCTAssertEqualObjects(VibeNormalizedWaveformSpectrumPalette(@"rekord_bin"), @"rgb");
 }
 
+- (void)testWaveformSpectrumColoringNormalizesUnknownsToSections {
+    for (NSString *coloring in VibeWaveformSpectrumColorings()) {
+        XCTAssertEqualObjects(VibeNormalizedWaveformSpectrumColoring(coloring), coloring);
+    }
+    XCTAssertEqualObjects(VibeNormalizedWaveformSpectrumColoring(nil), @"sections");
+    XCTAssertEqualObjects(VibeNormalizedWaveformSpectrumColoring(@"rgb"), @"sections");
+}
+
 - (void)testDockIconNormalizesUnknownsToAlbumArt {
     XCTAssertEqualObjects(VibeNormalizedDockIcon(@"album_art"), @"album_art");
     XCTAssertEqualObjects(VibeNormalizedDockIcon(@"app_icon"), @"app_icon");
@@ -395,6 +414,53 @@
     XCTAssertEqual(count, 6u);
     XCTAssertEqual(VibeAudioPathRevealClickCount(count, kVibeAudioPathRevealGapSeconds), 7u);
     XCTAssertEqual(VibeAudioPathRevealClickCount(count, kVibeAudioPathRevealGapSeconds + 0.01), 1u);
+}
+
+#pragma mark - Carrying remembered modes to a new USB port
+
+static NSString *const kModesKey = @"AudioPlayer.outputModesByDeviceUID";
+
+// Remove the key after the test. Writing a registered default would leave
+// a stored value where none existed. Test defaults are process-local.
+- (void)withModeStore:(NSDictionary *)store run:(void (^)(void))block {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    [defaults setObject:store forKey:kModesKey];
+    block();
+    [defaults removeObjectForKey:kModesKey];
+}
+
+- (void)testCarryCopiesModesToTheNewPortAndLeavesTheOldPortIntact {
+    [self withModeStore:@{@"port-a": @{@"bitPerfect": @YES, @"exclusive": @YES}} run:^{
+        AppSettings *settings = AppSettings.sharedInstance;
+        [settings carryOutputModesFromDeviceUID:@"port-a" toDeviceUID:@"port-b"];
+        XCTAssertTrue([settings bitPerfectOutputForDeviceUID:@"port-b"]);
+        XCTAssertTrue([settings exclusiveOutputForDeviceUID:@"port-b"]);
+        // Copied, not moved: plugged back into the first port it still has them.
+        XCTAssertTrue([settings bitPerfectOutputForDeviceUID:@"port-a"]);
+    }];
+}
+
+// Modes someone already chose for that exact unit are a choice; a carry is a
+// guess, and must never overwrite a choice.
+- (void)testCarryNeverOverwritesModesAlreadyChosenForTheDestination {
+    [self withModeStore:@{@"port-a": @{@"bitPerfect": @YES},
+                          @"port-b": @{@"exclusive": @YES}} run:^{
+        AppSettings *settings = AppSettings.sharedInstance;
+        [settings carryOutputModesFromDeviceUID:@"port-a" toDeviceUID:@"port-b"];
+        XCTAssertFalse([settings bitPerfectOutputForDeviceUID:@"port-b"]);
+        XCTAssertTrue([settings exclusiveOutputForDeviceUID:@"port-b"]);
+    }];
+}
+
+- (void)testCarryIgnoresEmptyOrIdenticalUIDs {
+    [self withModeStore:@{@"port-a": @{@"bitPerfect": @YES}} run:^{
+        AppSettings *settings = AppSettings.sharedInstance;
+        [settings carryOutputModesFromDeviceUID:@"" toDeviceUID:@"port-b"];
+        [settings carryOutputModesFromDeviceUID:@"port-a" toDeviceUID:@""];
+        [settings carryOutputModesFromDeviceUID:@"port-a" toDeviceUID:@"port-a"];
+        XCTAssertFalse([settings bitPerfectOutputForDeviceUID:@"port-b"]);
+        XCTAssertEqual([[NSUserDefaults.standardUserDefaults dictionaryForKey:kModesKey] count], 1u);
+    }];
 }
 
 @end

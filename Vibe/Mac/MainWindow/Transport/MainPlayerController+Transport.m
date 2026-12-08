@@ -27,16 +27,8 @@
 #import "SymbolButton.h"
 
 // Without a tempo: fixed wall-clock distances that ignore the bar base.
-static const NSTimeInterval kSkipSeconds = 10.0;
-static const NSTimeInterval kSkipMoreSeconds = 30.0;
-static const NSTimeInterval kSkipMostSeconds = 60.0;
 
 @implementation MainPlayerController (Transport)
-
-static double SkipBaseBars(void) {
-    NSInteger base = AppSettings.sharedInstance.skipBaseBars;
-    return base > 0 ? (double)base : 8.0;
-}
 
 - (NSTimeInterval)skipFileSecondsForBars:(double)bars fallbackWallClockSeconds:(NSTimeInterval)wallSeconds {
     return VibeSkipFileSeconds(bars,
@@ -45,33 +37,41 @@ static double SkipBaseBars(void) {
                                self.playbackRate);
 }
 
+// level 0, 1 or 2: the base distance, twice it or four times it.
+- (void)skipLevel:(NSUInteger)level forward:(BOOL)forward {
+    NSTimeInterval seconds = [self skipFileSecondsForBars:VibeSkipBars(AppSettings.sharedInstance.skipBaseBars, level)
+                                 fallbackWallClockSeconds:VibeSkipWallClockSeconds(level)];
+    [self skipByFileSeconds:forward ? seconds : -seconds];
+}
+
 - (IBAction)skipForward:(nullable id)sender {
-    [self skipByFileSeconds:[self skipFileSecondsForBars:SkipBaseBars() fallbackWallClockSeconds:kSkipSeconds]];
+    [self skipLevel:0 forward:YES];
 }
 
 - (IBAction)skipForwardMore:(nullable id)sender {
-    [self skipByFileSeconds:[self skipFileSecondsForBars:SkipBaseBars() * 2 fallbackWallClockSeconds:kSkipMoreSeconds]];
+    [self skipLevel:1 forward:YES];
 }
 
 - (IBAction)skipForwardMost:(nullable id)sender {
-    [self skipByFileSeconds:[self skipFileSecondsForBars:SkipBaseBars() * 4 fallbackWallClockSeconds:kSkipMostSeconds]];
+    [self skipLevel:2 forward:YES];
 }
 
 - (IBAction)skipBack:(nullable id)sender {
-    [self skipByFileSeconds:-[self skipFileSecondsForBars:SkipBaseBars() fallbackWallClockSeconds:kSkipSeconds]];
+    [self skipLevel:0 forward:NO];
 }
 
 - (IBAction)skipBackMore:(nullable id)sender {
-    [self skipByFileSeconds:-[self skipFileSecondsForBars:SkipBaseBars() * 2 fallbackWallClockSeconds:kSkipMoreSeconds]];
+    [self skipLevel:1 forward:NO];
 }
 
 - (IBAction)skipBackMost:(nullable id)sender {
-    [self skipByFileSeconds:-[self skipFileSecondsForBars:SkipBaseBars() * 4 fallbackWallClockSeconds:kSkipMostSeconds]];
+    [self skipLevel:2 forward:NO];
 }
 
 - (void)skipByFileSeconds:(NSTimeInterval)fileDelta {
     // Stopped leaves the finished file open, so duration alone looks seekable
-    // with no voice. Validation mirrors this; the bare keys bypass validation.
+    // with no voice. Validation mirrors this. The keys go through validation,
+    // and only the debug verbs bypass it.
     if (!self.playlistController.currentTrack || self.audioPlayer.isStopped) {
         return;
     }
@@ -196,7 +196,7 @@ static double SkipBaseBars(void) {
                     : STR_SETTINGS_BIT_PERFECT_FORMAT;
             NSString *format = [NSString stringWithFormat:formatString,
                     [formatters sampleRateString:report.sampleRate],
-                    [formatters decimalString:report.bitsPerChannel fractionDigits:0]];
+                    [formatters decimalString:report.sourceBits fractionDigits:0]];
             return [NSString stringWithFormat:STR_SETTINGS_BIT_PERFECT_ACTIVE, format];
         }
         case VibeBitPerfectStatusRateUnsupported:
@@ -224,6 +224,9 @@ static double SkipBaseBars(void) {
             return STR_SETTINGS_BIT_PERFECT_EXCLUSIVE_REFUSED;
         case VibeBitPerfectStatusSourceLossy:
             return STR_SETTINGS_BIT_PERFECT_LOSSY;
+        // Vibe's rows carry no file gain, so the player never reports it.
+        case VibeBitPerfectStatusFileGain:
+            break;
     }
     return @"";
 }
@@ -247,6 +250,12 @@ static double SkipBaseBars(void) {
 - (IBAction)cycleRepeatMode:(nullable id)sender {
     AppSettings *settings = AppSettings.sharedInstance;
     settings.repeatMode = VibeRepeatModeAfter(settings.repeatMode);
+    [self applySettingsLiveEffects:VibeSettingsLiveEffectEndOfTrack];
+}
+
+- (IBAction)selectRepeatMode:(nullable id)sender {
+    NSString *identifier = [sender isKindOfClass:NSMenuItem.class] ? ((NSMenuItem *)sender).identifier : nil;
+    AppSettings.sharedInstance.repeatMode = VibeRepeatModeForMenuIdentifier(identifier);
     [self applySettingsLiveEffects:VibeSettingsLiveEffectEndOfTrack];
 }
 
@@ -315,6 +324,12 @@ static double SkipBaseBars(void) {
     [self updateNowPlaying];
 }
 
+- (void)pitchControlPanelDidClickHeader:(PitchControlPanel *)panel {
+    AppSettings *settings = AppSettings.sharedInstance;
+    settings.pitchRange = settings.pitchRange == 16 ? 8 : 16;
+    [self applySettingsLiveEffects:VibeSettingsLiveEffectPitchRange];
+}
+
 // Every tick of a drag, and once at the release. The slider moved itself and
 // the control is on. So the player, the percentage and the drag's hover hold
 // are all that follow.
@@ -322,6 +337,10 @@ static double SkipBaseBars(void) {
     AppSettings.sharedInstance.volume = sender.doubleValue;
     self.audioPlayer.volume = (float)AppSettings.sharedInstance.effectiveVolume;
     [self.playerContentView volumeSliderDidMove];
+}
+
+- (void)moveVolumeBySteps:(double)steps {
+    [self.playerContentView moveVolumeBySteps:steps];
 }
 
 #pragma mark - WaveformViewDelegate: the scrub seek

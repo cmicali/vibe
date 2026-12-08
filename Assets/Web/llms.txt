@@ -11,9 +11,10 @@ engine, with no third-party audio engine. It is free, open source under
 Apache 2.0, and available on the App Store. macOS also has a direct download.
 
 - Requires macOS 13 Ventura or later (Apple silicon or Intel), or iOS 26 or later.
-- Formats: MP3, MP2, AAC/ADTS, FLAC, MP4/M4A/M4B/M4R, CAF, W64, Ogg Opus and
-  Vorbis, QTA (Voice Memos), AIFF, WAV, and CUE sheets — all played by Vibe's
-  own engine. Vorbis and QTA require macOS. Audio is decoded to float32.
+- Formats: MP3, MP2, AAC/ADTS, FLAC, WavPack, Monkey's Audio, DSD (DSF),
+  MP4/M4A/M4B/M4R, CAF, W64, Ogg Opus and Vorbis, QTA (Voice Memos), AIFF,
+  AIFF-C, WAV, and CUE sheets — all played by Vibe's own engine. QTA requires
+  macOS. Audio is decoded to float32.
 - No library or database: drop a file or folder on the window and it plays.
   Tags, artwork and BPM are read in the background and cached to disk.
 - Files may live anywhere the Files system can reach — a local disk, an
@@ -26,11 +27,16 @@ Apache 2.0, and available on the App Store. macOS also has a direct download.
 - Localized into 30 languages.
 - Open URL… plays an audio file from a web address. Plain http is allowed
   only to the local network. The download is kept for replay.
-- Collects nothing. Vibe goes online only to fetch an address the user types
-  into Open URL…, on iPhone and iPad to reach Dropbox if connected, and in the
-  Mac version downloaded from vibeplayer.app to check for and download
-  updates. It sends nothing else and has no analytics and no servers of its
-  own. On the Mac the outgoing network entitlement is used only for those.
+- Collects no personal information. Vibe goes online only to fetch an address
+  the user types into Open URL…, on iPhone and iPad to reach Dropbox if
+  connected, and in the Mac version downloaded from vibeplayer.app to check
+  for and download updates. Each update check names the app version, the
+  macOS version, the architecture, the beta setting, and the app's language.
+  It also says whether it is that copy's first check of the day, the week, or
+  the month. The site counts these without recording anything that
+  identifies the user. Vibe has no account and no servers beyond the
+  website. On the Mac the outgoing network entitlement is used only for
+  those requests.
   Cloud files are fetched by the provider's own system extension, not by Vibe.
 
 ## Links

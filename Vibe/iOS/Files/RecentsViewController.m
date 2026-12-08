@@ -5,12 +5,14 @@
 
 #import "RecentsViewController.h"
 
-#import "FilesRootViewController.h"
+#import "BrowserRules.h"
+#import "FilesTabRules.h"
+#import "VibeBrowserRootViewController.h"
 #import "FileRow.h"
 #import "LinkStore.h"
 #import "FilePaths.h"
 #import "PlaybackController+ReplacePrompt.h"
-#import "PlaylistFile.h"
+#import "VibePlaylistFile.h"
 #import "RecentsStore.h"
 #import "UIViewController+Alert.h"
 #import "VibeStrings.h"
@@ -108,7 +110,9 @@ static NSString *const kRecentCellIdentifier = @"item";
     // container it names, and then says nothing a user would recognize.
     content.secondaryText = item[@"location"];
     [content vibeApplyFileNameStyle];
-    [content vibeApplyFileIconForName:path folder:[item[@"folder"] boolValue] art:nil];
+    [content vibeApplyFileIconForFolder:[item[@"folder"] boolValue]
+                               playlist:VibeBrowserIsPlaylistName(path)
+                                    art:nil];
     [cell vibeApplyRowContent:content opening:[VibeComparablePath(path) isEqualToString:_playback.openingPath]];
     return cell;
 }
@@ -135,30 +139,30 @@ static NSString *const kRecentCellIdentifier = @"item";
                                             point:(CGPoint)point {
     NSDictionary *item = _items[(NSUInteger)indexPath.row];
     BOOL folder = [item[@"folder"] boolValue];
-    // A link's folder is the store's, named by a hash and holding the one
-    // file: no Play in Folder, no Open Folder.
-    BOOL folderActions = ![LinkStore.shared containsURL:[NSURL fileURLWithPath:item[@"path"] isDirectory:folder]];
-    BOOL appendingSheet = _appending;
+    VibeFilesTabRowActions actions = VibeFilesTabRowActionsFor(
+            folder, _appending, [VibePlaylistFile isM3UExtension:[item[@"path"] pathExtension].lowercaseString],
+            ![LinkStore.shared containsURL:[NSURL fileURLWithPath:item[@"path"] isDirectory:folder]]);
     __weak RecentsViewController *weakSelf = self;
     return [UIContextMenuConfiguration configurationWithIdentifier:nil
                                                    previewProvider:nil
                                                     actionProvider:^UIMenu *(NSArray<UIMenuElement *> *suggested) {
         NSMutableArray<UIMenuElement *> *items = [NSMutableArray array];
-        if (!appendingSheet) {
+        if (actions & VibeFilesTabRowActionPlay) {
             [items addObject:VibeMenuAction(STR_MENU_CONTEXT_PLAY, @"play.fill", ^{
                 [weakSelf openItem:item appending:NO inFolder:NO];
             })];
-            if (!folder && folderActions
-                    && ![PlaylistFile isM3UExtension:[item[@"path"] pathExtension].lowercaseString]) {
-                [items addObject:VibeMenuAction(STR_MENU_CONTEXT_PLAY_IN_FOLDER, @"play.square.stack", ^{
-                    [weakSelf openItem:item appending:NO inFolder:YES];
-                })];
-            }
         }
-        [items addObject:VibeMenuAction(STR_MENU_CONTEXT_ADD_TO_PLAYLIST, @"text.badge.plus", ^{
-            [weakSelf openItem:item appending:YES inFolder:NO];
-        })];
-        if (folderActions) {
+        if (actions & VibeFilesTabRowActionPlayInFolder) {
+            [items addObject:VibeMenuAction(STR_MENU_CONTEXT_PLAY_IN_FOLDER, @"play.square.stack", ^{
+                [weakSelf openItem:item appending:NO inFolder:YES];
+            })];
+        }
+        if (actions & VibeFilesTabRowActionAddToPlaylist) {
+            [items addObject:VibeMenuAction(STR_MENU_CONTEXT_ADD_TO_PLAYLIST, @"text.badge.plus", ^{
+                [weakSelf openItem:item appending:YES inFolder:NO];
+            })];
+        }
+        if (actions & VibeFilesTabRowActionOpenFolder) {
             [items addObject:VibeMenuAction(STR_MENU_CONTEXT_OPEN_FOLDER, @"folder", ^{
                 [weakSelf showFolderOfItem:item];
             })];
@@ -207,11 +211,12 @@ static NSString *const kRecentCellIdentifier = @"item";
     __weak RecentsViewController *weakSelf = self;
     [RecentsStore.shared resolveRecentItem:item completion:^(NSURL *url) {
         RecentsViewController *strongSelf = weakSelf;
-        FilesRootViewController *root = (FilesRootViewController *)strongSelf.navigationController.viewControllers.firstObject;
+        VibeBrowserRootViewController *root =
+                (VibeBrowserRootViewController *)strongSelf.navigationController.viewControllers.firstObject;
         if (!url) {
             [strongSelf showUnavailableAlertForName:name];
         }
-        else if ([root isKindOfClass:FilesRootViewController.class]) {
+        else if ([root isKindOfClass:VibeBrowserRootViewController.class]) {
             [root showDirectory:folder ? url : url.URLByDeletingLastPathComponent
                    highlighting:folder ? nil : url];
         }

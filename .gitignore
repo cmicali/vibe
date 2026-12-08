@@ -29,6 +29,8 @@ DerivedData/
 .idea/
 # clang's compilation database. `make compile-commands` writes it.
 /compile_commands.json
+# clangd's background index.
+/.cache/
 
 # XcodeGen — the Xcode project is generated from project.yml; do not track it.
 /Vibe.xcodeproj/
@@ -67,8 +69,8 @@ __pycache__/
 # App Store Connect API keys must never be committed, wherever they're dropped.
 *.p8
 
-# Local Wrangler state.
-/.wrangler/
+# Local Wrangler state, under the directory deploy-web.sh runs it in.
+.wrangler/
 
 # Claude
 .claude/worktrees/

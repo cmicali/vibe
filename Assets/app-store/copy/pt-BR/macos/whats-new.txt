@@ -1,25 +1,7 @@
-* Novo: aleatório, repetir tudo e repetir uma faixa, no menu Reprodução (⌥⌘S, ⌘R), com seus ícones na linha de informações do arquivo
-* Novo: reprodução de arquivos CUE, a partir de um arquivo .cue ou de um incorporado em um FLAC
-* Novo: reprodução de Ogg Opus, Ogg Vorbis, CAF, W64, M4B, M4R e ADTS
-* Novo: um painel Atalhos de Teclado em Ajustes para alterar qualquer atalho
-* Novo: um controle deslizante de crossfade, de desligado até 3 segundos em décimos de segundo
-* Novo: estilo de forma de onda 3 bandas personalizável e dois temas que o utilizam
-* Novo: opção para centralizar (ou não) as formas de onda
-* Novo: uma opção de linha do cabeçote, com toda a forma de onda em cores completas
-* Alterado: a janela Ajustes foi reorganizada e agora tem busca
-* Melhorado: o avanço e retrocesso em FLAC são quase instantâneos, mesmo em arquivos longos, usando menos CPU e memória, com melhor compatibilidade
-* Melhorado: a decodificação de WAV e AIFF é de 1,4x a 3,2x mais rápida, com melhor compatibilidade
-* Melhorado: a reprodução usa 20–30% menos CPU e 15–25% menos energia
-* Melhorado: tags e capas são analisadas 2x mais rápido, e a análise da biblioteca usa 20% menos CPU
-* Melhorado: abertura mais rápida, playlists M3U grandes e edição de playlists muito grandes
-* Melhorado: “Definir Vibe como Padrão” também assume arquivos CUE e M3U e continua quando você recusa um tipo de arquivo
-* Corrigido: o crossfade não fazia nada quando uma faixa passava para a seguinte; só funcionava ao trocar de faixa manualmente
-* Corrigido: atalhos de uma tecla não funcionavam em AZERTY, grego, cirílico e outros layouts de teclado não americanos
-* Corrigido: as barras da forma de onda ondulavam enquanto a janela era redimensionada
-* Corrigido: arquivos AIFF-C little-endian de 24 e 32 bits eram reproduzidos com a duração errada
-* Corrigido: avançar ou retroceder em arquivos MP3 MPEG-2 de baixa taxa de bits parava um pouco fora do ponto
-* Corrigido: arquivos FLAC que não registram a duração não mostravam a duração
-* Corrigido: o Vibe podia travar ao ler tags de certos arquivos M4A e MP3 malformados
-* Corrigido: Converter para FLAC adicionava um estalo em cada pico de escala completa de um arquivo float
-* Corrigido: abrir um arquivo CUE ou uma playlist M3U cujos arquivos estavam todos ausentes não fazia nada; agora o Vibe avisa que não foi possível abri-los
-* Corrigido: o Vibe gravava registros de diagnóstico no log do sistema
+* Novo: mude o volume rolando com o mouse ou o trackpad, e com as setas para cima e para baixo (quando ativado)
+* Novo: “Copiar” e “Colar” para cores e fontes no menu de contexto do editor de temas
+* Novo: a amostra de cada tema no menu “Visualizar > Tema”
+* Alterado: arquivos MP3, FLAC, WAV, AIFF e Ogg Vorbis sempre tocam com os decodificadores do próprio Vibe
+* Alterado: os ajustes de aparência e comportamento do controle de volume saíram dos temas e foram para “Ajustes > Aparência”
+* Melhorado: reprodução de arquivos Ogg Vorbis que também contêm vídeo ou um fluxo Skeleton
+* Corrigido: MP3s de 320 kbps abriam lentamente

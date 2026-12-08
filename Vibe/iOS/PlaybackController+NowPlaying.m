@@ -11,12 +11,12 @@
 #import "AudioPlayer+Recovery.h"
 #import "AudioTrack.h"
 #import "NowPlayingRules.h"
-#import "PlaybackDeliveryRules.h"
-#import "WidgetPublisher.h"
+#import "PlaybackShellRules.h"
+#import "WaveformTheme+Settings.h"
 
 // Held once: the publisher's dirty check compares artwork by identity, and
 // imageNamed: is an asset-catalog lookup on every tick otherwise.
-static UIImage *VibeNowPlayingPlaceholderArt(void) {
+UIImage *VibeNowPlayingPlaceholderArt(void) {
     static UIImage *placeholder;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
@@ -27,15 +27,6 @@ static UIImage *VibeNowPlayingPlaceholderArt(void) {
 
 @implementation PlaybackController (NowPlaying)
 
-- (void)offerWaveformToWidget:(CodableAudioWaveform *)waveform forTrack:(AudioTrack *)track {
-    // A neighbor page's preview would replace the current track's offer
-    // before the widget publishes that track.
-    if (![_playlist isCurrentTrack:track]) {
-        return;
-    }
-    [_widgetPublisher offerWaveform:waveform forTrack:track];
-}
-
 // No art dispatch here: the pager's art window owns that decode and
 // republishes when it lands; until then the lock screen shows the thumbnail.
 - (void)publishNowPlaying {
@@ -45,23 +36,35 @@ static UIImage *VibeNowPlayingPlaceholderArt(void) {
     AudioTrack *track = self.displayedTrack;
     NSTimeInterval position = _trackStartPending ? 0 : _player.position;
     NSTimeInterval playerDuration = _player.duration;
-    NSTimeInterval duration = playerDuration > 0 ? playerDuration : track.duration;
+    NSTimeInterval duration = VibePlayerScreenDuration(playerDuration, track.duration);
     // A buffering hold is Playing at rate 0, so the lock screen's clock holds
     // with the audio.
-    [_nowPlaying updateWithTrack:track
-                  placeholderArt:VibeNowPlayingPlaceholderArt()
-                        position:position
-                        duration:duration
-                           state:state
-                            rate:_player.isBuffering ? 0.0 : 1.0
-                         hasNext:_playlist.hasNextTrack
-                     hasPrevious:VibePlaybackPreviousIsAvailable(_playlist.hasPreviousTrack,
-                                                                 _playlist.currentTrack != nil, _player.isStopped)];
+    UIImage *placeholder = VibeNowPlayingPlaceholderArt();
+    VibeNowPlayingRecord *record = [VibeNowPlayingRecord new];
+    record.sourceKey = track.sourceKey;
+    record.title = track.displayTitle;
+    record.artist = track.displayArtist;
+    record.artwork = track.cachedArt ?: track.cachedThumbnail ?: placeholder;
+    record.position = position;
+    record.duration = duration;
+    record.state = state;
+    record.rate = _player.isBuffering ? 0.0 : 1.0;
+    record.hasNext = _playlist.hasNextTrack;
+    record.hasPrevious = VibePlaybackPreviousIsAvailable(_playlist.hasPreviousTrack, _playlist.currentTrack != nil,
+                                                         _player.isStopped);
+    [_nowPlaying updateWithRecord:record];
     [_widgetPublisher updateWithTrack:track
                              position:position
                              duration:duration
                               playing:playing
                          startPending:_trackStartPending];
+}
+
+- (void)pushWidgetWaveformSettings {
+    AppSettings *settings = AppSettings.sharedInstance;
+    [_widgetPublisher updateWaveformStyle:[WaveformTheme styleForSettings:settings widget:YES]
+                                 centered:[settings waveformCenteredForWidget:YES]
+                        drawsPlayheadLine:[WaveformTheme drawsPlayheadLineForSettings:settings widget:YES]];
 }
 
 #pragma mark - NowPlayingControllerDelegate
@@ -78,12 +81,13 @@ static UIImage *VibeNowPlayingPlaceholderArt(void) {
     }
     // Loading is a parked landing: resume flips it to playing, where a fresh
     // play: would restart the open and lose the re-park's position.
-    [_audioSession activate];
+    [_audioSession requestActivation];
     [_player resume];
     [_player recoverOutput];
 }
 
 - (void)nowPlayingControllerPause:(NowPlayingController *)controller {
+    [_audioSession userRequestedSilence];
     [_player pause];
 }
 

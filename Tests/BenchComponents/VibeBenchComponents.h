@@ -27,8 +27,20 @@
 #define VIBE_BENCH_COMPONENTS_METADATA_DISPLAY_ART 1      // metadataWithURL:displayArtData:
 #define VIBE_BENCH_COMPONENTS_LEVELS_SUMMARIZE 1          // the meter summarizes apart from consuming (1.14 on)
 #define VIBE_BENCH_COMPONENTS_WAVEFORM_BANDS 1            // a waveform can hold the three bands' energies
+#define VIBE_BENCH_COMPONENTS_WAVEFORM_SUMMARY 1          // the waveform is wavecore's summary, not 8,192 chunks
+#define VIBE_BENCH_COMPONENTS_WAVEFORM_COMPLETE 1         // a waveform is marked complete (1.14 on); always complete before
+#define VIBE_BENCH_COMPONENTS_WAVEFORM_RASTER 1           // renderers draw pictures into layer contents; no paths or bakes
+#define VIBE_BENCH_COMPONENTS_WAVEFORM_MIX_ONLY 1         // a summary keeps the mix alone, so it takes no channels
 #define VIBE_BENCH_COMPONENTS_WAVEFORM_SPECTRUM 1         // SpectrumWaveformRenderer exists
 #define VIBE_BENCH_COMPONENTS_VIBE_RESAMPLER 1            // the resampler is VibeResampler*; VibeConverter* before
+#define VIBE_BENCH_COMPONENTS_WAVEFORM_DRAW 1             // registry construction
+#define VIBE_BENCH_COMPONENTS_WAVEFORM_BAKE 0             // the separate envelope bake
+#define VIBE_BENCH_COMPONENTS_APPLE_MPEG 0                // the selectable MPEG decoder (1.14 to 1.16)
+#define VIBE_BENCH_COMPONENTS_WAVEFORM_WINDOW 1           // loader CUE windows
+#define VIBE_BENCH_COMPONENTS_SPECTRUM_SECTIONS 1         // VibeSpectrumSections answers By section's sections
+#define VIBE_BENCH_COMPONENTS_WAVEFORM_OBSERVERS 1        // the app attaches the analyzers as observers; flags before
+#define VIBE_BENCH_COMPONENTS_PLAYLIST_KEYS 1             // the playlist reads its entries through key blocks
+#define VIBE_BENCH_COMPONENTS_RANKED_TEMPOS 1             // the tempo result is the ranked tempos, not one
 #endif
 
 #include <functional>
@@ -41,6 +53,9 @@
 // file); body is the measured repetition.
 void VibeBenchComponentsAdd(std::string group, std::string variant, const char *unit,
                  std::function<double(void)> prepare, std::function<void(void)> body);
+
+// A failed operation must not become a faster benchmark result.
+void VibeBenchComponentsRequire(BOOL condition, const char *message);
 
 typedef void (*VibeBenchComponentsRegistrar)(void);
 void VibeBenchComponentsAddRegistrar(VibeBenchComponentsRegistrar registrar);
@@ -63,8 +78,9 @@ double VibeBenchComponentsAudioSeconds(NSString *path);
 - (instancetype)initWithPath:(NSString *)path interleaved:(BOOL)interleaved;
 @property (nonatomic, readonly) AVAudioFormat *processingFormat;
 @property (nonatomic, readonly) long long length;
-// Fills the buffer to its capacity; NO at the end or on a failure.
+// Fills the buffer to its capacity; NO at EOF. A read failure fails the run.
 - (BOOL)read:(AVAudioPCMBuffer *)buffer;
+- (BOOL)read:(AVAudioPCMBuffer *)buffer frames:(AVAudioFrameCount)frames;
 - (void)seekTo:(long long)frame;
 @end
 
@@ -104,10 +120,42 @@ void VibeBenchComponentsNoise(float *samples, size_t count, uint32_t seed);
 // `count` one-byte files in folders of 100, the relative paths returned.
 NSArray<NSString *> *VibeBenchComponentsMakeFiles(NSString *root, NSUInteger count, NSString *extension);
 
+// Pushes the default theme's fonts into Fonts' slots once, as the shell pushes
+// the theme's before any label exists. Unpushed, a slot draws the fallback
+// face at the system size. A benchmark that draws text calls it in prepare.
+// Only those do, because loading the fonts changes later rows' costs.
+void VibeBenchComponentsPushThemeFonts(void);
+
 // With VIBE_BENCH_COMPONENTS_UI_DUMP set to a directory, writes what a UI
 // benchmark's subject draws there, so two builds' pictures can be compared
 // byte for byte.
 void VibeBenchComponentsUIDump(NSString *name, NSData *bytes);
+
+// A layer's picture as its pixels, empty without one.
+@class CALayer;
+NSData *VibeBenchComponentsUIContents(CALayer *layer);
+
+#if VIBE_BENCH_COMPONENTS_WAVEFORM_SUMMARY
+#include "WaveformSummary.hpp"
+#include <memory>
+// A summary of the mix alone, as Vibe keeps it, in whichever shape the
+// version's builder takes, and a block of the mix into it.
+static inline std::unique_ptr<wavecore::SummaryBuilder> VibeBenchComponentsMixBuilder(bool bands, int64_t frames,
+                                                                                       double rate) {
+#if VIBE_BENCH_COMPONENTS_WAVEFORM_MIX_ONLY
+    return std::make_unique<wavecore::SummaryBuilder>(bands, frames, rate);
+#else
+    return std::make_unique<wavecore::SummaryBuilder>(1, 1, bands, frames, rate);
+#endif
+}
+static inline void VibeBenchComponentsAppendMix(wavecore::SummaryBuilder &builder, const float *mono, size_t frames) {
+#if VIBE_BENCH_COMPONENTS_WAVEFORM_MIX_ONLY
+    builder.append(mono, frames);
+#else
+    builder.append(mono, mono, frames);
+#endif
+}
+#endif
 
 // --analyze: every audio file under `root` through the waveform loader with
 // both analyzers, one "path<TAB>bpm<TAB>key" line each, in path order, so two
@@ -115,3 +163,9 @@ void VibeBenchComponentsUIDump(NSString *name, NSData *bytes);
 // implements it, so a version without that file still builds.
 typedef int (*VibeBenchComponentsAnalyzeTreeFunction)(NSString *root);
 void VibeBenchComponentsSetAnalyzeTree(VibeBenchComponentsAnalyzeTreeFunction function);
+
+// --waveform: one file through the waveform loader and a renderer, drawn as
+// the iOS scrubber lays it out (the vibe-waveform skill). Takes the
+// arguments after the file. Registered as --analyze is.
+typedef int (*VibeBenchComponentsWaveformProbeFunction)(NSString *path, int argc, const char *argv[]);
+void VibeBenchComponentsSetWaveformProbe(VibeBenchComponentsWaveformProbeFunction function);

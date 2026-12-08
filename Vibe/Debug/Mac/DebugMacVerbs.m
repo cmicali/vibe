@@ -11,12 +11,15 @@
 #import "MainPlayerController+Settings.h"
 #import "MainPlayerController+Playlist.h"
 #import "DebugInfo.h"
+#import "TempoReport.h"
 
 #if DEBUG
 
 #import "NowPlayingController+Debug.h"
+#import "PlaylistController+Debug.h"
 #import "AppTheme.h"
 #import "AudioTrack.h"
+#import "MainPlayerContentView.h"
 #import "NSView+DarkMode.h"
 
 #pragma mark Command table
@@ -29,31 +32,6 @@ NSArray<NSDictionary *> *VibeDebugCommandTable(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         NSArray<NSDictionary *> *own = @[
-            // See DebugHealth.h. Reads the player's counts on its serial
-            // queue, so a wedged queue times this out rather than answering
-            // from stale state.
-            VibeDebugCmd(@"dump_health", 10, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
-                return VibeDebugHealthJSON(controller);
-            }),
-            // Zeroes the cumulative render counters, so a measurement phase
-            // reads on its own rather than as a delta.
-            VibeDebugCmd(@"clear_render_counters", 10, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
-                [controller.audioPlayer debugClearRenderCounters];
-                return VibeJSONString(@{@"ok": @YES});
-            }),
-            // Sample dump_health right after it for a reading taken at rest.
-            VibeDebugCmd(@"quiesce", 20, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
-                VibeDebugQuiesce(controller, ^(NSString *response) {
-                    VibeWriteDebugResponse(commandId, response);
-                });
-                return nil; // response written by the poll
-            }),
-            VibeDebugCmd(@"block_player <seconds>", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
-                double seconds = tokens.count == 2 ? tokens[1].doubleValue : -1;
-                if (!isfinite(seconds) || seconds <= 0 || seconds > 10) return VibeErrorJSON(@"usage: block_player <seconds 0-10>");
-                [controller.audioPlayer debugBlockQueueForSeconds:seconds];
-                return VibeJSONString(@{@"ok": @YES, @"blockedSeconds": @(seconds)});
-            }),
             VibeDebugCmd(@"dump_debug_info", 30, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
                 NSDictionary *snapshot = VibeDebugInfoSnapshot(controller);
                 AudioPlayer *player = controller.audioPlayer;
@@ -63,6 +41,25 @@ NSArray<NSDictionary *> *VibeDebugCommandTable(void) {
                         @"bytes": @([text lengthOfBytesUsingEncoding:NSUTF8StringEncoding]), @"text": text,
                     }));
                 });
+                return nil;
+            }),
+            // Settings > Advanced > Tempo report without its panels. The folder
+            // must be one the app may read. The reply carries the report's lines.
+            VibeDebugCmd(@"tempo_report <folder>", 600, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
+                if (tokens.count != 2) {
+                    return VibeJSONString(@{@"error": @"usage: tempo_report <folder>"});
+                }
+                NSURL *folder = [NSURL fileURLWithPath:tokens[1].stringByExpandingTildeInPath isDirectory:YES];
+                NSURL *output = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:
+                        [NSString stringWithFormat:@"tempo-report-%@.jsonl", NSUUID.UUID.UUIDString]]];
+                [TempoReport writeReportOfFolder:folder toURL:output metadataCache:controller.metadataCache
+                                        progress:^(int64_t done, int64_t total) {}
+                                      completion:^(NSError *error) {
+                    NSString *text = [NSString stringWithContentsOfURL:output encoding:NSUTF8StringEncoding error:NULL];
+                    [NSFileManager.defaultManager removeItemAtURL:output error:NULL];
+                    VibeWriteDebugResponse(commandId, VibeJSONString(error ? @{@"error": error.localizedDescription}
+                                                                           : @{@"ok": @YES, @"text": text ?: @""}));
+                }];
                 return nil;
             }),
             VibeDebugCmd(@"dump_now_playing_artwork", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
@@ -95,20 +92,6 @@ NSArray<NSDictionary *> *VibeDebugCommandTable(void) {
                 out[@"windowAppearance"] = controller.window.effectiveAppearance.isDark ? @"dark" : @"light";
                 return VibeJSONString(out);
             }),
-            VibeDebugCmd(@"dump_view_tree", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
-                return VibeViewTreeDump();
-            }),
-            VibeDebugCmd(@"dump_menu", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
-                return VibeJSONString(@{@"menu": VibeMenuArray(NSApp.mainMenu)});
-            }),
-            VibeDebugCmd(@"dump_screenshot [- | <label>]", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
-                // The arguments are the client's; see DebugClient.m.
-                NSString *path = VibeDebugScreenshotPathForCommand(commandId);
-                if (!VibeDumpWindowSnapshot(path)) {
-                    return VibeErrorJSON(@"screenshot failed to render or write; see app log");
-                }
-                return VibeJSONString(@{@"path": path});
-            }),
             VibeDebugCmd(@"settings_open [pane [light|dark|system]]", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
                 return VibeDebugSettingsOpen(tokens);
             }),
@@ -124,15 +107,11 @@ NSArray<NSDictionary *> *VibeDebugCommandTable(void) {
             VibeDebugCmd(@"settings_reveal <control>", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
                 return VibeDebugSettingsReveal(tokens);
             }),
+            VibeDebugCmd(@"settings_menu <control> [row] [item]", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
+                return VibeDebugSettingsMenu(tokens);
+            }),
             VibeDebugCmd(@"settings_resize <width> <height>", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
                 return VibeDebugSettingsResize(tokens);
-            }),
-            VibeDebugCmd(@"click_menu <identifier-or-title>", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
-                if (tokens.count < 2) {
-                    return VibeErrorJSON(@"usage: click_menu <identifier-or-title>");
-                }
-                // The rest of the tokens, so titles with spaces work unquoted.
-                return VibeClickMenuItem(controller, VibeRestArgument(tokens));
             }),
             VibeDebugCmd(@"open_url_window <text> | open | cancel | close", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
                 if (tokens.count < 2) {
@@ -171,21 +150,6 @@ NSArray<NSDictionary *> *VibeDebugCommandTable(void) {
                 else [controller.playerContentView mouseExited:event];
                 return VibeJSONString(@{@"ok": @YES, @"controlsHover": @(shown)});
             }),
-            VibeDebugCmd(@"set_loading <off | indeterminate | fraction>", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
-                // Both indicator modes, without a real slow cloud open.
-                NSString *arg = tokens.count > 1 ? tokens[1].lowercaseString : @"";
-                double fraction = -1;
-                if ([arg isEqualToString:@"off"]) {
-                    [controller.trackDisplay hideWaveformLoadingIndicator];
-                    return VibeJSONString(@{@"ok": @YES, @"loading": @"off"});
-                }
-                if (![arg isEqualToString:@"indeterminate"] && !VibeParseDouble(arg, &fraction)) {
-                    return VibeErrorJSON(@"usage: set_loading <off | indeterminate | 0..1>");
-                }
-                [controller.trackDisplay showWaveformLoadingIndicator];
-                [controller.trackDisplay setWaveformLoadingProgress:(float)fraction];
-                return VibeJSONString(@{@"ok": @YES, @"fraction": @(fraction)});
-            }),
             VibeDebugCmd(@"set_folder_art <on|off>", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
                 BOOL on;
                 if (!VibeParseOnOff(tokens, &on)) {
@@ -219,25 +183,49 @@ NSArray<NSDictionary *> *VibeDebugCommandTable(void) {
             VibeDebugCmd(@"select_rows all|none|<row|current> [row|current ...]", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
                 return VibeSelectPlaylistRows(controller, tokens);
             }),
+            // A Tempo menu, built as a right-click builds it, so no real menu
+            // blocks the channel: a row's, or the header BPM readout's. An item
+            // index presses it, and the reply is the menu rebuilt after.
+            VibeDebugCmd(@"tempo_menu <row|header> [item]", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
+                if (tokens.count < 2 || tokens.count > 3) return VibeErrorJSON(@"usage: tempo_menu <row|header> [item]");
+                BOOL header = [tokens[1] isEqualToString:@"header"];
+                NSInteger row = tokens[1].integerValue;
+                NSMenu *(^build)(void) = ^NSMenu *{
+                    if (header) {
+                        NSMenu *menu = controller.playerContentView.bpmTextField.menu;
+                        [controller menuNeedsUpdate:menu];
+                        return menu;
+                    }
+                    return row >= 0 ? [controller.playlistController debugTempoMenuForRow:(NSUInteger)row] : nil;
+                };
+                NSMenu *menu = build();
+                if (!menu) return VibeErrorJSON(@"no row %@", tokens[1]);
+                NSInteger item = tokens.count == 3 ? tokens[2].integerValue : -1;
+                if (item >= 0 && item < menu.numberOfItems && [menu itemAtIndex:item].action) {
+                    NSMenuItem *pressed = [menu itemAtIndex:item];
+                    [NSApp sendAction:pressed.action to:pressed.target from:pressed];
+                    menu = build();
+                }
+                NSMutableArray *items = [NSMutableArray array];
+                for (NSMenuItem *menuItem in menu.itemArray) {
+                    [items addObject:@{@"title": menuItem.isSeparatorItem ? @"-" : menuItem.title,
+                                       @"state": @(menuItem.state)}];
+                }
+                return VibeJSONString(@{@"shown": @(menu.numberOfItems > 0), @"items": items});
+            }),
             VibeDebugCmd(@"remove_selected", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
                 if (tokens.count != 1) return VibeErrorJSON(@"usage: remove_selected");
                 [controller removeSelectedPlaylistTracks:nil];
                 return VibeJSONString(controller.debugActionSummary);
             }),
+            // Moves real files to the Trash: never for a stress run.
+            VibeDebugCmd(@"move_to_trash", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
+                if (tokens.count != 1) return VibeErrorJSON(@"usage: move_to_trash");
+                [controller moveToTrash:nil];
+                return VibeJSONString(controller.debugActionSummary);
+            }),
             VibeDebugCmd(@"gesture_test pitch-reset|pitch-drag isolated-desktop", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
                 return VibeTestGesture(controller, tokens);
-            }),
-            VibeDebugCmd(@"click <x> <y> [left|right] [clickCount]", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
-                return VibeInjectMouse(controller, tokens);
-            }),
-            VibeDebugCmd(@"mouse_down <x> <y> [left|right]", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
-                return VibeInjectMouse(controller, tokens);
-            }),
-            VibeDebugCmd(@"mouse_up <x> <y> [left|right]", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
-                return VibeInjectMouse(controller, tokens);
-            }),
-            VibeDebugCmd(@"mouse_move <x> <y> [left|right]", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
-                return VibeInjectMouse(controller, tokens);
             }),
             VibeDebugCmd(@"file_drag_hover <x> <y>", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
                 return VibeSyntheticFileDragHover(controller, tokens);
@@ -260,18 +248,6 @@ NSArray<NSDictionary *> *VibeDebugCommandTable(void) {
             VibeDebugCmd(@"reorder_cancel", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
                 return VibeReorderCancel(controller);
             }),
-            VibeDebugCmd(@"drag <x1> <y1> <x2> <y2> [steps]", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
-                return VibeInjectDrag(controller, tokens);
-            }),
-            VibeDebugCmd(@"key <key> [mods...]", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
-                return VibeInjectKey(controller, tokens, YES, YES);
-            }),
-            VibeDebugCmd(@"key_down <key> [mods...]", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
-                return VibeInjectKey(controller, tokens, YES, NO);
-            }),
-            VibeDebugCmd(@"key_up <key> [mods...]", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
-                return VibeInjectKey(controller, tokens, NO, YES);
-            }),
             VibeDebugCmd(@"set_shortcut <identifier> <key|none> [mods...]", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
                 return VibeSetShortcut(controller, tokens);
             }),
@@ -291,18 +267,6 @@ NSArray<NSDictionary *> *VibeDebugCommandTable(void) {
             }),
             // The CLI client runs the scans locally, so these serve the usage
             // listing and callers that post the command file directly.
-            VibeDebugCmd(@"scan_bpm <file>", 60, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
-                NSString *errorJSON = nil;
-                NSString *path = VibeExistingFileArgument(tokens, &errorJSON);
-                if (!path) {
-                    return errorJSON;
-                }
-                // A full-file decode: off the main thread.
-                dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-                    VibeWriteDebugResponse(commandId, VibeDebugBPMScanJSON(path));
-                });
-                return nil; // response written by the block above
-            }),
             VibeDebugCmd(@"scan_key <file>", 60, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
                 NSString *errorJSON = nil;
                 NSString *path = VibeExistingFileArgument(tokens, &errorJSON);

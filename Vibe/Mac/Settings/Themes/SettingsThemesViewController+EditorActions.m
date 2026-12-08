@@ -12,13 +12,23 @@
 #import "AppSettings.h"
 #import "AppSettings+Mac.h"
 #import "Fonts.h"
+#import "Formatters.h"
 #import "NSImage+Util.h"
 #import "SettingsRules.h"
+#import "StringRules.h"
+#import "Symbols.h"
 #import "VibeStrings.h"
 #import "WaveformRendererRegistry.h"
 
 // An unset button image slot's glyph, at the transport row's glyph size.
 static const CGFloat kImagePreviewGlyphPointSize = 31;
+
+// A scale slider's value to two places, snapped to its detent within
+// `tolerance`.
+static double SnappedScale(NSSlider *slider, double detent, double tolerance) {
+    double scale = round(slider.doubleValue * 100) / 100;
+    return fabs(scale - detent) < tolerance ? detent : scale;
+}
 
 static BOOL IsEitherSide(NSString *key, NSString *dark, NSString *light) {
     return [key isEqualToString:dark] || [key isEqualToString:light];
@@ -55,23 +65,28 @@ static BOOL IsEitherSide(NSString *key, NSString *dark, NSString *light) {
 }
 
 // The popup's selection from the theme: Custom image while the button has
-// one, else its glyph — item 0 dressed as a stored glyph the menu does not
-// list, a JSON-authored one, so the popup never shows nothing.
+// one, else its glyph.
 - (void)selectGlyphChoiceForButtonImageKey:(NSString *)key {
     NSPopUpButton *popUp = _glyphPopUps[key];
-    NSMenuItem *unlisted = popUp.itemArray.firstObject;
-    unlisted.hidden = YES;
     if ([self buttonHasImageForKey:key]) {
+        popUp.itemArray.firstObject.hidden = YES;
         [self selectValue:kGlyphChoiceCustomImage in:popUp];
         return;
     }
-    NSString *glyph = [self glyphForImageKey:key];
+    [self selectGlyph:[self glyphForImageKey:key] in:popUp];
+}
+
+// Item 0 is dressed as a stored glyph the menu does not list, a
+// JSON-authored one, so the popup never shows nothing.
+- (void)selectGlyph:(NSString *)glyph in:(NSPopUpButton *)popUp {
+    NSMenuItem *unlisted = popUp.itemArray.firstObject;
+    unlisted.hidden = YES;
     [self selectValue:glyph in:popUp];
     if (popUp.indexOfSelectedItem < 0) {
         unlisted.title = @"";
         unlisted.toolTip = VibeNotLocalized(glyph);
         unlisted.representedObject = glyph;
-        unlisted.image = [NSImage imageWithSystemSymbolName:glyph accessibilityDescription:nil];
+        unlisted.image = VibeSymbolImageNamed(glyph);
         [popUp selectItem:unlisted];
     }
     unlisted.hidden = popUp.selectedItem != unlisted;
@@ -117,14 +132,6 @@ static NSImage *PreviewGlyphImage(NSString *glyph) {
             AppSettings.sharedInstance.activeThemeIdentifier];
     [_nameRow setCaption:builtIn ? STR_SETTINGS_THEME_BUILT_IN_COPY_CAPTION : nil];
     BOOL single = theme.isSingleMode;
-    [_windowTintDarkRow setRowTitle:single ? STR_SETTINGS_THEME_COLOR_LABEL
-                                           : STR_SETTINGS_WINDOW_TINT_CUSTOM_DARK_LABEL];
-    [_playlistTintDarkRow setRowTitle:single ? STR_SETTINGS_THEME_COLOR_LABEL
-                                             : STR_SETTINGS_WINDOW_TINT_CUSTOM_DARK_LABEL];
-    [_volumeBarDarkRow setRowTitle:single ? STR_SETTINGS_THEME_COLOR_LABEL
-                                           : STR_SETTINGS_WINDOW_TINT_CUSTOM_DARK_LABEL];
-    [_volumeKnobDarkRow setRowTitle:single ? STR_SETTINGS_THEME_COLOR_LABEL
-                                           : STR_SETTINGS_WINDOW_TINT_CUSTOM_DARK_LABEL];
     [_customDarkRow setRowTitle:single ? STR_SETTINGS_THEME_COLORS_LABEL
                                        : STR_SETTINGS_WAVEFORM_CUSTOM_DARK_LABEL];
     [_bandsDarkRow setRowTitle:single ? STR_SETTINGS_THEME_WAVEFORM_COLOR
@@ -135,6 +142,8 @@ static NSImage *PreviewGlyphImage(NSString *glyph) {
         views[2].hidden = single;
         views[3].hidden = single;
     }
+    _waveformTypeRow.hidden = [WaveformRendererRegistry typeIdentifiersForIdentifier:
+            [WaveformRendererRegistry resolveStyleIdentifier:theme.waveformStyle]].count == 0;
     VibeWaveformPaletteKind kind = [WaveformRendererRegistry paletteKindForIdentifier:theme.waveformStyle];
     BOOL bandWells = kind == VibeWaveformPaletteKindBands ||
             (kind == VibeWaveformPaletteKindSpectrum &&
@@ -143,27 +152,28 @@ static NSImage *PreviewGlyphImage(NSString *glyph) {
             [theme.waveformTheme isEqualToString:SETTINGS_VALUE_WAVEFORM_THEME_CUSTOM];
     _waveformThemeRow.hidden = kind != VibeWaveformPaletteKindTheme;
     _spectrumPaletteRow.hidden = kind != VibeWaveformPaletteKindSpectrum;
+    _spectrumColoringRow.hidden = kind != VibeWaveformPaletteKindSpectrum;
     _customDarkRow.hidden = !customTheme;
     _customLightRow.hidden = !customTheme || single;
     _bandsDarkRow.hidden = !bandWells;
     _bandsLightRow.hidden = !bandWells || single;
     _shadeOverlapsRow.hidden = kind != VibeWaveformPaletteKindBands;
     _playheadColorsRow.hidden = !theme.waveformPlayheadLine;
-    BOOL customTint = [theme.windowTint isEqualToString:SETTINGS_VALUE_WINDOW_TINT_CUSTOM];
-    _windowTintDarkRow.hidden = !customTint;
-    _windowTintLightRow.hidden = !customTint || single;
-    _backgroundColorsRow.hidden = !VibeWindowBackgroundTakesColor(theme.windowBackgroundStyle);
-    BOOL customPlaylistTint = [theme.playlistTint isEqualToString:SETTINGS_VALUE_WINDOW_TINT_CUSTOM];
-    _playlistTintDarkRow.hidden = !customPlaylistTint;
-    _playlistTintLightRow.hidden = !customPlaylistTint || single;
-    _playlistBackgroundColorsRow.hidden = ![theme.playlistBackgroundStyle
+    // Each pair shows while its choice takes a color; single mode has already
+    // folded it to one well above.
+    _windowTintPair.hidden = ![theme.windowTint isEqualToString:SETTINGS_VALUE_WINDOW_TINT_CUSTOM];
+    _backgroundColorsPair.hidden = !VibeWindowBackgroundTakesColor(theme.windowBackgroundStyle);
+    BOOL glyphArt = [theme.defaultArtwork isEqualToString:SETTINGS_VALUE_DEFAULT_ARTWORK_GLYPH];
+    _defaultArtworkColorsPair.hidden = ![theme.defaultArtwork isEqualToString:SETTINGS_VALUE_DEFAULT_ARTWORK_CUSTOM];
+    _defaultArtworkImageRow.hidden = ![theme.defaultArtwork isEqualToString:SETTINGS_VALUE_DEFAULT_ARTWORK_ARTWORK];
+    for (SettingsRowView *row in _defaultArtworkGlyphRows) {
+        row.hidden = !glyphArt;
+    }
+    _playlistTintPair.hidden = ![theme.playlistTint isEqualToString:SETTINGS_VALUE_WINDOW_TINT_CUSTOM];
+    _playlistBackgroundColorsPair.hidden = ![theme.playlistBackgroundStyle
             isEqualToString:SETTINGS_VALUE_WINDOW_BACKGROUND_SOLID];
-    BOOL customVolumeBar = [theme.volumeBar isEqualToString:SETTINGS_VALUE_WINDOW_TINT_CUSTOM];
-    _volumeBarDarkRow.hidden = !customVolumeBar;
-    _volumeBarLightRow.hidden = !customVolumeBar || single;
-    BOOL customVolumeKnob = [theme.volumeKnob isEqualToString:SETTINGS_VALUE_WINDOW_TINT_CUSTOM];
-    _volumeKnobDarkRow.hidden = !customVolumeKnob;
-    _volumeKnobLightRow.hidden = !customVolumeKnob || single;
+    _volumeBarPair.hidden = ![theme.volumeBar isEqualToString:SETTINGS_VALUE_WINDOW_TINT_CUSTOM];
+    _volumeKnobPair.hidden = ![theme.volumeKnob isEqualToString:SETTINGS_VALUE_WINDOW_TINT_CUSTOM];
     for (NSString *base in _playlistColorPairs) {
         _playlistColorPairs[base].hidden = ![theme playlistColorEnabledForBase:base];
     }
@@ -205,9 +215,19 @@ static void ForEachDescendantView(NSView *view, void (^block)(NSView *)) {
     _appIconShapeSwitch.state = StateForBOOL(theme.appIconShape);
     [self selectValue:theme.windowBackgroundStyle in:_backgroundPopUp];
     [self selectValue:theme.windowTint in:_windowTintPopUp];
-    for (NSColorWell *well in _wellBindings) {
-        NSDictionary *binding = [_wellBindings objectForKey:well];
-        well.color = [theme displayColorForBase:binding[kWellBase] dark:[binding[kWellDark] boolValue]];
+    [self selectValue:theme.defaultArtwork in:_defaultArtworkPopUp];
+    [self selectGlyph:theme.defaultArtworkGlyph in:_defaultArtworkGlyphPopUp];
+    if (_defaultArtworkGlyphNameField.currentEditor == nil
+            && ![_defaultArtworkGlyphNameField.stringValue isEqualToString:theme.defaultArtworkGlyph]) {
+        _defaultArtworkGlyphNameField.stringValue = theme.defaultArtworkGlyph;
+    }
+    // The record keeps the name; the resolved glyph is what draws.
+    [_defaultArtworkGlyphNameRow setCaption:
+            [theme.resolvedDefaultArtworkGlyph isEqualToString:theme.defaultArtworkGlyph]
+                    ? nil : STR_SETTINGS_THEME_DEFAULT_ARTWORK_GLYPH_MISSING];
+    [self refreshDefaultArtworkGlyphSize];
+    for (SettingsColorRow *row in _colorRows) {
+        [row refresh];
     }
     [self selectValue:(theme.customCornerRadius ? SETTINGS_VALUE_WINDOW_TINT_CUSTOM : kChoiceStandard) in:_cornerRadiusPopUp];
     _cornerRadiusSlider.doubleValue = theme.windowCornerRadius;
@@ -220,9 +240,16 @@ static void ForEachDescendantView(NSView *view, void (^block)(NSView *)) {
     _transportButtonsSwitch.state = StateForBOOL(theme.showTransportButtons);
 
     [self selectWaveformStyle:theme.waveformStyle in:_waveformPopUp];
+    NSString *style = [WaveformRendererRegistry resolveStyleIdentifier:theme.waveformStyle];
+    [_waveformTypePopUp removeAllItems];
+    for (NSString *type in [WaveformRendererRegistry typeIdentifiersForIdentifier:style]) {
+        [self addItem:VibeWaveformTypeDisplayName(type) value:type to:_waveformTypePopUp];
+    }
+    [self selectValue:style in:_waveformTypePopUp];
     [self refreshWaveformBarSizing];
     [self selectValue:theme.waveformTheme in:_waveformThemePopUp];
     [self selectValue:theme.waveformSpectrumPalette in:_spectrumPalettePopUp];
+    [self selectValue:theme.waveformSpectrumColoring in:_spectrumColoringPopUp];
     _waveformShadeOverlapsSwitch.state = StateForBOOL(theme.waveformShadeOverlaps);
     _waveformGradientSwitch.state = StateForBOOL(theme.waveformGradient);
     _waveformCenteredSwitch.state = StateForBOOL(theme.waveformCentered);
@@ -241,15 +268,11 @@ static void ForEachDescendantView(NSView *view, void (^block)(NSView *)) {
     [self selectValue:theme.playlistTint in:_playlistTintPopUp];
     [self selectValue:theme.volumeBar in:_volumeBarPopUp];
     [self selectValue:theme.volumeKnob in:_volumeKnobPopUp];
-    _volumeLabelsSwitch.state = StateForBOOL(theme.showVolumeLabels);
-    [self selectValue:theme.volumeLocation in:_volumeLocationPopUp];
-    [self selectValue:theme.volumeVisibility in:_volumeVisibilityPopUp];
 
     [self refreshFontValueLabels];
 
     [SettingsRowView setControlsInView:_transportSection enabled:theme.showTransportButtons];
     [SettingsRowView setControl:_transportButtonsSwitch enabled:YES];
-    NSString *style = [WaveformRendererRegistry resolveStyleIdentifier:theme.waveformStyle];
     [SettingsRowView setControl:_waveformBarDensitySlider
             enabled:[WaveformRendererRegistry supportsBarDensityForIdentifier:style]];
     [SettingsRowView setControl:_waveformBarWidthSlider
@@ -285,38 +308,21 @@ static void ForEachDescendantView(NSView *view, void (^block)(NSView *)) {
     [self refreshFromSettings]; // ends in resolveLayoutStateFromSettings
 }
 
-// Writes each well's displayed color into its slot, so a revealed pair
-// matches the surface at once. Dark FIRST: under single mode both sides
-// canonicalize to the dark-keyed slot, which must take the dark default.
+// Seeds every color row in the containers, the container itself included,
+// so a revealed pair matches the surface at once. Dark FIRST: under single
+// mode both sides canonicalize to the dark-keyed slot, which must take the
+// dark default. A pair's dark well comes first, and a caller lists a dark
+// row before its light row.
 - (void)seedWellsIn:(NSArray<NSView *> *)containers {
-    AppTheme *theme = AppSettings.sharedInstance.currentTheme;
-    NSMutableArray<NSDictionary *> *bindings = [NSMutableArray array];
-    for (NSView *container in containers) {
-        ForEachDescendantView(container, ^(NSView *subview) {
-            NSDictionary *binding = [subview isKindOfClass:NSColorWell.class]
-                    ? [self->_wellBindings objectForKey:(NSColorWell *)subview] : nil;
-            if (binding) {
-                [bindings addObject:binding];
-            }
-        });
-    }
-    for (int darkPass = 1; darkPass >= 0; darkPass--) {
-        for (NSDictionary *binding in bindings) {
-            BOOL isDark = [binding[kWellDark] boolValue];
-            if (isDark == (darkPass == 1)) {
-                NSString *base = binding[kWellBase];
-                [theme setColor:[theme displayColorForBase:base dark:isDark] forBase:base dark:isDark];
-            }
+    void (^seed)(NSView *) = ^(NSView *view) {
+        if ([view isKindOfClass:SettingsColorRow.class]) {
+            [(SettingsColorRow *)view seed];
         }
+    };
+    for (NSView *container in containers) {
+        seed(container);
+        ForEachDescendantView(container, seed);
     }
-}
-
-- (void)colorWellChanged:(NSColorWell *)sender {
-    NSDictionary *binding = [_wellBindings objectForKey:sender];
-    [AppSettings.sharedInstance.currentTheme setColor:sender.color forBase:binding[kWellBase]
-                                                 dark:[binding[kWellDark] boolValue]];
-    [self themeFieldDidChange:(VibeSettingsLiveEffect)[binding[kWellEffect] unsignedIntegerValue]
-                   continuous:YES];
 }
 
 // Every popup that reveals color rows: the revealing choice seeds its wells
@@ -339,14 +345,50 @@ static void ForEachDescendantView(NSView *view, void (^block)(NSView *)) {
     // Frosted and solid share the color pair, so either reveals it.
     NSString *chosen = _backgroundPopUp.selectedItem.representedObject;
     [self chooseFromPopUp:_backgroundPopUp revealing:VibeWindowBackgroundTakesColor(chosen) ? chosen : nil
-                    wells:@[_backgroundColorsRow] effect:VibeSettingsLiveEffectWindowChrome
+                    wells:@[_backgroundColorsPair] effect:VibeSettingsLiveEffectWindowChrome
                     write:^(AppTheme *theme, NSString *identifier) { theme.windowBackgroundStyle = identifier; }];
 }
 
 - (void)windowTintChanged:(id)sender {
     [self chooseFromPopUp:_windowTintPopUp revealing:SETTINGS_VALUE_WINDOW_TINT_CUSTOM
-                    wells:@[_windowTintDarkRow, _windowTintLightRow] effect:VibeSettingsLiveEffectWindowTint
+                    wells:@[_windowTintPair] effect:VibeSettingsLiveEffectWindowTint
                     write:^(AppTheme *theme, NSString *identifier) { theme.windowTint = identifier; }];
+}
+
+// Window moves the header's panel under the art, which is chrome.
+- (void)defaultArtworkChanged:(id)sender {
+    [self chooseFromPopUp:_defaultArtworkPopUp revealing:SETTINGS_VALUE_DEFAULT_ARTWORK_CUSTOM
+                    wells:@[_defaultArtworkColorsPair]
+                   effect:kVibeThemeDefaultArtworkEffect | VibeSettingsLiveEffectWindowChrome
+                    write:^(AppTheme *theme, NSString *identifier) { theme.defaultArtwork = identifier; }];
+}
+
+// The menu and the name field are two ways to write one field. Free text
+// keeps the symbol-name shape at the gate; the refresh shows what landed.
+- (void)writeDefaultArtworkGlyph:(NSString *)glyph {
+    AppSettings.sharedInstance.currentTheme.defaultArtworkGlyph = glyph;
+    [self themeFieldDidChange:kVibeThemeDefaultArtworkEffect];
+    [self refreshFromSettings];
+}
+
+- (void)defaultArtworkGlyphChanged:(NSPopUpButton *)sender {
+    // A pick wins over half-typed text, and the refresh skips a field still
+    // editing.
+    [_defaultArtworkGlyphNameField abortEditing];
+    [self writeDefaultArtworkGlyph:sender.selectedItem.representedObject];
+}
+
+- (void)defaultArtworkGlyphSizeChanged:(NSSlider *)sender {
+    AppSettings.sharedInstance.currentTheme.defaultArtworkGlyphSize =
+            SnappedScale(sender, kVibeThemeDefaultArtworkGlyphSizeDefault, 0.04);
+    [self refreshDefaultArtworkGlyphSize];
+    [self themeFieldDidChange:kVibeThemeDefaultArtworkEffect continuous:YES];
+}
+
+- (void)refreshDefaultArtworkGlyphSize {
+    double size = AppSettings.sharedInstance.currentTheme.defaultArtworkGlyphSize;
+    _defaultArtworkGlyphSizeSlider.doubleValue = size;
+    _defaultArtworkGlyphSizeValue.stringValue = [Formatters.sharedInstance percentString:size];
 }
 
 - (void)cornerRadiusModeChanged:(NSPopUpButton *)sender {
@@ -394,6 +436,7 @@ static void ForEachDescendantView(NSView *view, void (^block)(NSView *)) {
 
 - (void)clearCustomImage:(NSButton *)sender {
     NSString *key = sender.identifier;
+    [_imagePickTokens removeObjectForKey:key];
     [AppSettings.sharedInstance.currentTheme setImageReference:@"" forKey:key];
     [self themeFieldDidChange:VibeThemeImageEditEffect(key)];
     [self refreshFromSettings]; // hides the badge, though the cursor is still over it
@@ -416,28 +459,46 @@ static void ForEachDescendantView(NSView *view, void (^block)(NSView *)) {
             [self refreshFromSettings];
             return;
         }
-        NSError *error = nil;
-        NSString *destination = target;
-        if ([destination isEqualToString:AppSettings.sharedInstance.activeThemeIdentifier]
-                && [self forkBuiltInForEdit]) {
-            destination = AppSettings.sharedInstance.activeThemeIdentifier;
-        }
-        BOOL stored = [AppSettings.sharedInstance setCurrentThemeImageForKey:key
-                themeIdentifier:destination data:^{
-            return [NSData dataWithContentsOfURL:panel.URL options:NSDataReadingMappedIfSafe error:NULL];
-        } error:&error];
-        if (!stored) {
-            [self refreshFromSettings];
-            if (!error) return; // a theme switch superseded the picker
-            NSAlert *alert = [[NSAlert alloc] init];
-            alert.messageText = STR_SETTINGS_THEME_ALBUM_ART_INVALID;
-            alert.informativeText = STR_SETTINGS_THEME_ALBUM_ART_REQUIREMENTS;
-            [alert beginSheetModalForWindow:self.view.window completionHandler:nil];
-            return;
-        }
-        [self themeFieldDidChange:VibeThemeImageEditEffect(key)];
-        [self refreshFromSettings];
+        // Read off main: the picked file can sit on a share or in iCloud.
+        NSURL *url = panel.URL;
+        id token = [NSObject new];
+        self->_imagePickTokens[key] = token;
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSData *data = [NSData dataWithContentsOfURL:url options:NSDataReadingMappedIfSafe error:NULL];
+            run_on_main_thread({
+                [self storePickedImageData:data forKey:key target:target token:token];
+            });
+        });
     }];
+}
+
+// `target` is the theme active when the panel opened. TRAP: the slot can
+// change while the file reads. A pick, a clear or a glyph made since then
+// wins, and this one stores nothing.
+- (void)storePickedImageData:(NSData *)data forKey:(NSString *)key target:(NSString *)target token:(id)token {
+    if (_imagePickTokens[key] != token) {
+        return;
+    }
+    [_imagePickTokens removeObjectForKey:key];
+    NSError *error = nil;
+    NSString *destination = target;
+    if ([destination isEqualToString:AppSettings.sharedInstance.activeThemeIdentifier]
+            && [self forkBuiltInForEdit]) {
+        destination = AppSettings.sharedInstance.activeThemeIdentifier;
+    }
+    BOOL stored = [AppSettings.sharedInstance setCurrentThemeImageForKey:key
+            themeIdentifier:destination data:data error:&error];
+    if (!stored) {
+        [self refreshFromSettings];
+        if (!error) return; // a theme switch superseded the picker
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.messageText = STR_SETTINGS_THEME_ALBUM_ART_INVALID;
+        alert.informativeText = STR_SETTINGS_THEME_ALBUM_ART_REQUIREMENTS;
+        [alert beginSheetModalForWindow:self.view.window completionHandler:nil];
+        return;
+    }
+    [self themeFieldDidChange:VibeThemeImageEditEffect(key)];
+    [self refreshFromSettings];
 }
 
 #pragma mark - Editor: transport buttons
@@ -450,6 +511,8 @@ static void ForEachDescendantView(NSView *view, void (^block)(NSView *)) {
         [self chooseImageForKey:key];
         return;
     }
+    // The glyph retires the button's pictures, picks still reading included.
+    [_imagePickTokens removeObjectsForKeys:[AppTheme imageKeysForButton:key]];
     AppTheme *theme = AppSettings.sharedInstance.currentTheme;
     [theme setGlyph:choice forButtonImageKey:key];
     [self themeFieldDidChange:VibeSettingsLiveEffectTransportButtons];
@@ -466,33 +529,20 @@ static void ForEachDescendantView(NSView *view, void (^block)(NSView *)) {
 
 - (void)volumeBarChanged:(id)sender {
     [self chooseFromPopUp:_volumeBarPopUp revealing:SETTINGS_VALUE_WINDOW_TINT_CUSTOM
-                    wells:@[_volumeBarDarkRow, _volumeBarLightRow] effect:VibeSettingsLiveEffectVolume
+                    wells:@[_volumeBarPair] effect:VibeSettingsLiveEffectVolume
                     write:^(AppTheme *theme, NSString *identifier) { theme.volumeBar = identifier; }];
 }
 
 - (void)volumeKnobChanged:(id)sender {
     [self chooseFromPopUp:_volumeKnobPopUp revealing:SETTINGS_VALUE_WINDOW_TINT_CUSTOM
-                    wells:@[_volumeKnobDarkRow, _volumeKnobLightRow] effect:VibeSettingsLiveEffectVolume
+                    wells:@[_volumeKnobPair] effect:VibeSettingsLiveEffectVolume
                     write:^(AppTheme *theme, NSString *identifier) { theme.volumeKnob = identifier; }];
-}
-
-- (void)volumeLocationChanged:(id)sender {
-    AppSettings.sharedInstance.currentTheme.volumeLocation = _volumeLocationPopUp.selectedItem.representedObject;
-    [self themeFieldDidChange:VibeSettingsLiveEffectVolume];
-}
-
-- (void)volumeVisibilityChanged:(id)sender {
-    AppSettings.sharedInstance.currentTheme.volumeVisibility = _volumeVisibilityPopUp.selectedItem.representedObject;
-    [self themeFieldDidChange:VibeSettingsLiveEffectVolume];
 }
 
 #pragma mark - Editor: waveform
 
 - (void)waveformBarSizingChanged:(NSSlider *)sender {
-    double scale = round(sender.doubleValue * 100) / 100;
-    if (fabs(scale - kVibeThemeWaveformBarScaleDefault) < 0.08) {
-        scale = kVibeThemeWaveformBarScaleDefault;
-    }
+    double scale = SnappedScale(sender, kVibeThemeWaveformBarScaleDefault, 0.08);
     AppTheme *theme = AppSettings.sharedInstance.currentTheme;
     if (sender == _waveformBarWidthSlider) theme.waveformBarWidth = scale;
     else theme.waveformBarDensity = scale;
@@ -504,12 +554,13 @@ static void ForEachDescendantView(NSView *view, void (^block)(NSView *)) {
     AppTheme *theme = AppSettings.sharedInstance.currentTheme;
     _waveformBarDensitySlider.doubleValue = theme.waveformBarDensity;
     _waveformBarWidthSlider.doubleValue = theme.waveformBarWidth;
-    _waveformBarDensityValue.stringValue = [NSNumberFormatter
-            localizedStringFromNumber:@(theme.waveformBarDensity)
-            numberStyle:NSNumberFormatterPercentStyle];
-    _waveformBarWidthValue.stringValue = [NSNumberFormatter
-            localizedStringFromNumber:@(theme.waveformBarWidth)
-            numberStyle:NSNumberFormatterPercentStyle];
+    _waveformBarDensityValue.stringValue = [Formatters.sharedInstance percentString:theme.waveformBarDensity];
+    _waveformBarWidthValue.stringValue = [Formatters.sharedInstance percentString:theme.waveformBarWidth];
+}
+
+- (void)waveformTypeChanged:(id)sender {
+    [self chooseFromPopUp:_waveformTypePopUp revealing:nil wells:@[] effect:VibeSettingsLiveEffectWaveformStyle
+                    write:^(AppTheme *theme, NSString *identifier) { theme.waveformStyle = identifier; }];
 }
 
 - (void)waveformThemeChanged:(id)sender {
@@ -524,12 +575,17 @@ static void ForEachDescendantView(NSView *view, void (^block)(NSView *)) {
                     write:^(AppTheme *theme, NSString *identifier) { theme.waveformSpectrumPalette = identifier; }];
 }
 
+- (void)spectrumColoringChanged:(id)sender {
+    [self chooseFromPopUp:_spectrumColoringPopUp revealing:nil wells:@[] effect:VibeSettingsLiveEffectWaveformTheme
+                    write:^(AppTheme *theme, NSString *identifier) { theme.waveformSpectrumColoring = identifier; }];
+}
+
 #pragma mark - Editor: playlist
 
 - (void)playlistColorModeChanged:(NSPopUpButton *)sender {
     NSString *base = sender.identifier;
     [self chooseFromPopUp:sender revealing:SETTINGS_VALUE_WINDOW_TINT_CUSTOM wells:@[_playlistColorPairs[base]]
-                   effect:VibeSettingsLiveEffectPlaylistAppearance
+                   effect:VibeThemePlaylistColorEditEffect(base)
                     write:^(AppTheme *theme, NSString *identifier) {
         [theme setPlaylistColorEnabled:[identifier isEqualToString:SETTINGS_VALUE_WINDOW_TINT_CUSTOM] forBase:base];
     }];
@@ -537,13 +593,13 @@ static void ForEachDescendantView(NSView *view, void (^block)(NSView *)) {
 
 - (void)playlistBackgroundStyleChanged:(id)sender {
     [self chooseFromPopUp:_playlistBackgroundPopUp revealing:SETTINGS_VALUE_WINDOW_BACKGROUND_SOLID
-                    wells:@[_playlistBackgroundColorsRow] effect:VibeSettingsLiveEffectPlaylistAppearance
+                    wells:@[_playlistBackgroundColorsPair] effect:VibeSettingsLiveEffectPlaylistAppearance
                     write:^(AppTheme *theme, NSString *identifier) { theme.playlistBackgroundStyle = identifier; }];
 }
 
 - (void)playlistTintChanged:(id)sender {
     [self chooseFromPopUp:_playlistTintPopUp revealing:SETTINGS_VALUE_WINDOW_TINT_CUSTOM
-                    wells:@[_playlistTintDarkRow, _playlistTintLightRow] effect:VibeSettingsLiveEffectWindowTint
+                    wells:@[_playlistTintPair] effect:VibeSettingsLiveEffectWindowTint
                     write:^(AppTheme *theme, NSString *identifier) { theme.playlistTint = identifier; }];
 }
 
@@ -553,10 +609,10 @@ static void ForEachDescendantView(NSView *view, void (^block)(NSView *)) {
 // and would eat the font panel's sends; editing the name closes the panel
 // (selectFont: guards the other direction).
 - (void)controlTextDidBeginEditing:(NSNotification *)notification {
-    if (notification.object != _nameField) {
+    if (notification.object != _nameField && notification.object != _defaultArtworkGlyphNameField) {
         return;
     }
-    [(NSTextView *)_nameField.currentEditor setAllowsUndo:YES];
+    [(NSTextView *)[notification.object currentEditor] setAllowsUndo:YES];
     _fontEditingSlot = VibeFontSlotNone;
     if (NSFontPanel.sharedFontPanelExists) {
         [NSFontPanel.sharedFontPanel orderOut:nil];
@@ -570,6 +626,10 @@ static void ForEachDescendantView(NSView *view, void (^block)(NSView *)) {
 }
 
 - (void)controlTextDidEndEditing:(NSNotification *)notification {
+    if (notification.object == _defaultArtworkGlyphNameField) {
+        [self writeDefaultArtworkGlyph:_defaultArtworkGlyphNameField.stringValue];
+        return;
+    }
     if (notification.object != _nameField) {
         return;
     }
@@ -611,18 +671,117 @@ static void ForEachDescendantView(NSView *view, void (^block)(NSView *)) {
     return NSFontPanelModeMaskCollection | NSFontPanelModeMaskFace | NSFontPanelModeMaskSize;
 }
 
-// Called per pick while browsing. The store clamps the size.
+// Called per pick while browsing.
 - (void)changeFont:(NSFontManager *)sender {
     if (_fontEditingSlot == VibeFontSlotNone) {
         return;
     }
     NSFont *font = [sender convertFont:[Fonts fontForSlot:_fontEditingSlot bold:NO]];
-    [AppSettings.sharedInstance.currentTheme setFontFace:font.fontName size:font.pointSize
-                                                 forSlot:_fontEditingSlot];
+    [self writeFontFace:font.fontName size:font.pointSize toSlot:_fontEditingSlot];
+}
+
+// An empty face is the built-in font. The store clamps the size.
+- (void)writeFontFace:(NSString *)face size:(CGFloat)size toSlot:(VibeFontSlot)slot {
+    [AppSettings.sharedInstance.currentTheme setFontFace:face size:size forSlot:slot];
     [self themeFieldDidChange:VibeSettingsLiveEffectFonts
             | VibeSettingsLiveEffectPlaylistAppearance
             | VibeSettingsLiveEffectTrackDisplay];
     [self refreshFontValueLabels];
+}
+
+#pragma mark - Editor: copy and paste
+
+static NSMenu *CopyPasteMenu(id target, SEL copy, SEL paste, NSInteger tag) {
+    NSMenu *menu = [[NSMenu alloc] init];
+    [menu addItemWithTitle:STR_MENU_EDIT_COPY action:copy keyEquivalent:@""];
+    [menu addItemWithTitle:STR_MENU_EDIT_PASTE action:paste keyEquivalent:@""];
+    for (NSMenuItem *item in menu.itemArray) {
+        item.target = target;
+        item.tag = tag;
+    }
+    return menu;
+}
+
+// A color row's menu targets the row, and is shared by its wells and the
+// form row they sit in. A font row's menu targets the pane, with the slot as
+// each item's tag.
+- (void)addCopyPasteMenusIn:(NSView *)editor {
+    ForEachDescendantView(editor, ^(NSView *view) {
+        if ([view isKindOfClass:SettingsColorRow.class]) {
+            NSMenu *menu = CopyPasteMenu(view, @selector(copy:), @selector(paste:), 0);
+            view.menu = menu;
+            for (NSColorWell *well in ((SettingsColorRow *)view).wells) {
+                well.menu = menu;
+            }
+            NSView *formRow = view.superview;
+            while (formRow && ![formRow isKindOfClass:SettingsRowView.class]) {
+                formRow = formRow.superview;
+            }
+            formRow.menu = menu;
+            return;
+        }
+        VibeFontSlot slot = [view isKindOfClass:SettingsRowView.class] ? [self fontSlotIn:view] : VibeFontSlotNone;
+        if (slot != VibeFontSlotNone) {
+            view.menu = CopyPasteMenu(self, @selector(copyThemeFont:), @selector(pasteThemeFont:), slot);
+        }
+    });
+}
+
+// A font row's slot, which its Select… button carries as its tag.
+- (VibeFontSlot)fontSlotIn:(NSView *)row {
+    __block VibeFontSlot slot = VibeFontSlotNone;
+    ForEachDescendantView(row, ^(NSView *subview) {
+        if ([subview isKindOfClass:NSButton.class] && ((NSButton *)subview).action == @selector(selectFont:)) {
+            slot = (VibeFontSlot)((NSButton *)subview).tag;
+        }
+    });
+    return slot;
+}
+
+// A font copies as "<PostScript name> <size>". The built-in system font has
+// only a private name, which NSFont will not resolve, so it copies as its size
+// alone.
+- (NSString *)copyStringForFontItem:(NSMenuItem *)item {
+    NSFont *font = [Fonts fontForSlot:(VibeFontSlot)item.tag bold:NO];
+    NSString *size = [NSString stringWithFormat:@"%g", font.pointSize];
+    return [font.fontName hasPrefix:@"."] ? size : [NSString stringWithFormat:@"%@ %@", font.fontName, size];
+}
+
+- (void)copyThemeFont:(NSMenuItem *)sender {
+    [NSPasteboard.generalPasteboard clearContents];
+    [NSPasteboard.generalPasteboard setString:[self copyStringForFontItem:sender] forType:NSPasteboardTypeString];
+}
+
+- (void)pasteThemeFont:(NSMenuItem *)sender {
+    NSString *text = [NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString];
+    if (!text || ![self pasteFontString:text forItem:sender]) {
+        NSBeep();
+    }
+}
+
+// A font row takes "<name> <size>", for any name NSFont resolves, and a lone
+// size takes the slot's built-in font.
+- (BOOL)pasteFontString:(NSString *)text forItem:(NSMenuItem *)item {
+    NSMutableCharacterSet *separators = NSMutableCharacterSet.whitespaceAndNewlineCharacterSet;
+    [separators addCharactersInString:@","];
+    NSArray<NSString *> *words = [[text componentsSeparatedByCharactersInSet:separators]
+            filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"length > 0"]];
+    CGFloat size = words.lastObject.doubleValue;
+    if (size <= 0) return NO;
+    NSString *face = [[words subarrayWithRange:NSMakeRange(0, words.count - 1)] componentsJoinedByString:@" "];
+    NSFont *font = face.length ? [NSFont fontWithName:face size:size] : nil;
+    if (face.length && !font) return NO;
+    [self writeFontFace:font.fontName ?: @"" size:size toSlot:(VibeFontSlot)item.tag];
+    return YES;
+}
+
+// Validation checks only the pasteboard's types. Paste itself reads the text.
+// No font row is ever disabled.
+- (BOOL)validateMenuItem:(NSMenuItem *)item {
+    if (item.action == @selector(pasteThemeFont:)) {
+        return [NSPasteboard.generalPasteboard availableTypeFromArray:@[NSPasteboardTypeString]] != nil;
+    }
+    return YES;
 }
 
 // Hidden wells still receive color-panel picks until deactivated.

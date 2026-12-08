@@ -9,10 +9,11 @@
 #import "PlaybackControllerInternal.h"
 
 #import "AudioTrack.h"
-#import "DropboxMirror.h"
+#import "DropboxMirror+Shared.h"
 #import "FavoritesStore.h"
 #import "FilePaths.h"
-#import "LocationStore.h"
+#import "FolderSessionRules.h"
+#import "VibeLocationStore.h"
 
 @implementation PlaybackController (Opening)
 
@@ -27,7 +28,7 @@
         return [a.URL.lastPathComponent localizedStandardCompare:b.URL.lastPathComponent];
     }].firstObject;
     if (context) {
-        [_folderSession openURLs:@[context.URL] openInPlace:context.options.openInPlace];
+        [self openURLs:@[context.URL] openInPlace:context.options.openInPlace];
     }
 }
 
@@ -176,7 +177,7 @@ static const NSTimeInterval kOpeningTimeout = 25;
 // already browsed.
 - (NSArray<NSURL *> *)searchRoots {
     NSArray<NSURL *> *roots = [[_folderSession.searchRoots
-            arrayByAddingObjectsFromArray:LocationStore.shared.searchRoots]
+            arrayByAddingObjectsFromArray:VibeLocationStore.shared.searchRoots]
             arrayByAddingObjectsFromArray:FavoritesStore.shared.searchRoots];
     DropboxMirror *mirror = DropboxMirror.shared;
     return [roots filteredArrayUsingPredicate:
@@ -238,23 +239,12 @@ static const NSTimeInterval kOpeningTimeout = 25;
     }
     NSString *remembered = session.persistedTrackKey;
     if (restored && !selectedURL && remembered) {
-        // TRAP: the path alone is not enough — a provider can hand the file
-        // back under a different path, and the simulator's container UUID
-        // rotates on reinstall — so the filename is the fallback tier. An
-        // exact hit anywhere outranks it, since the playlist spans folders.
-        // A cue row's window rides on both, so the row comes back, not the
-        // file's first.
-        NSString *rememberedName = remembered.lastPathComponent;
-        for (NSUInteger i = 0; i < rows.count; i++) {
-            NSString *key = rows[i].standardizedSourceKey;
-            if ([key isEqualToString:remembered]) {
-                start = i;
-                break;
-            }
-            if (start == NSNotFound && [key.lastPathComponent isEqualToString:rememberedName]) {
-                start = i;
-            }
+        // Two tiers, exact then filename (VibeFolderSessionRememberedIndex).
+        NSMutableArray<NSString *> *keys = [NSMutableArray arrayWithCapacity:rows.count];
+        for (AudioTrack *row in rows) {
+            [keys addObject:row.standardizedSourceKey ?: @""];
         }
+        start = VibeFolderSessionRememberedIndex(keys, remembered);
     }
     [_playlist replaceAllWithTracks:rows startingAtIndex:start];
     [_metadataCache cancelScan];

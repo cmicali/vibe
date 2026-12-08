@@ -16,11 +16,6 @@ NS_ASSUME_NONNULL_BEGIN
 // Both pages' popups; a cap, not a size.
 static const CGFloat kAppearancePopUpWidth = 220;
 
-// A color well's binding to one side of its theme pair; see wellForDark:base:effect:.
-static NSString *const kWellBase = @"base";
-static NSString *const kWellEffect = @"effect";
-static NSString *const kWellDark = @"dark";
-
 // Not a symbol-name shape, so it can never reach a glyph field.
 static NSString *const kGlyphChoiceCustomImage = @"custom-image";
 
@@ -30,6 +25,11 @@ static NSString *const kChoiceStandard = @"standard";
 @interface SettingsThemesViewController () <NSTableViewDataSource, NSTableViewDelegate> {
     NSView *_detailContainer;
     NSStackView *_editorStack;
+    // The jump bar above the page: one segment per card, Name first, in page
+    // order. A click scrolls the card to the top, and the selection follows
+    // every scroll.
+    NSSegmentedControl *_editorJumpControl;
+    NSArray<SettingsSectionView *> *_editorJumpSections;
     SettingsSectionView *_transportSection;
     NSTextField *_nameField;
     // The theme the name field was populated for. The active theme can change
@@ -37,10 +37,22 @@ static NSString *const kChoiceStandard = @"standard";
     // rename the new one with the old one's half-typed text.
     NSString *_nameFieldThemeIdentifier;
     SettingsRowView *_nameRow;
+    // A choice with colors keeps its wells beside the popup, in one row; the
+    // pair hides while the choice takes no color.
     NSPopUpButton *_backgroundPopUp;
-    SettingsRowView *_backgroundColorsRow;
+    NSStackView *_backgroundColorsPair;
     NSPopUpButton *_windowTintPopUp;
-    SettingsRowView *_windowTintDarkRow, *_windowTintLightRow;
+    NSStackView *_windowTintPair;
+    NSPopUpButton *_defaultArtworkPopUp, *_defaultArtworkGlyphPopUp;
+    NSStackView *_defaultArtworkColorsPair;
+    SettingsRowView *_defaultArtworkImageRow;
+    // The symbol, name and size rows, shown together under the glyph choice.
+    NSArray<SettingsRowView *> *_defaultArtworkGlyphRows;
+    // Any SF Symbol by name, for the ones the menu does not list.
+    NSTextField *_defaultArtworkGlyphNameField;
+    SettingsRowView *_defaultArtworkGlyphNameRow;
+    NSSlider *_defaultArtworkGlyphSizeSlider; // a VibeDetentSlider
+    NSTextField *_defaultArtworkGlyphSizeValue;
     NSSlider *_cornerRadiusSlider; // a VibeDetentSlider
     NSTextField *_cornerRadiusValue;
     VibeSwitch *_transportButtonsSwitch;
@@ -55,37 +67,40 @@ static NSString *const kChoiceStandard = @"standard";
     NSMutableDictionary<NSString *, NSButton *> *_imagePreviews;
     NSMutableDictionary<NSString *, NSButton *> *_imageClearBadges;
     NSMutableDictionary<NSString *, NSImageView *> *_imageMissingBadges;
+    // The token of each slot's newest pick still reading its file. A later
+    // pick, a clear or a glyph for the slot replaces or drops it.
+    NSMutableDictionary<NSString *, id> *_imagePickTokens;
     // The transport buttons' rows by the button's dark image key.
     NSMutableDictionary<NSString *, NSPopUpButton *> *_glyphPopUps;
     NSMutableDictionary<NSString *, SettingsRowView *> *_buttonColorRows;
     NSMutableDictionary<NSString *, NSArray<SettingsRowView *> *> *_buttonImageRows;
-    // The playlist columns' text colors by pair base.
+    // The playlist's switched text colors, columns and rows, by pair base.
     NSMutableDictionary<NSString *, NSPopUpButton *> *_playlistColorPopUps;
     NSMutableDictionary<NSString *, NSStackView *> *_playlistColorPairs;
     // Every Dark/Light well pair, for Single Mode's collapse to one well.
     NSMutableArray<NSStackView *> *_darkLightPairs;
-    // Every themed color well → its pair's base key, side and effect.
-    NSMapTable<NSColorWell *, NSDictionary *> *_wellBindings;
+    // Every themed color row, each bound to its bases (colorRowForBases:…).
+    NSMutableArray<SettingsColorRow *> *_colorRows;
     NSMapTable<VibeSwitch *, void (^)(AppTheme *, BOOL)> *_themeSwitchWrites;
     NSPopUpButton *_waveformPopUp;
+    NSPopUpButton *_waveformTypePopUp;
+    SettingsRowView *_waveformTypeRow;
     NSSlider *_waveformBarDensitySlider;
     NSTextField *_waveformBarDensityValue;
     NSSlider *_waveformBarWidthSlider;
     NSTextField *_waveformBarWidthValue;
     NSPopUpButton *_waveformThemePopUp;
     SettingsRowView *_waveformThemeRow, *_customDarkRow, *_customLightRow;
-    NSPopUpButton *_spectrumPalettePopUp;
-    SettingsRowView *_spectrumPaletteRow;
+    NSPopUpButton *_spectrumPalettePopUp, *_spectrumColoringPopUp;
+    SettingsRowView *_spectrumPaletteRow, *_spectrumColoringRow;
     SettingsRowView *_bandsDarkRow, *_bandsLightRow, *_shadeOverlapsRow;
     SettingsRowView *_playheadColorsRow;
     NSPopUpButton *_playlistBackgroundPopUp;
-    SettingsRowView *_playlistBackgroundColorsRow;
+    NSStackView *_playlistBackgroundColorsPair;
     NSPopUpButton *_playlistTintPopUp;
-    SettingsRowView *_playlistTintDarkRow, *_playlistTintLightRow;
-    NSPopUpButton *_volumeBarPopUp, *_volumeKnobPopUp, *_volumeLocationPopUp, *_volumeVisibilityPopUp;
-    VibeSwitch *_volumeLabelsSwitch;
-    SettingsRowView *_volumeBarDarkRow, *_volumeBarLightRow;
-    SettingsRowView *_volumeKnobDarkRow, *_volumeKnobLightRow;
+    NSStackView *_playlistTintPair;
+    NSPopUpButton *_volumeBarPopUp, *_volumeKnobPopUp;
+    NSStackView *_volumeBarPair, *_volumeKnobPair;
     NSTextField *_titleFontValue, *_artistFontValue, *_infoFontValue, *_playlistFontValue;
     NSTextField *_playlistDurationFontValue;
     // None while the panel is not editing a slot; changeFont: no-ops then.
@@ -106,7 +121,7 @@ static NSString *const kChoiceStandard = @"standard";
 - (void)themeFieldDidChange:(VibeSettingsLiveEffect)effect continuous:(BOOL)continuous;
 
 // One style popup per page, twins sharing an action. selectWaveformStyle:in:
-// shows the default style for an unknown identifier, the view's own fallback.
+// shows an identifier under its style's entry, resolved as the views resolve it.
 - (NSPopUpButton *)waveformStylePopUpButton;
 - (NSImageView *)waveformPreviewView;
 - (void)selectWaveformStyle:(NSString *)identifier in:(NSPopUpButton *)popUp;
@@ -122,21 +137,27 @@ static NSString *const kChoiceStandard = @"standard";
 
 #pragma mark - Implemented in SettingsThemesViewController+EditorActions.m
 
-@interface SettingsThemesViewController (EditorActions) <NSFontChanging, NSTextFieldDelegate>
+@interface SettingsThemesViewController (EditorActions) <NSFontChanging, NSMenuItemValidation, NSTextFieldDelegate>
 
 - (void)refreshEditorFromSettings;
 
 // Closes the font panel and deactivates every color well.
 - (void)closeEditorPanels;
 
+// Copy and Paste on every color row, its wells and the row they sit in, and
+// on each font row, run once the page is built.
+- (void)addCopyPasteMenusIn:(NSView *)editor;
+
 // resolveLayoutStateFromSettings is implemented here too: every conditional
 // row is the editor's. It ends in applyEditorVisibility.
 
 // The rows' targets, which the builders in +Editor.m name.
 - (void)themeModeChanged:(id)sender;
-- (void)colorWellChanged:(NSColorWell *)sender;
 - (void)backgroundStyleChanged:(id)sender;
 - (void)windowTintChanged:(id)sender;
+- (void)defaultArtworkChanged:(id)sender;
+- (void)defaultArtworkGlyphChanged:(NSPopUpButton *)sender;
+- (void)defaultArtworkGlyphSizeChanged:(NSSlider *)sender;
 - (void)cornerRadiusModeChanged:(NSPopUpButton *)sender;
 - (void)cornerRadiusChanged:(id)sender;
 - (void)clearCustomImage:(NSButton *)sender;
@@ -145,11 +166,11 @@ static NSString *const kChoiceStandard = @"standard";
 - (void)buttonGradientChanged:(id)sender;
 - (void)volumeBarChanged:(id)sender;
 - (void)volumeKnobChanged:(id)sender;
-- (void)volumeLocationChanged:(id)sender;
-- (void)volumeVisibilityChanged:(id)sender;
 - (void)waveformBarSizingChanged:(NSSlider *)sender;
+- (void)waveformTypeChanged:(id)sender;
 - (void)waveformThemeChanged:(id)sender;
 - (void)spectrumPaletteChanged:(id)sender;
+- (void)spectrumColoringChanged:(id)sender;
 - (void)playlistColorModeChanged:(NSPopUpButton *)sender;
 - (void)playlistBackgroundStyleChanged:(id)sender;
 - (void)playlistTintChanged:(id)sender;

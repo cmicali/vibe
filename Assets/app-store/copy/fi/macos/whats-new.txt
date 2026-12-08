@@ -1,25 +1,7 @@
-* Uutta: sekoitus, kaikkien toisto ja yhden kappaleen toisto Toisto-valikossa (⌥⌘S, ⌘R), kuvakkeineen tiedostotietorivillä
-* Uutta: CUE-listan toisto .cue-tiedostosta tai FLAC-tiedostoon upotetusta CUE-listasta
-* Uutta: Ogg Opus-, Ogg Vorbis-, CAF-, W64-, M4B-, M4R- ja ADTS-toisto
-* Uutta: Näppäinoikotiet-osio Asetuksissa, jossa minkä tahansa oikotien voi vaihtaa
-* Uutta: Crossfade-liukusäädin, pois päältä aina 3 sekuntiin asti kymmenesosasekunnin askelin
-* Uutta: muokattava 3 kaistaa -aaltomuototyyli ja kaksi sitä käyttävää teemaa
-* Uutta: valinta aaltomuotojen keskittämiseen (tai ei)
-* Uutta: Toistopään viiva -asetus, jossa koko aaltomuoto näkyy täysvärisenä
-* Muutettu: Asetukset-ikkuna on järjestetty uudelleen, ja siinä on haku
-* Parannettu: FLAC-tiedostoissa siirtyminen on lähes välitöntä myös pitkissä tiedostoissa, kuluttaa vähemmän CPU:ta ja muistia ja toimii paremmin eri tiedostojen kanssa
-* Parannettu: WAV- ja AIFF-dekoodaus on 1,4x–3,2x nopeampaa ja toimii paremmin eri tiedostojen kanssa
-* Parannettu: toisto kuluttaa 20–30 % vähemmän CPU:ta ja 15–25 % vähemmän energiaa
-* Parannettu: tunnisteiden ja kansikuvien skannaus on 2x nopeampaa, ja kirjastoskannaukset kuluttavat 20 % vähemmän CPU:ta
-* Parannettu: nopeampi käynnistys, suuret M3U-soittolistat ja erittäin suurten soittolistojen muokkaus
-* Parannettu: Aseta Vibe oletukseksi ottaa haltuunsa myös CUE- ja M3U-tiedostot ja jatkaa, vaikka kieltäytyisit yhdestä tiedostotyypistä
-* Korjattu: crossfade ei tehnyt mitään, kun kappale siirtyi seuraavaan; se toimi vain kappaletta vaihdettaessa käsin
-* Korjattu: yhden näppäimen oikotiet eivät toimineet AZERTY-, kreikkalaisella, kyrillisellä eikä muilla ei-yhdysvaltalaisilla näppäimistöasetteluilla
-* Korjattu: aaltomuodon palkit väreilivät ikkunan kokoa muutettaessa
-* Korjattu: 24- ja 32-bittisten little-endian-AIFF-C-tiedostojen pituus oli väärä toistettaessa
-* Korjattu: siirtyminen matalan bittinopeuden MPEG-2 MP3 -tiedostoissa osui hieman pieleen
-* Korjattu: FLAC-tiedostoille, jotka eivät tallenna pituuttaan, ei näkynyt kestoa
-* Korjattu: Vibe saattoi kaatua luettaessa tunnisteita tietyistä virheellisistä M4A- ja MP3-tiedostoista
-* Korjattu: Muunna FLAC-muotoon lisäsi naksahduksen float-tiedoston jokaiseen täysimittaiseen huippuun
-* Korjattu: sellaisen CUE-listan tai M3U-soittolistan avaaminen, jonka tiedostot puuttuivat kaikki, ei tehnyt mitään; nyt Vibe kertoo, ettei se voinut avata niitä
-* Korjattu: Vibe kirjoitti diagnostiikkalokia järjestelmälokiin
+* Uutta: äänenvoimakkuutta voi muuttaa vierittämällä hiirellä tai ohjauslevyllä sekä ylä- ja alanuolinäppäimillä (kun käytössä)
+* Uutta: ”Kopioi” ja ”Sijoita” väreille ja fonteille teemaeditorin kontekstivalikossa
+* Uutta: kunkin teeman värimalli valikossa ”Näytä > Teema”
+* Muutettu: MP3-, FLAC-, WAV-, AIFF- ja Ogg Vorbis -tiedostot toistetaan aina Viben omilla dekoodereilla
+* Muutettu: äänenvoimakkuuden liukusäätimen ulkoasu- ja toiminta-asetukset siirtyivät teemoista kohtaan ”Asetukset > Ulkoasu”
+* Parannettu: Ogg Vorbis -tiedostojen toisto, kun ne sisältävät myös videota tai Skeleton-virran
+* Korjattu: 320 kbit/s MP3-tiedostot avautuivat hitaasti

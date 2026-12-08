@@ -7,11 +7,11 @@
 //
 
 #import "PlaybackControllerInternal.h"
-#import "WidgetPublisher.h"
 #import "PlaybackController+NowPlaying.h"
 #import "PlaybackController+PlayerEvents.h"
 
 #import "AppSettings.h"
+#import "AudioAnalysisObservers.h"
 #import "AudioFX.h"
 #import "AudioFXMath.h"
 #import "AudioPlayer.h"
@@ -21,9 +21,15 @@
 #import "AudioTrackMetadata.h"
 #import "AudioTrackMetadataCache.h"
 #import "CloudTransferRegistry.h"
-#import "DropboxMirror.h"
+#import "DropboxMirror+Shared.h"
+#import "PlaybackShellRules.h"
 #import "SettingsRules.h"
 #import "UIUpdateTimer.h"
+#import "Vibe-Swift.h"          // WidgetCenter has no Objective-C API
+#import "WaveformTheme+Settings.h"
+#if DEBUG
+#import "DebugCommonVerbs.h"
+#endif
 
 // Fixed, unlike the mac's (Util/UIUpdateMath.h): a display link moves the
 // playhead here; this tick feeds only the time labels and Now Playing.
@@ -40,17 +46,38 @@ static const NSUInteger kUIUpdateHz = 3;
     if (self) {
         _observers = [NSPointerArray weakObjectsPointerArray];
 
-        _playlist = [[Playlist alloc] init];
+        _playlist = [[VibePlaylist<AudioTrack *> alloc] initWithURLKey:^NSURL *(AudioTrack *track) {
+            return track.url;
+        } sourceKey:^NSString *(AudioTrack *track) {
+            return track.sourceKey;
+        }];
         _playlist.observer = self;
         _metadataCache = [[AudioTrackMetadataCache alloc] init];
         _metadataCache.delegate = self;
         _folderSession = [[FolderSession alloc] init];
         _folderSession.delegate = self;
-        _nowPlaying = [[NowPlayingController alloc] initWithDelegate:self];
+        // A test launch makes none, since the controller claims the system's
+        // media slot.
+#if DEBUG
+        BOOL makeNowPlaying = !VibeDebugLaunchNoNowPlaying();
+#else
+        BOOL makeNowPlaying = YES;
+#endif
+        if (makeNowPlaying) {
+            _nowPlaying = [[NowPlayingController alloc] initWithDelegate:self];
+        }
         // Before any restore, so a shuffled restore starts its order on the
         // remembered row.
         [self pushTransportModes];
-        _widgetPublisher = [[WidgetPublisher alloc] init];
+        _widgetPublisher = [[WidgetPublisher alloc]
+                initWithThemeProvider:[WaveformTheme themeProviderForWidget:YES]
+                      reloadTimelines:^{ [VibeWidgetReloader reload]; }
+                          queryPlaced:^(void (^done)(BOOL, NSError *)) { [VibeWidgetReloader queryPlaced:done]; }];
+        [self pushWidgetWaveformSettings];
+        [NSNotificationCenter.defaultCenter addObserver:self
+                                               selector:@selector(pushWidgetWaveformSettings)
+                                                   name:VibeDisplaySettingsDidChangeNotification
+                                                 object:nil];
         _launchOpenWaiters = [NSMutableArray array];
         // The setting as is: no bit-perfect mode here to outrank it.
         _player = [[AudioPlayer alloc] initWithDeviceUID:@"" name:@""
@@ -66,7 +93,7 @@ static const NSUInteger kUIUpdateHz = 3;
         _updateTimer.windowVisible = NO;
         // Last: the media-reset notification arrives on its own thread, so
         // everything it can reach must exist before observation starts.
-        _audioSession = [[AudioSessionController alloc] initWithDelegate:self];
+        _audioSession = [_player makeAudioSessionWithDelegate:self];
         [NSNotificationCenter.defaultCenter addObserver:self
                                                selector:@selector(thumbnailDidLoad:)
                                                    name:AudioTrackMetadataThumbnailDidLoadNotification
@@ -345,6 +372,10 @@ static const NSUInteger kUIUpdateHz = 3;
     return _errorText;
 }
 
+- (BOOL)bufferingNoticeShown {
+    return _player.bufferingNoticeShown;
+}
+
 - (BOOL)isPlaying {
     return _player.isPlaying;
 }
@@ -384,7 +415,7 @@ static const NSUInteger kUIUpdateHz = 3;
     // The play is submitted before the repaint and the metadata kick so the
     // open waits behind neither; the session first, because a parked file
     // settles inline and starts the output unit at once.
-    [_audioSession activate];
+    [_audioSession requestActivation];
     // A replay of the same row moves no cursor.
     [self endLoadingProgress];
     [_player play:track];
@@ -398,6 +429,7 @@ static const NSUInteger kUIUpdateHz = 3;
 // track-end callback, so this method owns the reset; +PlayerEvents' stale-track
 // guards drop any callback already in flight.
 - (void)clearPlaylist {
+    [_audioSession userRequestedSilence];
     _replaceRequestSerial++;
     [self endOpening];
     [_player stop];
@@ -445,18 +477,19 @@ static const NSUInteger kUIUpdateHz = 3;
 
 - (void)playPause {
     if (_player.isPlaying) {
-        [_player playPause];
+        [_audioSession userRequestedSilence];
     }
     else if (_player.isPaused || _player.isLoading) {
         // Loading here is a parked landing (a pause mid-load, or the
         // media-reset re-park). playPause flips it to playing; a fresh play:
         // would restart the open and lose the re-park's position.
-        [_audioSession activate];
-        [_player playPause];
+        [_audioSession requestActivation];
     }
     else {
         [self playCurrentTrack];
+        return;
     }
+    [_player playPause];
 }
 
 - (void)next {
@@ -549,10 +582,18 @@ static const NSUInteger kUIUpdateHz = 3;
     _player.fx.delayTapBPM = _playlist.currentTrack.bpm;
 }
 
-- (void)noteDetectedBPM:(float)bpm forTrack:(AudioTrack *)analyzed {
-    [_playlist stampTracksSounding:analyzed usingBlock:^(AudioTrack *track) {
+// The tempo only: key detection is macOS-only. It is stamped on every row
+// sounding the analyzed track's window, each redrawn, and the delay taps are
+// refed. The match closes the race with a track change.
+- (void)noteWaveformAnalysis:(NSDictionary<NSString *, id> *)results forTrack:(id<VibePlayableItem>)analyzed {
+    NSArray<NSNumber *> *tempos = [AudioBPMAnalyzer temposInResults:results];
+    if (tempos.count == 0) {
+        return;
+    }
+    // The match reads only the URL and sourceKey.
+    [_playlist stampTracksSounding:(AudioTrack *)analyzed usingBlock:^(AudioTrack *track) {
         float shown = track.bpm;
-        track.detectedBPM = bpm;
+        track.detectedTempos = tempos;
         // Only a tempo that changed what the row shows: the delivery repeats
         // on every load of the file, cache hits included, and a tag outranks
         // it. The event is the one a tag landing sends, so the page redraws
@@ -565,7 +606,7 @@ static const NSUInteger kUIUpdateHz = 3;
 }
 
 // A list's rows can be stale (an external open replaced the playlist), and
-// Playlist.setCurrentIndex does not range-check.
+// VibePlaylist.setCurrentIndex does not range-check.
 - (void)selectTrackAtIndex:(NSUInteger)index {
     if (index >= _playlist.count) {
         return;
@@ -576,40 +617,38 @@ static const NSUInteger kUIUpdateHz = 3;
 
 - (void)seekToProgress:(float)progress {
     progress = MIN(MAX(progress, 0), 1);
-    NSTimeInterval duration = _player.duration;
-    if (duration > 0) {
-        _pendingSeekProgress = progress;
-        _seekInFlight = YES;
-        [_player seekToPosition:duration * progress];
-        return;
-    }
-    // With no player duration, use metadata. A parked seek opens paused.
-    // An in-flight open keeps its existing play intent.
     AudioTrack *track = _playlist.currentTrack;
-    if (!track || !(_parked || _player.isLoading)) {
+    NSTimeInterval playerDuration = _player.duration;
+    VibePlayerScrubAction action = VibePlayerScrubActionFor(playerDuration, track != nil, _parked,
+                                                            _player.isLoading, track.duration);
+    if (action == VibePlayerScrubActionIgnore) {
         return;
     }
     _pendingSeekProgress = progress;
     _seekInFlight = YES;
-    if (track.duration <= 0) {
-        // Keep the target until metadata supplies a parked track's duration.
-        return;
+    NSTimeInterval duration = VibePlayerScreenDuration(playerDuration, track.duration);
+    switch (action) {
+        case VibePlayerScrubActionSeekPlayer:
+            [_player seekToPosition:duration * progress];
+            break;
+        case VibePlayerScrubActionOpenParked:
+            // Holds the waveform on the target through the open. A second seek
+            // rebinds the same-file request rather than opening again. The
+            // rule answers this only with a track; the test is the analyzer's.
+            if (track) {
+                [self openParkedTrack:track atPosition:duration * progress];
+                [self notifyDidChangePlayState];
+            }
+            break;
+        case VibePlayerScrubActionHold:
+        case VibePlayerScrubActionIgnore:
+            // A parked target lands in didLoadMetadata:.
+            break;
     }
-    if (_parked) {
-        // Holds the waveform on the target through the open. A second seek
-        // rebinds the same-file request rather than opening again.
-        [self openParkedTrack:track atPosition:track.duration * progress];
-        [self notifyDidChangePlayState];
-        return;
-    }
-    [_player seekToPosition:track.duration * progress];
 }
 
 - (void)seekToPosition:(NSTimeInterval)position {
-    NSTimeInterval duration = _player.duration;
-    if (duration <= 0) {
-        duration = _playlist.currentTrack.duration;
-    }
+    NSTimeInterval duration = VibePlayerScreenDuration(_player.duration, _playlist.currentTrack.duration);
     if (duration > 0) {
         [self seekToProgress:(float)(position / duration)];
         return;
@@ -621,9 +660,25 @@ static const NSUInteger kUIUpdateHz = 3;
     }
 }
 
+// The priority metadata lane.
 - (void)loadMetadataNowForTrack:(AudioTrack *)track {
     if (track) {
         [_metadataCache loadMetadataNow:track];
+    }
+}
+
+// Reused for the widget's strip rather than a second decode.
+- (void)noteCompleteWaveform:(CodableAudioWaveform *)waveform forTrack:(AudioTrack *)track {
+    // A neighbor page's preview would replace the current track's offer
+    // before the widget publishes that track.
+    if ([_playlist isCurrentTrack:track]) {
+        [_widgetPublisher offerWaveform:waveform forTrack:track];
+    }
+}
+
+- (void)noteLoadedArtForTrack:(AudioTrack *)track {
+    if ([_playlist isCurrentTrack:track]) {
+        [self publishNowPlaying];
     }
 }
 
@@ -673,24 +728,25 @@ static const NSTimeInterval kDeferredMetadataFallbackSeconds = 2;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
             (int64_t)(kDeferredMetadataFallbackSeconds * NSEC_PER_SEC)),
             dispatch_get_main_queue(), ^{
-        PlaybackController *self = weakSelf;
-        if (self && generation == self->_metadataLoadGeneration) {
-            [self startPendingMetadataLoad];
-        }
+        [weakSelf startPendingMetadataLoadForGeneration:generation];
     });
 }
 
 - (void)startPendingMetadataLoad {
-    if (!_metadataLoadPending) {
+    [self startPendingMetadataLoadForGeneration:_metadataLoadGeneration];
+}
+
+- (void)startPendingMetadataLoadForGeneration:(NSUInteger)generation {
+    if (!VibePlaybackConsumePendingMetadataLoad(&_metadataLoadPending, generation,
+                                                 _metadataLoadGeneration)) {
         return;
     }
-    _metadataLoadPending = NO;
     [_metadataCache loadMetadata:_playlist.tracks];
 }
 
-#pragma mark - PlaylistObserver
+#pragma mark - VibePlaylistObserver
 
-- (void)playlistDidReplaceAllTracks:(Playlist *)playlist {
+- (void)playlistDidReplaceAllTracks:(VibePlaylist *)playlist {
     // A replacement resets the index without the index-change event.
     [self endLoadingProgress];
     [self updateMetadataNeighborhood];
@@ -701,7 +757,7 @@ static const NSTimeInterval kDeferredMetadataFallbackSeconds = 2;
     }
 }
 
-- (void)playlist:(Playlist *)playlist didAppendTracksAtIndexes:(NSIndexSet *)indexes {
+- (void)playlist:(VibePlaylist *)playlist didAppendTracksAtIndexes:(NSIndexSet *)indexes {
     for (id<PlaybackObserver> observer in [self observerSnapshot]) {
         if ([observer respondsToSelector:@selector(playback:didAppendTracksAtIndexes:)]) {
             [observer playback:self didAppendTracksAtIndexes:indexes];
@@ -709,7 +765,7 @@ static const NSTimeInterval kDeferredMetadataFallbackSeconds = 2;
     }
 }
 
-- (void)playlist:(Playlist *)playlist didReplaceTrackAtIndex:(NSUInteger)index {
+- (void)playlist:(VibePlaylist *)playlist didReplaceTrackAtIndex:(NSUInteger)index {
     for (id<PlaybackObserver> observer in [self observerSnapshot]) {
         if ([observer respondsToSelector:@selector(playback:didReplaceTrackAtIndex:)]) {
             [observer playback:self didReplaceTrackAtIndex:index];
@@ -719,20 +775,20 @@ static const NSTimeInterval kDeferredMetadataFallbackSeconds = 2;
 
 // iOS exposes no remove UI. A future caller must first coordinate the player;
 // forwarding this model-only event would leave it playing the departed track.
-- (void)playlist:(Playlist *)playlist didRemoveTracksAtIndexes:(NSIndexSet *)indexes {
+- (void)playlist:(VibePlaylist *)playlist didRemoveTracksAtIndexes:(NSIndexSet *)indexes {
 }
 
 // The removal's inverse; a no-op for the same reason.
-- (void)playlist:(Playlist *)playlist didInsertTracksAtIndexes:(NSIndexSet *)indexes {
+- (void)playlist:(VibePlaylist *)playlist didInsertTracksAtIndexes:(NSIndexSet *)indexes {
 }
 
 // No reorder UI either; a future one adds its own observer event.
-- (void)playlist:(Playlist *)playlist
+- (void)playlist:(VibePlaylist *)playlist
         didMoveTracksFromIndexes:(NSIndexSet *)sourceIndexes
                        toIndexes:(NSIndexSet *)destinationIndexes {
 }
 
-- (void)playlist:(Playlist *)playlist currentIndexDidChangeFromIndex:(NSUInteger)previousIndex {
+- (void)playlist:(VibePlaylist *)playlist currentIndexDidChangeFromIndex:(NSUInteger)previousIndex {
     [self endLoadingProgress];
     [self updateMetadataNeighborhood];
     // The effects belong to the track they were played over: a change cuts
@@ -804,7 +860,7 @@ static const NSTimeInterval kDeferredMetadataFallbackSeconds = 2;
     // runs on main.
     __weak PlaybackController *weakSelf = self;
     [_player beginMediaServicesResetWithCompletion:
-            ^(AudioTrack *resetTrack, NSTimeInterval position) {
+            ^(id<VibePlayableItem> resetTrack, NSTimeInterval position) {
         PlaybackController *strongSelf = weakSelf;
         if (!strongSelf) {
             return;
@@ -816,7 +872,7 @@ static const NSTimeInterval kDeferredMetadataFallbackSeconds = 2;
         // A restore may have replaced the row without a play; it owns its
         // parked state, and this older reset must not open its file.
         if (resetTrack && track == resetTrack) {
-            [strongSelf openParkedTrack:resetTrack atPosition:position];
+            [strongSelf openParkedTrack:(AudioTrack *)resetTrack atPosition:position];
         }
         else if (!track) {
             strongSelf->_parked = NO;
@@ -827,4 +883,14 @@ static const NSTimeInterval kDeferredMetadataFallbackSeconds = 2;
     }];
 }
 
+@end
+
+// Every selector the protocols name is already the class's own.
+@implementation AudioTrack (VibePlayerCard)
+@end
+
+@implementation AudioTrack (VibeWidget)
+@end
+
+@implementation VibePlaylist (VibePlayerCard)
 @end

@@ -5,7 +5,7 @@
 //  Owns the picked locations of the current playlist: a base folder or file
 //  plus any additions, their security scopes, the restore bookmarks and the
 //  listing. It never touches playback. The system pickers belong to the Files
-//  tab's browser and to RootViewController. Their URLs reach this class
+//  tab's browser and to PlaybackShellHost. Their URLs reach this class
 //  through PlaybackController. What an open brings is recorded in RecentsStore.
 //
 
@@ -62,7 +62,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly, nullable) NSURL *folderURL;
 
 // The base folder, if any, then every added folder; never a file. TRANSIENT,
-// gone at the next open, so LocationStore tests coverage against its own
+// gone at the next open, so VibeLocationStore checks coverage against its own
 // persistent roots, never these.
 @property (nonatomic, readonly) NSArray<NSURL *> *searchRoots;
 

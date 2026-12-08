@@ -1,27 +1,81 @@
+# v1.18
+
+* Added WavPack, Monkey's Audio, DSD (DSF) and AIFF-C playback
+* Improved tempo detection across genres, most of all for music below 100 BPM
+* Improved tempo detection for hip-hop, R&B, drum and bass, and house, using the file's genre
+* Improved caches to keep each song's tags, art and waveform when its drive is renamed or the file moves
+* Fixed MP3s with a damaged stretch stopping early and showing no waveform
+* Fixed a cloud file's tags and waveform showing an older version after it downloads
+* mac: Added a Tempo menu to the playlist's right-click menu and the BPM readout, to pick half-time, double-time, or another detected tempo
+* mac: Changed a theme's Symbol artwork to draw the app icon's waveform
+* mac: Improved how quickly a folder starts playing when you open it
+* Improved playlist rows to show the filename when a song has an artist tag but no title
+* iOS: Added a music note in track rows and the mini player for songs with no art
+* iOS: Improved the mini player's layout on iPad
+* iOS: Improved how long song titles wrap at the largest text sizes
+* iOS: Improved how smoothly the player opens and changes tracks
+
+# v1.17
+
+* Changed MP3, FLAC, WAV, AIFF and Ogg Vorbis files to always play with Vibe's own decoders
+* Improved playback of Ogg Vorbis files that also carry video or a Skeleton stream
+* mac: Added mouse/trackpad scrolling and up/down keys to change the volume (when enabled)
+* mac: Moved the volume slider appearance and behavior settings from themes to Settings > Appearance
+* mac: Added Copy and Paste for colors and fonts in the theme editor's right-click menu
+* mac: Added each theme's swatch to the View > Theme menu
+* Fixed 320 kbps MP3s opening slowly
+
 # v1.16
 
-* Added Open URL… to play an audio file from a web address
-* Added playing iCloud Drive share links with Open URL
-* mac: Added dropping a web link or a .webloc file on the player to play it
-* ios: Added playing a copied link from the Files tab
-* Fixed stalled network playback to pause with "Connection lost"
-* Fixed changing shuffle, repeat, or On track end while stopped downloading the next song
-* mac: Added automatic updates and Check for Updates to the downloaded version
-* mac: Added the Dark Wolf theme, contributed by JohnnyFireOne
-* mac: Added volume slider visibility to the theme editor
-* mac: Changed the volume slider to appear near the pointer
-* mac: Improved the pitch fader: cleaner sound, and it glides instead of stepping
-* mac: Added Cut and Paste to the Edit menu
-* mac: Fixed the resize cursor sometimes not showing at the window's right edge
-* Changed Previous on the first song to restart it, on the Mac, in Control Center and on the Lock Screen
-* Added the vibe theme track, which loads on the first launch
-* ios: Added small waveform widgets, a large widget, and Lock Screen widgets
-* ios: Improved the widget's playhead, which now keeps up on long tracks
-* ios: Added the widget's own waveform theme, colors, and playhead line, under its own style
-* ios: Added 3-Band waveform themes: Rekord Bin, Dengine, and Custom low, mid, and high colors
-* Added the Spectrum waveform style, colored by each moment's bass, mids and highs, in RGB, Blue, Green or Custom colors
-* ios: Added album art for songs in iCloud and Dropbox that are not downloaded
-* ios: Improved Add Folder: it names iCloud Drive and opens the folder once added
+* Added Open URL… to play a web link, or a Dropbox, Google Drive or iCloud Drive share link
+* Added a Buffering… status while a song waits for a slow network share or download
+* Added the Spectrum waveform style for RGB-style waveforms
+* Added By section coloring to the Spectrum waveform, so each part of a song keeps one color
+* Changed the default playhead line to be slightly see-through
+* Changed the waveform style names: Basic is now Bars, Cupertino Basic is now Progress, and the four Detailed styles are one with a type setting
+* Changed Previous on the first song to restart it
+* Improved network share playback: a dropped connection pauses with "Connection lost", and a slow server no longer stalls track changes
+* Improved hi-res playback from slow network shares
+* Improved how quickly MP3, FLAC, WAV and AIFF songs open
+* Added playback of free-format MP3s
+* Fixed gapless playback of mono and MPEG-2 MP3s
+* Fixed a corrupt CAF file stalling the metadata scan
+* Fixed Opus files whose header sets a volume playing at the wrong level
+* Added the vibe theme track, which loads on launch until you play or open something
+* mac: Added Add to Playlist… (⇧⌘O) to the File menu
+* mac: Added a Window menu with Minimize (⌘M), Window Width, Always on Top, and Lock Window Position
+* mac: Added Show in Finder (⇧⌘R) and Play to the menus
+* mac: Changed the menus to follow macOS conventions: Edit > Copy, Open Location… (⌘L), and a Repeat submenu
+* mac: Changed the skip items into Skip Back and Skip Forward submenus that show each distance in bars or seconds
+* mac: Added Move to Trash (⌘⌫) to delete the selected or playing song's file, with Undo
+* mac: Added automatic updates to the non-appstore version
+* mac: Added the RGB theme
+* mac: Added the Dark Core theme and its app icon, contributed by JohnnyFireOne
+* mac: Added the Kinda Blue theme
+* mac: Added the Sectioned theme
+* mac: Added Clear, Window, Symbol and Custom color choices for a theme's default artwork
+* mac: Added theme colors for the number, title, artist and duration text of the playing row and selected rows
+* mac: Added a theme color for the playing row's equalizer bars
+* mac: Changed the playing row's equalizer bars to black in light mode
+* mac: Changed the volume slider to appear near the pointer, with a theme setting for when it shows
+* mac: Improved the pitch fader: higher-quality with a custom repitch engine and with smoother changes (no stepping)
+* mac: Added clicking the pitch panel's header to switch the range between 8% and 16%
+* mac: Fixed the waveform's hover line getting lost over the played part
+* mac: Fixed theme changes clearing the playlist selection on macOS 27
+* mac: Fixed memory growth on every playlist open and theme change on macOS 27
+* mac: Improved bit-perfect output to use the device's widest bit depth: cleaner volume changes, and gapless between 16 and 24-bit songs
+* mac: Fixed Ogg Vorbis songs losing their first 3 ms
+* mac: Improved the Settings window: clearer names, reasons under disabled rows, a confirmation before restoring defaults, and a jump bar in the theme editor
+* Changed the Cupertino theme to darken only cover art behind the playback buttons, and lightened that gradient on both platforms
+* ios: Added waveform, large, and Lock Screen widgets, and improved the widget's playhead, skips, and theme
+* ios: Added a full-bleed artwork widget with the mac's playlist, play, and next buttons
+* ios: Added the 3-Band themes: Rekord Bin, Dengine, and Custom colors
+* ios: Added album art for iCloud and Dropbox songs that aren't downloaded
+* ios: Improved the Files tab: places are grouped under Locations, and a copied link plays from it
+* ios: Improved Settings: On track end and Time display choose in place, and the 3-Band palettes are named by their colors
+* ios: Added Ogg Vorbis playback
+* ios: Added zooming the waveform down to the samples
+* ios: Fixed an older link open replacing a newer file open
 
 # v1.15
 

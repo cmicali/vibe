@@ -1,25 +1,7 @@
-* Nové: náhodné prehrávanie, opakovanie všetkého a opakovanie jednej skladby v ponuke Prehrávanie (⌥⌘S, ⌘R), s ich ikonami na riadku s informáciami o súbore
-* Nové: prehrávanie CUE zoznamov zo súboru .cue alebo z CUE vloženého v FLAC
-* Nové: prehrávanie Ogg Opus, Ogg Vorbis, CAF, W64, M4B, M4R a ADTS
-* Nové: panel Klávesové skratky v Nastaveniach na zmenu ľubovoľnej skratky
-* Nové: posuvník crossfade od vypnutého až do 3 sekúnd po desatinách sekundy
-* Nové: prispôsobiteľný štýl vlnového priebehu 3 pásma a dve témy, ktoré ho používajú
-* Nové: voľba, či vlnový priebeh vycentrovať (alebo nie)
-* Nové: možnosť Čiara prehrávacej hlavy s celým vlnovým priebehom v plnej farbe
-* Zmena: okno Nastavenia je usporiadané nanovo a má vyhľadávanie
-* Vylepšenie: posun vo FLAC je takmer okamžitý aj v dlhých súboroch, s nižšou záťažou CPU a pamäte a lepšou kompatibilitou
-* Vylepšenie: dekódovanie WAV a AIFF je 1,4x–3,2x rýchlejšie, s lepšou kompatibilitou
-* Vylepšenie: prehrávanie zaťažuje CPU o 20–30 % menej a spotrebuje o 15–25 % menej energie
-* Vylepšenie: tagy a obaly sa skenujú 2x rýchlejšie a skenovanie knižnice zaťažuje CPU o 20 % menej
-* Vylepšenie: rýchlejšie spustenie, veľké playlisty M3U a úpravy veľmi veľkých playlistov
-* Vylepšenie: „Nastaviť Vibe ako predvolený“ prevezme aj súbory CUE a M3U a pokračuje, aj keď jeden typ súboru odmietnete
-* Opravené: crossfade nič nerobil, keď jedna skladba plynule prešla do ďalšej; fungoval iba pri ručnej zmene skladieb
-* Opravené: skratky jedným klávesom nefungovali na rozloženiach AZERTY, gréckom, cyrilike a iných nie-US rozloženiach
-* Opravené: stĺpce vlnového priebehu sa pri zmene veľkosti okna vlnili
-* Opravené: 24- a 32-bitové súbory AIFF-C little-endian sa prehrávali so zlou dĺžkou
-* Opravené: posuny v súboroch MP3 MPEG-2 s nízkym dátovým tokom pristáli mierne vedľa
-* Opravené: súbory FLAC, ktoré neuvádzajú dĺžku, nezobrazovali trvanie
-* Opravené: Vibe mohol zlyhať pri čítaní tagov z určitých poškodených súborov M4A a MP3
-* Opravené: „Konvertovať do FLAC“ pridalo kliknutie pri každom špičkovom bode plnej škály súboru s pohyblivou rádovou čiarkou
-* Opravené: otvorenie CUE zoznamu alebo playlistu M3U, ktorých súbory všetky chýbajú, nespravilo nič; Vibe teraz oznámi, že ich nedokázal otvoriť
-* Opravené: Vibe zapisoval diagnostické záznamy do systémového záznamu
+* Nové: zmena hlasitosti posúvaním myšou alebo trackpadom a šípkami nahor a nadol (ak je to zapnuté)
+* Nové: „Kopírovať“ a „Vložiť“ pre farby a písma v kontextovej ponuke editora motívov
+* Nové: vzorka farieb každého motívu v ponuke „Zobraziť > Motív“
+* Zmena: súbory MP3, FLAC, WAV, AIFF a Ogg Vorbis sa vždy prehrávajú vlastnými dekodérmi aplikácie Vibe
+* Zmena: nastavenia vzhľadu a správania posuvníka hlasitosti sa presunuli z motívov do „Nastavenia > Vzhľad“
+* Vylepšenie: prehrávanie súborov Ogg Vorbis, ktoré obsahujú aj video alebo stream Skeleton
+* Opravené: súbory MP3 s 320 kb/s sa otvárali pomaly

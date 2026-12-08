@@ -7,7 +7,6 @@
 #import "ArtworkDisplayController.h"
 #import "PlaylistController.h"
 #import "MainPlayerControllerInternal.h"
-#import "MainPlayerController+PlayerEvents.h"
 #import "MainPlayerController+Menus.h"
 #import "MainPlayerController+NowPlaying.h"
 #import "MainPlayerController+Playlist.h"
@@ -16,15 +15,14 @@
 #import "MainWindow.h"
 #import "AppSettings.h"
 #import "AppSettings+Mac.h"
-#import "AudioFileFormat.h"
-#import "AudioFileHandle.h"
 #import "AudioTrack.h"
-#import "AudioTrackMetadata.h"
 #import "AudioPlayer.h"
 #import "AudioPlayer+BitPerfect.h"
 #import "WaveformView.h"
-#import "Fonts.h"
+#import "Fonts+Theme.h"
 #import "MainMenuBuilder.h"
+#import "MenuShortcutRules.h"
+#import "ShortcutLayout.h"
 #import "PlaylistTableView.h"
 #import "MainPlayerContentView.h"
 #import "PitchControlPanel.h"
@@ -37,34 +35,51 @@
     [Fonts applyThemeFonts:AppSettings.sharedInstance.currentTheme];
 }
 
+// The style last: its set is the one draw. The theme's style, never the
+// loose waveformStyle key, which theme migration consumed on macOS.
+- (void)applyWaveformSettings {
+    AppSettings *settings = AppSettings.sharedInstance;
+    AppTheme *theme = settings.currentTheme;
+    WaveformView *view = self.waveformView;
+    view.barDensity = theme.waveformBarDensity;
+    view.barWidthScale = theme.waveformBarWidth;
+    view.centered = theme.waveformCentered;
+    view.normalizesLevels = settings.waveformNormalize;
+    view.gainDB = (float)settings.waveformGainDB;
+    view.dragSeeks = [settings.waveformDragBehavior isEqualToString:SETTINGS_VALUE_WAVEFORM_DRAG_SEEK];
+    view.waveformStyle = theme.waveformStyle;
+}
+
 - (VibeShortcutAssignment)assignShortcut:(VibeShortcut)shortcut toCommand:(NSString *)identifier
                                    loser:(NSString **)loser {
     unichar character = 0;
     if (shortcut != kVibeShortcutNone) {
         unsigned short keyCode = VibeShortcutCanonicalKeyCode(VibeShortcutKey(shortcut));
         NSEventModifierFlags modifiers = VibeShortcutModifiers(shortcut);
-        character = [MainMenuBuilder characterForKeyCode:keyCode modifiers:modifiers];
+        character = VibeShortcutCharacterForKeyCode(keyCode, modifiers);
         if (VibeShortcutIsReserved(keyCode, character, modifiers)) {
             return VibeShortcutAssignmentReserved;
         }
-        if (![MainMenuBuilder labelForKeyCode:keyCode modifiers:modifiers]) {
+        if (!VibeShortcutKeyLabel(keyCode, modifiers)) {
             return VibeShortcutAssignmentUnusable;
         }
     }
     AppSettings *settings = AppSettings.sharedInstance;
-    settings.shortcutOverrides = VibeShortcutOverridesByAssigning(settings.shortcutOverrides, identifier,
+    settings.shortcutOverrides = VibeShortcutOverridesByAssigning(VibeShortcutTable(), settings.shortcutOverrides, identifier,
                                                                   shortcut, character, loser);
     [self applySettingsLiveEffects:VibeSettingsLiveEffectShortcuts];
     return VibeShortcutAssignmentStored;
 }
 
-- (void)resetShortcuts {
-    [self setShortcutOverrides:@{}];
-}
-
 - (void)setShortcutOverrides:(NSDictionary<NSString *, NSNumber *> *)overrides {
     AppSettings.sharedInstance.shortcutOverrides = overrides;
     [self applySettingsLiveEffects:VibeSettingsLiveEffectShortcuts];
+}
+
+- (void)applyOpenShortcutHint {
+    VibeShortcut open = VibeShortcutEffective(VibeShortcutTable(), kVibeMenuOpen, AppSettings.sharedInstance.shortcutOverrides);
+    [self.playerContentView setOpenShortcut:open == kVibeShortcutNone
+            ? nil : VibeShortcutDisplayString(open)];
 }
 
 - (void)applySettingsLiveEffects:(VibeSettingsLiveEffect)effects {
@@ -105,15 +120,6 @@
     if (effects & VibeSettingsLiveEffectDeclick) {
         self.audioPlayer.declick = settings.declick;
     }
-    // A reset requests every effect; an unchanged choice reopens nothing.
-    if ((effects & VibeSettingsLiveEffectMP3Decoder)
-            && AudioFileHandle.appleMPEGDecoder != settings.appleMPEGDecoder) {
-        AudioFileHandle.appleMPEGDecoder = settings.appleMPEGDecoder;
-        // The parked next track was opened with the old decoder: reopen it.
-        [self.audioPlayer prefetchTrack:nil];
-        [self applyEndOfTrackAction];
-        [self replayCurrentMPEGTrack];
-    }
     if (effects & VibeSettingsLiveEffectVolume) {
         self.audioPlayer.volume = (float)settings.effectiveVolume;
         [self.playerContentView applyVolumeControl];
@@ -149,38 +155,37 @@
         [self.playerContentView applyThemedLabelFonts];
         [self.trackDisplay refitTitle];
     }
-    if (effects & VibeSettingsLiveEffectPlaylistRowFills) {
-        [self.playlistTableView enumerateAvailableRowViewsUsingBlock:^(NSTableRowView *rowView, NSInteger row) {
-            rowView.needsDisplay = YES;
-        }];
+    if (effects & VibeSettingsLiveEffectPlaylistRowColors) {
+        [self.playlistTableView refreshRowColors];
     }
     if (effects & VibeSettingsLiveEffectPlaylistBackground) {
         [self.playerContentView applyPlaylistBackground];
     }
     if (effects & VibeSettingsLiveEffectPlaylistAppearance) {
-        [PlaylistTableView invalidateCellAttributes];
+        // The reload keeps the row views, so their fills must redraw too.
+        [self.playlistTableView refreshRowColors];
         [self.playerContentView applyPlaylistBackground];
         [self.playlistTableView applyColumnVisibility];
-        [self.playlistTableView reloadData];
+        [self.playlistController reloadAllTracks];
     }
-    if (effects & VibeSettingsLiveEffectWaveformStyle) {
-        self.waveformView.waveformStyle = settings.currentTheme.waveformStyle;
+    if (effects & (VibeSettingsLiveEffectWaveformStyle | VibeSettingsLiveEffectWaveformLevels
+                   | VibeSettingsLiveEffectWaveformDrag)) {
+        [self applyWaveformSettings];
     }
     if (effects & (VibeSettingsLiveEffectWaveformStyle | VibeSettingsLiveEffectTrackAnalysis)) {
         // The track on screen was likely decoded without what is now asked
         // for (the bands, a tempo, a key); its entry misses and decodes again.
         VibeWaveformAnalysis wanted = self.waveformCache.analysisProvider();
         AudioTrack *track = self.playlistController.currentTrack;
-        if (!VibeWaveformAnalysisCovers(_waveformAnalysisWanted, wanted) && track && [self displayState] == TrackDisplayStateTrack) {
+        BOOL covered = VibeWaveformAnalysisCovers(_waveformAnalysisWanted.bands,
+                                                  VibeWaveformObserverIdentifiers(_waveformAnalysisWanted), wanted);
+        if (!covered && track && [self displayState] == TrackDisplayStateTrack) {
             [self.waveformCache loadWaveformForTrack:track];
         }
         _waveformAnalysisWanted = wanted;
     }
     if (effects & VibeSettingsLiveEffectWaveformTheme) {
         [self refreshWaveformTheme];
-    }
-    if (effects & VibeSettingsLiveEffectWaveformLevels) {
-        [self.waveformView refreshWaveformLevels];
     }
     if (effects & VibeSettingsLiveEffectWindowTint) {
         [self refreshWindowTint];
@@ -199,9 +204,7 @@
     }
     if (effects & VibeSettingsLiveEffectShortcuts) {
         [MainMenuBuilder applyShortcuts];
-        VibeShortcut open = VibeShortcutEffective(kVibeMenuOpen, settings.shortcutOverrides);
-        [self.playerContentView setOpenShortcut:open == kVibeShortcutNone
-                ? nil : [MainMenuBuilder displayStringForShortcut:open]];
+        [self applyOpenShortcutHint];
     }
     if (effects & VibeSettingsLiveEffectConvertMenu) {
         [MainMenuBuilder applyConvertMenuVisibility];
@@ -214,21 +217,6 @@
         }
         [self updateFXIndicators];
         [MainMenuBuilder applyFXMenuVisibility];
-    }
-}
-
-// The decoder choice reaches a handle only at its open, so the playing MPEG
-// file reopens where it was. The sniffed codec decides, the extension only
-// before the metadata has landed.
-- (void)replayCurrentMPEGTrack {
-    AudioTrack *track = self.playlistController.currentTrack;
-    VibeAudioFileFormat format = track.metadata.fileType;
-    NSString *extension = track.url.pathExtension.lowercaseString;
-    BOOL mpeg = format ? ([format isEqualToString:VibeAudioFileFormatMP3] || [format isEqualToString:VibeAudioFileFormatMP2])
-                       : ([extension isEqualToString:@"mp3"] || [extension isEqualToString:@"mp2"]);
-    VibePendingPlaybackIntent intent = {0};
-    if (mpeg && [self.audioPlayer getPlaybackIntent:&intent forTrack:track]) {
-        [self replayTrack:track intent:intent];
     }
 }
 

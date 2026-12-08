@@ -1,10 +1,10 @@
 # File loading and metadata: behavioral spec
 
-What the file-load and metadata subsystem does, as observable behavior. It spans `Vibe/Loading/`, `Vibe/Audio/Metadata/`, the player and both shells. Their `AGENTS.md` files describe the mechanism. Code, tests and the `vibe-stress` scenarios cite items here by letter and number (`spec D7`, `J8`), so an item keeps its label. A removed item leaves a gap.
+What the file-load and metadata subsystem does, as observable behavior. It spans `Vibe/Loading/`, vibe-libs' `files/FileLoading` and `media/Metadata`, the player and both shells. Their `AGENTS.md` files describe the mechanism. Code, tests and the `vibe-stress` scenarios cite items here by letter and number (`spec D7`, `J8`), so an item keeps its label. A removed item leaves a gap.
 
 The spec does **not** constrain mechanism. Holds or preemption, one coordinator or two, which object owns a timer: all are free, as long as every numbered behavior survives. File references are pointers for verification.
 
-Where this spec and `Vibe/Loading/AGENTS.md` overlap, this spec is the authority for behavior and its policy numbers. `Vibe/Loading/AGENTS.md` is the authority for how the code works.
+Where this spec and `vibe-libs/files/FileLoading/AGENTS.md` overlap, this spec is the authority for behavior and its policy numbers. `vibe-libs/files/FileLoading/AGENTS.md` is the authority for how the code works.
 
 ---
 
@@ -19,10 +19,10 @@ Where this spec and `Vibe/Loading/AGENTS.md` overlap, this spec is the authority
 ## B. Playback opens
 
 - **B1.** A local open needs no transfer or permission prompt. App-owned waits must be interruptible. OS calls can still stall a worker (J9).
-- **B2.** Playing a dataless file downloads it, as one transfer (A2). A provider file opens after materialization. A remote stream may open and play before completion. An accepted provider-dataless classification shows Loading at once. Other opens show it after **0.5 s** (`kSlowOpenIndicatorDelaySeconds`). The row's transfer bar appears only while its transfer runs, not while it is queued. Play or pause during Loading toggles whether the open lands playing or parked. A seek during Loading retargets the start position.
+- **B2.** Playing a dataless file downloads it, as one transfer (A2). A provider file opens after materialization. A remote stream may open and play before completion. An accepted provider-dataless classification shows Loading at once. Other opens show it after **0.5 s** (`kWaitIndicatorDelaySeconds`). The row's transfer bar appears only while its transfer runs, not while it is queued. Play or pause during Loading toggles whether the open lands playing or parked. A seek during Loading retargets the start position.
 - **B3. Progress and the deadline.** Download progress is observable (the loading bar), and progress feeds liveness. An open is abandoned after **60 s with no progress**, extended to **60 s past each positive byte movement** (`AudioFileOpenTimeoutMath.h`). A moving transfer is never abandoned. Deadlines extend and never shorten. Progress is matched by *open identifier*, not by path or track. A replay therefore cannot inherit a stale monitor, and a retry cannot extend a dead one.
 - **B4. Abandonment.** A timed-out open reports a timeout error naming the file, and stops cleanly with no auto-resume. The abandoned pick is **not** chased. It returns to the sweep as an ordinary candidate at its ordinary rank. Under extend-on-movement deadlines an abandoned transfer has been silent for its full 60 s, so there is no "still moving" pick to chase. Scenario S12b pins this.
-- **B5. Prefetch.** On every track start `Playlist.trackEndSuccessor` is pre-opened, at depth 1. Prefetch shares foreground transfer capacity and the handle-run ceiling with playback (B8). A play with the same `AudioTrack.sourceKey` consumes the parked prefetch handle. Another CUE window of that file is a different source. Whichever of a racing prefetch and playback open succeeds first serves the play. The loser's park state is retired, so the current track cannot become its own successor.
+- **B5. Prefetch.** On every track start `VibePlaylist.trackEndSuccessor` is pre-opened, at depth 1. Prefetch shares foreground transfer capacity and the handle-run ceiling with playback (B8). A play with the same `AudioTrack.sourceKey` consumes the parked prefetch handle. Another CUE window of that file is a different source. Whichever of a racing prefetch and playback open succeeds first serves the play. The loser's park state is retired, so the current track cannot become its own successor.
 - **B6. Gapless.** The parked prefetch handle is queued as the current voice's successor when the crossfade is at minimum or the next CUE row continues the recording. Bit-perfect output also requires matching processing formats and no device switch. There is no second open. The parked handle is already usable, even when it reads a still-downloading stream.
 - **B7. "On track end" is enforced at prefetch and at advance** (root `AGENTS.md`). Changing Pause, repeat or shuffle re-evaluates the parked successor.
 - **B8. Admission is bounded end to end.** Concurrent transfers, pending transfer work and live handle runs are all bounded (numbers in H). Transfer work may wait only within its pending bound and grace. A seventh distinct handle run is refused at once as "admission exhausted", with no queue, pending allowance or grace. A never-returning OS call stays one of the six live runs until process restart. It consumes no transfer capacity and cannot become unbounded worker growth.
@@ -83,19 +83,19 @@ Current production values, all reviewable.
 
 | Policy | Value | Where |
 | --- | --- | --- |
-| Slow-open indicator fallback (provider-dataless classification is immediate) | 0.5 s | `AudioPlayer.m` |
+| Slow-open indicator fallback (provider-dataless classification is immediate) | 0.5 s | `AudioPlayerInternal.h` |
 | Open no-progress deadline | 60 s | `AudioFileOpenTimeoutMath.h` |
 | Open progress-silence deadline | 60 s past last movement | `AudioFileOpenTimeoutMath.h` |
 | Foreground transfers (running / pending / grace) | 3 / 1 / 5 s | `AudioLoadingConfiguration.m` |
 | Background transfers (running / pending / grace) | 1 / 6 / 10 s | same |
-| Initial classification probes (running / pending / grace) | 8 / 16 / 5 s | `AudioFileMaterializationCoordinator.m` |
+| Initial classification probes (running / pending / grace) | 8 / 16 / 5 s | `AudioFileMaterializationCoordinator.m`, the grace `AudioLoadingConfiguration.m` |
 | Live handle runs (shared production coordinator) | 6, refused at once, no pending, grace or configuration | `AudioFileMaterializationCoordinator+HandleOpen.m` |
 | Prefetch depth | 1 | `AudioLoadingConfiguration.m` |
 | Metadata attempts per path (total) | 3 | same (`metadataRetryCount` 2) |
 | Admission-exhausted retry delay | 0.25 s → 2 s escalating | `MetadataRetryRules.h` |
 | Parse concurrency | 4 | `AudioLoadingConfiguration.m` |
 | Sweep deferral fallback | 2 s | both shells |
-| Neighborhood offsets | +1, +2, −1 | `Playlist.neighborhoodTracks` |
+| Neighborhood offsets | +1, +2, −1 | `VibePlaylist.neighborhoodTracks` |
 | Art requests (running / pending) | 2 / 5 | `ArtworkLoadRegistry` |
 | Art admission backoff | 0.1–1 s | same |
 | Extraction retries / backoff | 3 reads / 2 s | `AudioTrackArtwork+Loading.m` |
@@ -116,7 +116,7 @@ Current production values, all reviewable.
 
 - **J4. The sweep never submits a dataless record while C1 is in force (DECIDED).** That holds even for the file playback is downloading, which C3 could reuse. The current-track request submits and joins instead. One rule beats two, and the current-track request covers the playing file (D6).
 - **J6. No parking layer above the art scheduler (DECIDED).** A request past E5's bound is dropped before it marks its row pending, and the next redraw re-requests it.
-- **J8. Transfer and open lifetimes are separate (DECIDED).** A transfer slot ends when its stage-1 materialization settles, never with the handle open. A stream keeps its slot until its download completes or fails. Handle runs are bounded apart, at six (B8). A stalled handle open cannot hold a transfer slot after materialization settles. The derivation, and what forces it to be redone, is `Vibe/Loading/AGENTS.md`'s (Admission has two lifetimes).
+- **J8. Transfer and open lifetimes are separate (DECIDED).** A transfer slot ends when its stage-1 materialization settles, never with the handle open. A stream keeps its slot until its download completes or fails. Handle runs are bounded apart, at six (B8). A stalled handle open cannot hold a transfer slot after materialization settles. The derivation, and what forces it to be redone, is `vibe-libs/files/FileLoading/AGENTS.md`'s (Admission has two lifetimes).
 - **J9. A running stage-1 materialization has no deadline (OPEN).** Once stage 1 is `Running`, pending admission expiry no longer reaches it. Local reads hold no transfer lane, so a stalled SMB, NFS or disk read strands only its worker. A dataless provider operation or a delayed classification refresh can still hold its lane indefinitely. Metadata and artwork callers have no deadline that guarantees cancellation. The fix needs explicit provider, caller-deadline and retry policy ([issue #96](https://github.com/cmicali/vibe/issues/96)).
 
 ## K. Non-goals

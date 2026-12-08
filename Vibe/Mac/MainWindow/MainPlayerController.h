@@ -59,7 +59,6 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)endNotice;
 
 - (IBAction)closeApp:(id)sender;
-- (IBAction)minimizeWindow:(id)sender;
 
 - (IBAction)playPause:(nullable id)sender;
 - (IBAction)next:(nullable id)sender;
@@ -74,6 +73,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (IBAction)showInFinder:(id)sender;
 - (IBAction)copyFile:(id)sender;
 - (IBAction)copyName:(id)sender;
+
+// The window's NSUndoManager, gated on fileMoveInFlight.
+- (IBAction)undo:(nullable id)sender;
+- (IBAction)redo:(nullable id)sender;
 
 @end
 

@@ -7,6 +7,234 @@
 <link>https://vibeplayer.app/</link>
 <language>en</language>
 <item>
+<title>Vibe 1.18-beta1</title>
+<pubDate>Sun, 06 Dec 2026 23:42:08 +0000</pubDate>
+<sparkle:version>325</sparkle:version>
+<sparkle:shortVersionString>1.18-beta1</sparkle:shortVersionString>
+<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+<sparkle:channel>beta</sparkle:channel>
+<description sparkle:format="markdown"><![CDATA[
+* Added WavPack, Monkey's Audio, DSD (DSF) and AIFF-C playback
+* Added a Tempo menu to the playlist's right-click menu and the BPM readout, to pick half-time, double-time, or another detected tempo
+* Changed a theme's Symbol artwork to draw the app icon's waveform
+* Improved tempo detection across genres, most of all for music below 100 BPM
+* Improved tempo detection for hip-hop, R&B, drum and bass, and house, using the file's genre
+* Improved how quickly a folder starts playing when you open it
+* Improved playlist rows to show the filename when a song has an artist tag but no title
+* Improved caches to keep each song's tags, art and waveform when its drive is renamed or the file moves
+* Fixed MP3s with a damaged stretch stopping early and showing no waveform
+* Fixed a cloud file's tags and waveform showing an older version after it downloads
+* After this update, Vibe reads each song's tags and waveform again the first time it shows them
+* Beta: Settings > Advanced > Tempo report saves the tempos found in a folder of songs. Sending one helps improve tempo detection
+]]></description>
+<enclosure url="https://github.com/cmicali/vibe/releases/download/v1.18-beta1/Vibe-macOS-universal-1.18-beta1.zip" length="11000627" type="application/octet-stream" sparkle:edSignature="Ocn5JjBnCFg7vzW3wUgBok9AKcbhfKhwH9ZiVNxIkt7gsDq2F1NRpsMGrcFkaSd+R8ons7gzJCXUm19ZeqMuAA=="/>
+</item>
+<item>
+<title>Vibe 1.17</title>
+<pubDate>Tue, 20 Oct 2026 19:37:41 +0000</pubDate>
+<sparkle:version>323</sparkle:version>
+<sparkle:shortVersionString>1.17</sparkle:shortVersionString>
+<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+
+<description sparkle:format="markdown"><![CDATA[
+* Added mouse/trackpad scrolling and up/down keys to change the volume (when enabled)
+* Added Copy and Paste for colors and fonts in the theme editor's right-click menu
+* Added each theme's swatch to the View > Theme menu
+* Changed MP3, FLAC, WAV, AIFF and Ogg Vorbis files to always play with Vibe's own decoders
+* Moved the volume slider appearance and behavior settings from themes to Settings > Appearance
+* Improved playback of Ogg Vorbis files that also carry video or a Skeleton stream
+* Fixed 320 kbps MP3s opening slowly
+]]></description>
+<enclosure url="https://github.com/cmicali/vibe/releases/download/v1.17/Vibe-macOS-universal-1.17.zip" length="10457974" type="application/octet-stream" sparkle:edSignature="9nE3QCYb/RE4au1coo0xCK91hyaNu2ZkbHw+0VsJrLbnGbFdgZrjHYxfuoKvuW5FJKq9qggs3uMocnbUCTNyBA=="/>
+</item>
+<item>
+<title>Vibe 1.17-beta1</title>
+<pubDate>Mon, 19 Oct 2026 00:03:37 +0000</pubDate>
+<sparkle:version>322</sparkle:version>
+<sparkle:shortVersionString>1.17-beta1</sparkle:shortVersionString>
+<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+<sparkle:channel>beta</sparkle:channel>
+<description sparkle:format="markdown"><![CDATA[
+* Added mouse/trackpad scrolling and up/down keys to change the volume (when enabled)
+* Added Copy and Paste for colors and fonts in the theme editor's right-click menu
+* Moved the volume slider appearance and behavior settings from themes to Settings > Appearance
+* Fixed 320 kbps MP3s opening slowly
+]]></description>
+<enclosure url="https://github.com/cmicali/vibe/releases/download/v1.17-beta1/Vibe-macOS-universal-1.17-beta1.zip" length="10502288" type="application/octet-stream" sparkle:edSignature="d3sE4+kD7jJB3srzMD6odoixphZGsc4JRLggT790cNJ4qz5lSZnPNjic35tgvDSl1SDQhCJdu9+cpbBxXjuMBQ=="/>
+</item>
+<item>
+<title>Vibe 1.16</title>
+<pubDate>Sun, 18 Oct 2026 19:31:42 +0000</pubDate>
+<sparkle:version>320</sparkle:version>
+<sparkle:shortVersionString>1.16</sparkle:shortVersionString>
+<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+
+<description sparkle:format="markdown"><![CDATA[
+* New: Open Location… (⌘L) plays a web link, or a Dropbox, Google Drive, or iCloud Drive share link
+* New: the Spectrum waveform style, with By section coloring so each part of a song keeps one color
+* New: the RGB, Dark Core, Kinda Blue, and Sectioned themes, and Dark Core's app icon, contributed by JohnnyFireOne
+* New: Move to Trash (⌘⌫) deletes the selected or playing song's file, with Undo
+* New: Add to Playlist… (⇧⌘O), Show in Finder (⇧⌘R), and a Window menu with Minimize, Window Width, Always on Top, and Lock Window Position
+* New: a Buffering… status while a song waits for a slow network share or download
+* New: theme colors for the playing and selected rows' text and the playing row's equalizer bars, and Clear, Window, Symbol, and Custom default artwork
+* New: click the pitch panel's header to switch its range between 8% and 16%
+* New: free-format MP3 playback
+* New: the vibe theme track, which loads on launch until you play or open something
+* Changed: the menus follow macOS conventions, with Edit > Copy, a Repeat submenu, and Skip Back and Skip Forward submenus that show each distance in bars or seconds
+* Changed: the waveform styles are renamed: Basic is now Bars, Cupertino Basic is now Progress, and the four Detailed styles are one with a type setting
+* Changed: Previous on the first song restarts it
+* Changed: the volume slider appears near the pointer, with a theme setting for when it shows
+* Changed: the playhead line is slightly see-through, and the playing row's equalizer bars are black in light mode
+* Changed: the Cupertino theme darkens only the cover art behind the playback buttons, with a lighter gradient
+* Improved: the pitch fader sounds better, with a custom repitch engine and smooth changes
+* Improved: bit-perfect output uses the device's widest bit depth, for cleaner volume changes and gapless playback between 16 and 24-bit songs
+* Improved: network share playback: a dropped connection pauses with "Connection lost", a slow server no longer stalls track changes, and hi-res songs play smoothly
+* Improved: MP3, FLAC, WAV, and AIFF songs open faster
+* Improved: the Settings window has clearer names, reasons under disabled rows, a confirmation before restoring defaults, and a jump bar in the theme editor
+* Fixed: gapless playback of mono and MPEG-2 MP3s
+* Fixed: Opus files whose header sets a volume played at the wrong level
+* Fixed: Ogg Vorbis songs lost their first 3 ms
+* Fixed: a corrupt CAF file could stall the metadata scan
+* Fixed: the waveform's hover line got lost over the played part
+* Fixed: on macOS 27, theme changes cleared the playlist selection, and memory grew on every playlist open and theme change
+]]></description>
+<enclosure url="https://github.com/cmicali/vibe/releases/download/v1.16/Vibe-macOS-universal-1.16.zip" length="10453565" type="application/octet-stream" sparkle:edSignature="tyMPGTqbtdfBzwmZoeMFJwRVMpQtf1xxOFeAMppvIcXgwYUL4qYQ9leH1j6QG1h+ITxJy+wLyXb93I7EoP5SBw=="/>
+</item>
+<item>
+<title>Vibe 1.16-beta12</title>
+<pubDate>Sun, 18 Oct 2026 01:56:47 +0000</pubDate>
+<sparkle:version>319</sparkle:version>
+<sparkle:shortVersionString>1.16-beta12</sparkle:shortVersionString>
+<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+<sparkle:channel>beta</sparkle:channel>
+<description sparkle:format="markdown"><![CDATA[
+* Added By section coloring to the Spectrum waveform, so each part of a song keeps one color
+* Added the Sectioned theme
+* Added playback of free-format MP3s
+* Changed the default playhead line to be slightly see-through
+* Improved how quickly MP3, FLAC, WAV and AIFF songs open
+* Improved bit-perfect output to use the device's widest bit depth: cleaner volume changes, and gapless between 16 and 24-bit songs
+* Fixed gapless playback of mono and MPEG-2 MP3s
+* Fixed Opus files whose header sets a volume playing at the wrong level
+* Fixed Ogg Vorbis songs losing their first 3 ms
+* Fixed memory growth on every playlist open and theme change on macOS 27
+]]></description>
+<enclosure url="https://github.com/cmicali/vibe/releases/download/v1.16-beta12/Vibe-macOS-universal-1.16-beta12.zip" length="10492118" type="application/octet-stream" sparkle:edSignature="u4UYS3p66Q/gWk5MfS06Ba17q9s9dIsmFvEUtrjH/m3ufOLboiFbYWJPvMfs47TCZtw2ToofvrfvPnS6+vRXBw=="/>
+</item>
+<item>
+<title>Vibe 1.16-beta11</title>
+<pubDate>Fri, 16 Oct 2026 03:23:48 +0000</pubDate>
+<sparkle:version>318</sparkle:version>
+<sparkle:shortVersionString>1.16-beta11</sparkle:shortVersionString>
+<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+<sparkle:channel>beta</sparkle:channel>
+<description sparkle:format="markdown"><![CDATA[
+* Changed the skip items into Skip Back and Skip Forward submenus
+* Fixed a corrupt CAF file stalling the metadata scan
+]]></description>
+<enclosure url="https://github.com/cmicali/vibe/releases/download/v1.16-beta11/Vibe-macOS-universal-1.16-beta11.zip" length="10127722" type="application/octet-stream" sparkle:edSignature="iJ9pEoFI63dR2ddrqZRBJyLoS5Bn9A/EcegOft13XBwMHMMgSFmDS0jX37bz60ofjCoZPySoQYXMRswDxFfrBg=="/>
+</item>
+<item>
+<title>Vibe 1.16-beta10</title>
+<pubDate>Thu, 15 Oct 2026 22:46:04 +0000</pubDate>
+<sparkle:version>317</sparkle:version>
+<sparkle:shortVersionString>1.16-beta10</sparkle:shortVersionString>
+<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+<sparkle:channel>beta</sparkle:channel>
+<description sparkle:format="markdown"><![CDATA[
+* New: a theme color for the playing row's equalizer bars
+* Changed the playing row's equalizer bars to black in light mode
+]]></description>
+<enclosure url="https://github.com/cmicali/vibe/releases/download/v1.16-beta10/Vibe-macOS-universal-1.16-beta10.zip" length="10107791" type="application/octet-stream" sparkle:edSignature="KKRNYapfMfYF7pWnYr250gOVOIL8CPlXbqBRxDk+Vm3Ivmm9bvScJ5Z3ndDRbWejGtFdVkLOw5+hYWe93lgTAw=="/>
+</item>
+<item>
+<title>Vibe 1.16-beta9</title>
+<pubDate>Thu, 15 Oct 2026 17:33:01 +0000</pubDate>
+<sparkle:version>316</sparkle:version>
+<sparkle:shortVersionString>1.16-beta9</sparkle:shortVersionString>
+<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+<sparkle:channel>beta</sparkle:channel>
+<description sparkle:format="markdown"><![CDATA[
+* New: separate theme colors for the row number and the duration of the playing row and selected rows
+]]></description>
+<enclosure url="https://github.com/cmicali/vibe/releases/download/v1.16-beta9/Vibe-macOS-universal-1.16-beta9.zip" length="10106802" type="application/octet-stream" sparkle:edSignature="8K5G/0zPuiHqQBuUhkYZakMPiN8vIZQSocg+TncTzi7eFzaAPZEMOLNZaovKH4xJMee2PMLCcgLHf/fkpvFtCQ=="/>
+</item>
+<item>
+<title>Vibe 1.16-beta8</title>
+<pubDate>Thu, 15 Oct 2026 14:05:58 +0000</pubDate>
+<sparkle:version>315</sparkle:version>
+<sparkle:shortVersionString>1.16-beta8</sparkle:shortVersionString>
+<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+<sparkle:channel>beta</sparkle:channel>
+<description sparkle:format="markdown"><![CDATA[
+* New: the Kinda Blue theme
+* New: a Default artwork choice for every theme: Artwork, Clear, Window, or a custom color
+* New: a Window menu with Minimize (⌘M), Window Width, Always on Top, and Lock Window Position
+* New: Show in Finder (⇧⌘R) and Play in the menus
+* New: click PITCH at the top of the pitch panel to switch the range between 8% and 16%
+* Changed: the menus follow the macOS conventions, with Edit > Copy, Open Location… (⌘L), and a Repeat submenu
+* Changed: the skip items show their distance in bars or seconds
+* Changed: Move to Trash (⌘⌫) also trashes the playing song while the playlist is hidden
+* Changed: Dark Wolf is now Dark Core, with the row colors its author chose
+* Changed: the theme track stays in the playlist until you play or open something
+* Changed: the Cupertino theme darkens only cover art behind the playback buttons
+* Improved: the Settings window, with clearer names, reasons under disabled rows, a confirmation before restoring defaults, and a jump bar in the theme editor
+]]></description>
+<enclosure url="https://github.com/cmicali/vibe/releases/download/v1.16-beta8/Vibe-macOS-universal-1.16-beta8.zip" length="10104254" type="application/octet-stream" sparkle:edSignature="+Md9HAzu+haBFEVn6QOhpBsQsvrOHTb/XGo9DWwvuHBjUIKVNDvGKcIn8/dThLOJfNkBKhWpejgtaxoiGqmfAA=="/>
+</item>
+<item>
+<title>Vibe 1.16-beta7</title>
+<pubDate>Wed, 14 Oct 2026 23:39:55 +0000</pubDate>
+<sparkle:version>314</sparkle:version>
+<sparkle:shortVersionString>1.16-beta7</sparkle:shortVersionString>
+<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+<sparkle:channel>beta</sparkle:channel>
+<description sparkle:format="markdown"><![CDATA[
+* New: separate theme colors for the title and the artist of the playing row and selected rows
+]]></description>
+<enclosure url="https://github.com/cmicali/vibe/releases/download/v1.16-beta7/Vibe-macOS-universal-1.16-beta7.zip" length="10139770" type="application/octet-stream" sparkle:edSignature="he4VEc9HRqESgqiWJAd9qVprRX7ibHzPP8sO2X/cvGlE2oASclgp2dQA0aGslEV8Dx0L29he1jkKUFJFcocfDA=="/>
+</item>
+<item>
+<title>Vibe 1.16-beta6</title>
+<pubDate>Wed, 14 Oct 2026 21:02:45 +0000</pubDate>
+<sparkle:version>313</sparkle:version>
+<sparkle:shortVersionString>1.16-beta6</sparkle:shortVersionString>
+<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+<sparkle:channel>beta</sparkle:channel>
+<description sparkle:format="markdown"><![CDATA[
+* New: Buffering… shows while a song waits for a slow network share or download
+* New: theme colors for the text of the playing row and selected rows
+* Changed: Vibe checks for updates once a day instead of once a week
+* Changed: update checks count active installs, with no identifier and no IP address
+* Improved: hi-res songs play more smoothly from a slow network share
+* Fixed: the waveform's hover line getting lost over the played part
+* Fixed: theme changes clearing the playlist selection on macOS 27
+]]></description>
+<enclosure url="https://github.com/cmicali/vibe/releases/download/v1.16-beta6/Vibe-macOS-universal-1.16-beta6.zip" length="10137740" type="application/octet-stream" sparkle:edSignature="CN7tK/UZi9o0qzoTUmmQN+sy+wrvvMY64Mh+VOv7hOYo/N2iWg2M2wH++KqI+WawwTu/6Ev0ekHAp0mQZrL8Dg=="/>
+</item>
+<item>
+<title>Vibe 1.16-beta5</title>
+<pubDate>Tue, 13 Oct 2026 21:37:25 +0000</pubDate>
+<sparkle:version>312</sparkle:version>
+<sparkle:shortVersionString>1.16-beta5</sparkle:shortVersionString>
+<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+<sparkle:channel>beta</sparkle:channel>
+<description sparkle:format="markdown"><![CDATA[
+* New: the Spectrum waveform style colors each bar by its mix of bass, mids, and highs
+* New: the RGB theme, which uses the Spectrum style
+* New: Add to Playlist… (⇧⌘O) in the File menu
+* New: Move to Trash (⌘⌫) deletes a song's file from the playlist, with Undo
+* New: Open URL… plays iCloud Drive share links
+* New: the Dark Wolf theme changes the app icon
+* Changed: Basic is now Bars, and Cupertino Basic is now Progress
+* Changed: the four Detailed styles are now one style with a Type setting
+* Changed: Previous on the first song restarts it
+* Improved: a slow network share no longer stalls track changes
+* Fixed: the resize cursor sometimes vanishing at the window's right edge
+]]></description>
+<enclosure url="https://github.com/cmicali/vibe/releases/download/v1.16-beta5/Vibe-macOS-universal-1.16-beta5.zip" length="10126467" type="application/octet-stream" sparkle:edSignature="iHFCs93pMg3LGVjySLCIgFHRsJAM5P5kv/BJ0ZyV/I6frAfzz5pfS2tvk7FsMWsF8PJ5bnqPi4vafKi52otWBw=="/>
+</item>
+<item>
 <title>Vibe 1.16-beta4</title>
 <pubDate>Sat, 10 Oct 2026 01:21:17 +0000</pubDate>
 <sparkle:version>311</sparkle:version>

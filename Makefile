@@ -6,7 +6,10 @@ CONFIG ?= Release
 # it from. Under build/, so `make clean` takes it.
 RESULT_BUNDLE ?= build/TestResults.xcresult
 
-.PHONY: help audio-test-bundle audio-fixtures compile-commands bench-components bench-components-releases bench-app bench-releases bench-report build-test-blackhole test-bit-perfect test-audio test-audio-summary test-audio-loopback test-audio-device setup project build build-ios install-ios test test-summary check-cloud-scenarios analyze stress torture release github-release deploy-web web-set-version brew-set-version appstore-build appstore-upload-signed-build appstore-build-ios appstore-upload-signed-build-ios install clean run screenshots appstore-generate-store-screenshots appstore-generate-store-screenshots-all appstore-capture-app-screenshots appstore-validate-copy appstore-upload-metadata strings check-strings check-translations check-vocabulary check-layout reset-state
+# This shell's build slot (scripts/vibe-env.sh), read only where a recipe uses it.
+vibe_env = $(or $(shell scripts/vibe-env.sh --print $(1)),$(error scripts/vibe-env.sh resolved no $(1)))
+
+.PHONY: help audio-test-bundle audio-fixtures compile-commands bench-components bench-components-releases bench-app bench-releases bench-report build-test-blackhole test-bit-perfect test-audio test-audio-summary test-audio-loopback test-audio-device setup project build build-ios install-ios test test-ios test-ios-summary test-summary check-cloud-scenarios check-scripts ready-to-push analyze stress torture release github-release deploy-web web-set-version brew-set-version appstore-build appstore-upload-signed-build appstore-build-ios appstore-upload-signed-build-ios install clean run screenshots appstore-generate-store-screenshots appstore-generate-store-screenshots-all appstore-capture-app-screenshots appstore-validate-copy appstore-upload-metadata strings check-strings check-translations check-vocabulary check-layout reset-state
 
 # Install the dev-tool dependencies (xcodegen, jq, gh) from the Brewfile.
 setup:
@@ -35,11 +38,25 @@ help:
 # Under the build lock (scripts/build/build-lock.sh), taken per command: sessions
 # share one checkout, and rewriting the project under another session's
 # xcodebuild fails that build or feeds it a half-written project.
+# It first brings in the vibe-libs submodule for a fresh clone or worktree.
+# It also installs the commit-msg hook in .githooks/. Git reads a relative
+# hooks path from each worktree's root.
 project:
+	@scripts/build/vibe-libs-submodule.sh
+	@git config core.hooksPath .githooks
 	scripts/build/build-lock.sh xcodegen generate
 
-# The macOS app. `project` has already regenerated, so build.sh skips its own.
-# ARGS reaches xcodebuild: CI's Debug build is ARGS='ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO'.
+# Run every step CI runs on a pull request, in order, read from
+# .github/workflows/build.yml. It skips what needs GitHub, with a line each, and
+# stops at the first failing step. It builds with no slot, as CI does, because
+# CI's steps name build/DerivedData. Nothing here launches the app.
+ready-to-push:
+	VIBE_NO_SLOT=1 python3 -I scripts/checks/ready-to-push.py .github/workflows/build.yml
+
+# The macOS app, into the slot's DerivedData. A slotted Debug build is
+# Vibe-<slot>.app (scripts/build/build.sh). `project` has already regenerated,
+# so build.sh skips its own. ARGS reaches xcodebuild: CI's AppStore build is
+# ARGS='ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO'.
 build: project
 	SKIP_GENERATE=1 scripts/build/build.sh $(CONFIG) $(ARGS)
 
@@ -55,9 +72,8 @@ ifeq ($(VIBE_SIGN_SIM),1)
 IOS_SIM_SIGN = CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=-
 endif
 
-# The iOS simulator slice — CI's Debug job; its Release leg is the analyze
-# build — and the check that catches an AppKit leak into a shared directory.
-# arm64 only: the generic destination would add an x86_64 slice, which only an
+# The iOS simulator slice. It catches an AppKit leak into a shared directory.
+# CI does not run it. `make test-ios` builds the same app on the way to its tests. arm64 only: the generic destination would add an x86_64 slice, which only an
 # Intel Mac's simulator runs, and the device build is arm64 anyway. Locked:
 # this and `drive-ios.sh start` write the products directory the touch driver
 # installs from.
@@ -95,20 +111,55 @@ compile-commands: project
 	    -e 's#"[^"]*/SharedPrecompiledHeaders/[0-9]+/Vibe-Prefix\.pch"#"$(CURDIR)/Vibe/Common/Vibe-Prefix.pch"#'; \
 	    echo ']'; } > compile_commands.json
 
-# The host-less unit tests (VibeTests) plus the cloud-runner oracle tests.
+# The host-less unit tests (VibeTests) plus the cloud-runner oracle tests, in
+# the slot's DerivedData. The scheme's test action builds no app. It takes
+# no slot overrides.
 # The rm matters: xcodebuild refuses to write over an existing result bundle.
 # `make -j3 test test-audio` runs both suites at once: test-audio has its own
 # derived data, since two xcodebuilds cannot share one.
-test: project check-cloud-scenarios
+# ARGS='-only-testing:VibeTests/<Class>' narrows a run. COVERAGE=1 measures
+# coverage, which test-summary reports. CI passes it. It adds about a quarter
+# to a clean run's time, so it is off by default.
+COVERAGE_FLAG = $(if $(filter 1,$(COVERAGE)),-enableCodeCoverage YES)
+test: project check-cloud-scenarios check-scripts
 	rm -rf $(RESULT_BUNDLE)
 	xcodebuild \
 	    -project Vibe.xcodeproj \
 	    -scheme Vibe \
 	    -configuration Debug \
-	    -derivedDataPath build/DerivedData \
+	    -derivedDataPath "$(call vibe_env,VIBE_DERIVED_DATA)" \
 	    -resultBundlePath $(RESULT_BUNDLE) \
 	    -collect-test-diagnostics never \
-	    test
+	    $(COVERAGE_FLAG) \
+	    $(ARGS) test
+
+# The iOS shell's views and controllers (VibeiOSTests), on a simulator, hosted
+# in the Debug app. It has its own derived data and can run beside `make test`.
+# IOS_TEST_DEVICE names the simulator. CI's runner has the default. When the
+# caller names none and this Mac lacks the default, the run takes the first
+# available iPhone (the vibe-debug skill's `sim-udid.sh --iphone`).
+# ARGS='-only-testing:VibeiOSTests/<Class>' narrows a run.
+IOS_TEST_DEVICE ?= iPhone 17
+IOS_RESULT_BUNDLE ?= build/iOSTestResults.xcresult
+test-ios: project
+	rm -rf $(IOS_RESULT_BUNDLE)
+	device='$(IOS_TEST_DEVICE)'; \
+	if [ '$(origin IOS_TEST_DEVICE)' = file ]; then \
+	    device="$$(.claude/skills/vibe-debug/scripts/sim-udid.sh --iphone "$$device")" || exit 1; \
+	fi; \
+	xcodebuild \
+	    -project Vibe.xcodeproj \
+	    -scheme VibeiOSTests \
+	    -configuration Debug \
+	    -destination "platform=iOS Simulator,name=$$device" \
+	    -derivedDataPath build/iOSTestDerivedData \
+	    -resultBundlePath $(IOS_RESULT_BUNDLE) \
+	    -collect-test-diagnostics never \
+	    $(IOS_SIM_SIGN) $(ARGS) test
+
+# The last `make test-ios` as a markdown pass/fail table, with the skip gate.
+test-ios-summary:
+	scripts/checks/test-summary.sh $(IOS_RESULT_BUNDLE)
 
 # One compiled PCM verifier shared by hardware and device-free audio tests.
 build/verify-bit-perfect: scripts/test/verify-bit-perfect.swift
@@ -121,7 +172,7 @@ build-test-blackhole:
 	@scripts/test/generate-test-audio.sh --blackhole-drivers
 
 AUDIO_DEVICE ?= BlackHole 2ch
-AUDIO_APP ?= $(abspath build/DerivedData/Build/Products/Debug/Vibe.app/Contents/MacOS/Vibe)
+AUDIO_APP ?= $(call vibe_env,VIBE_BIN)
 # Opt-in live acceptance, never CI: the test drivers from build-test-blackhole,
 # and the Debug app already running on VibeBlackHole 16ch. See
 # vibe-debug/references/test-audio.md.
@@ -132,10 +183,12 @@ test-bit-perfect: audio-fixtures
 # The render suite produces real PCM without opening hardware. ARGS can narrow
 # XCTest, and reaches the build too, so a sanitizer flag builds what it tests.
 # Under `make -j` its two prerequisites run side by side. The bundle compiles
-# as the fixtures generate.
+# as the fixtures generate. COVERAGE=1 applies as for `make test`, and to
+# both halves of the split.
 AUDIO_RESULT_BUNDLE ?= build/AudioTestResults.xcresult
 AUDIO_XCODEBUILD = scripts/build/build-lock.sh xcodebuild -project Vibe.xcodeproj -scheme VibeAudioTests \
-    -configuration Debug -destination 'platform=macOS' -derivedDataPath build/AudioDerivedData
+    -configuration Debug -destination 'platform=macOS' -derivedDataPath build/AudioDerivedData \
+    $(COVERAGE_FLAG)
 test-audio: audio-test-bundle audio-fixtures
 	rm -rf $(AUDIO_RESULT_BUNDLE)
 	$(AUDIO_XCODEBUILD) -resultBundlePath $(AUDIO_RESULT_BUNDLE) -collect-test-diagnostics never \
@@ -176,13 +229,19 @@ test-audio-device: build/verify-bit-perfect
 check-cloud-scenarios:
 	python3 -m unittest discover -s .claude/skills/vibe-stress/tests -p 'test_*.py'
 
+# The commit-msg hook's and ready-to-push's tests. `make test` runs them, so CI does.
+check-scripts:
+	python3 -I scripts/checks/commit-msg-test.py
+	python3 -I scripts/checks/ready-to-push-test.py
+
 # The last `make test` as a markdown pass/fail table; CI appends it to the run
 # summary.
 test-summary:
 	scripts/checks/test-summary.sh $(RESULT_BUNDLE)
 
 # clang's static analyzer over both app targets; fails on any finding outside
-# ThirdParty/. Findings are configuration-dependent, and CI checks Release.
+# vibe-libs' third_party/. Findings are configuration-dependent, and CI checks
+# Release.
 analyze:
 	scripts/build/analyze.sh $(CONFIG)
 
@@ -201,12 +260,13 @@ stress:
 # instance and cold caches first; both are load-bearing (vibe-stress skill).
 #   make torture PLAYLIST=~/Music/big
 #   make torture PLAYLIST=~/Music/big ARGS="--rounds 40 --burst 40"
-torture: APP ?= build/DerivedData/Build/Products/Debug/Vibe.app
+torture: APP ?= $(call vibe_env,VIBE_APP)
 torture:
 	@test -n "$(PLAYLIST)" || { echo "usage: make torture PLAYLIST=<folder of audio files> [APP=<Vibe.app>]"; exit 64; }
 	.claude/skills/vibe-stress/scripts/run-torture.sh "$(APP)" "$(PLAYLIST)" $(ARGS)
 
-# Benchmarks: the vibe-perf skill explains each, docs/performance.md shows them.
+# Compare this working tree's component benchmarks with BASE (default main).
+# The vibe-perf skill explains each benchmark, and docs/performance.md shows them.
 # The component benchmarks (VibeBenchComponents) run the production code in-process, no app,
 # so the Mac can be in use; the app benchmarks launch the real app over and over
 # (about half an hour a version), so leave the Mac be while they run.
@@ -221,7 +281,7 @@ torture:
 bench-components:
 	python3 .claude/skills/vibe-perf/scripts/perf.py compare $(or $(BASE),main) $(ARGS)
 
-# The component benchmarks per release, page redrawn (VERSIONS as above).
+# The component benchmarks per release, page redrawn. VERSIONS is described with bench-components.
 bench-components-releases:
 	python3 .claude/skills/vibe-perf/scripts/perf.py releases $(VERSIONS) $(ARGS)
 
@@ -239,11 +299,19 @@ bench-report:
 
 # Copy the built app into /Applications. The rm matters: BSD cp -R copies INTO
 # an existing destination directory, so without it a second install produces
-# /Applications/Vibe.app/Vibe.app.
+# /Applications/Vibe.app/Vibe.app. A slotted Debug build is refused before it
+# builds, since it is not Vibe.app.
+ifeq ($(filter install,$(MAKECMDGOALS)),install)
+ifeq ($(CONFIG),Debug)
+ifneq ($(shell scripts/vibe-env.sh --print VIBE_SLOT),)
+$(error make install refuses a slotted Debug build. Run it with VIBE_NO_SLOT=1)
+endif
+endif
+endif
 install: build
 	@echo "🔊 installing to /Applications/Vibe.app"
 	rm -rf /Applications/Vibe.app
-	cp -R build/DerivedData/Build/Products/$(CONFIG)/Vibe.app /Applications/Vibe.app
+	cp -R "$(call vibe_env,VIBE_DERIVED_DATA)/Build/Products/$(CONFIG)/Vibe.app" /Applications/Vibe.app
 
 # Build universal and arm64-only Release archives, then independently export,
 # sign (Developer ID), notarize and staple both apps and their
@@ -296,9 +364,10 @@ appstore-build-ios:
 appstore-upload-signed-build-ios:
 	scripts/appstore/release-appstore.sh --platform ios --upload
 
-# Remove build/ and the generated Vibe.xcodeproj.
+# Remove build/ and the generated Vibe.xcodeproj, or in a slot only the
+# slot's DerivedData. ARGS=--all removes everything from a slot too.
 clean:
-	scripts/build/clean.sh
+	scripts/build/clean.sh $(ARGS)
 
 # Wipe Vibe's persisted state (settings, folder grants, caches, saved window
 # state) so the next launch is a first launch. Prompts before deleting.
@@ -357,14 +426,14 @@ appstore-capture-app-screenshots:
 # Re-extract UI strings into Resources/Localizable.xcstrings after touching any
 # UI string; nothing extracts ObjC strings at build time.
 strings:
-	scripts/strings/extract-strings.sh
+	vibe-libs/tools/strings/extract-strings.sh Resources/strings-config.sh
 
 # Fail if the catalog doesn't match the source.
 check-strings:
-	scripts/strings/extract-strings.sh --check
+	vibe-libs/tools/strings/extract-strings.sh Resources/strings-config.sh --check
 
-# Fail on a break of AGENTS.md's mechanical vocabulary rules or a doc line over
-# 1500 characters, all listed in the script.
+# Fail on a break of AGENTS.md's mechanical vocabulary rules, a doc line over
+# 1500 characters, or a merge conflict marker, all listed in the script.
 check-vocabulary:
 	scripts/checks/check-vocabulary.sh
 
@@ -376,4 +445,4 @@ check-layout:
 # Fail if any key is missing a catalog language; check-strings compares the
 # catalog to the source and cannot see coverage. Both release paths run this.
 check-translations:
-	scripts/checks/check-translations.sh
+	vibe-libs/tools/strings/check-translations.sh Resources/strings-config.sh

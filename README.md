@@ -23,7 +23,7 @@ brew install cmicali/tap/vibe
 
 - **Waveform view**: every track is drawn as a full waveform across the window. Click anywhere on it to seek.
 - **Cached browsing**: tags, artwork and waveforms are read in the background and cached for later opens.
-- **Custom audio engine**: MP3, MP2, AAC, FLAC, ALAC, MP4/M4A/M4B/M4R, QTA (Voice Memos, Mac only), AIFF, WAV, W64, CAF, Ogg Opus, and Ogg Vorbis (Mac only). Vibe plays them through its own CoreAudio engine with high-quality sample-rate conversion.
+- **Custom audio engine**: MP3, MP2, AAC, FLAC, ALAC, WavPack, Monkey's Audio, DSD (DSF), MP4/M4A/M4B/M4R, QTA (Voice Memos, Mac only), AIFF, AIFF-C, WAV, W64, CAF, Ogg Opus, and Ogg Vorbis. Vibe plays them through its own CoreAudio engine with high-quality sample-rate conversion.
 - **Bit-perfect output**: requests the track's sample rate and reports whether the output path preserves its samples. Exclusive mode requests sole access to the device (Mac).
 - **No library to import**: drop a file or a folder from your disk, iCloud Drive or Dropbox and it plays. There is no database to rebuild.
 - **DJ tools**: BPM detection and performance FX on both platforms. The Mac also has pitch control, key analysis, and bar-aligned skips.
@@ -118,4 +118,4 @@ Build and run the `Vibe` scheme with ⌘R. Command-line builds, tests and editor
 
 Vibe is licensed under the [Apache License 2.0](LICENSE).
 
-There is no package manager. All third-party code is vendored under `Vibe/ThirdParty/`. [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists every component and its license. TagLib is dual-licensed, and Vibe uses it under the Mozilla Public License 1.1 rather than the LGPL because it is statically linked.
+There is no package manager. All third-party code is vendored. Every library is a piece under `third_party/` in [vibe-libs](https://github.com/cmicali/vibe-libs), the submodule at `vibe-libs/`. [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists every component and its license. TagLib is dual-licensed, and Vibe uses it under the Mozilla Public License 1.1 rather than the LGPL because it is statically linked.

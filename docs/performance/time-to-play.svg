@@ -1,72 +1,70 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif" role="img" aria-label="Time to play a file never opened before">
-<style>.bg{fill:#fcfcfb}.t{fill:#0b0b0b}.m{fill:#52514e}.g{stroke:#e4e3df}.a{stroke:#b9b8b2}.s0{stroke:#2a78d6;fill:#2a78d6}.s1{stroke:#eb6834;fill:#eb6834}.s2{stroke:#1baf7a;fill:#1baf7a}.s3{stroke:#eda100;fill:#eda100}@media (prefers-color-scheme:dark){.bg{fill:#1a1a19}.t{fill:#ffffff}.m{fill:#c3c2b7}.g{stroke:#2f2f2d}.a{stroke:#555550}.s0{stroke:#3987e5;fill:#3987e5}.s1{stroke:#d95926;fill:#d95926}.s2{stroke:#199e70;fill:#199e70}.s3{stroke:#c98500;fill:#c98500}}.l{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}</style>
-<rect class="bg" width="720" height="300" rx="8"/>
-<text class="t" x="56" y="24" font-size="15" font-weight="600">Time to play a file never opened before</text>
-<text class="m" x="56" y="38" font-size="11">ms</text>
-<line class="a" x1="56" x2="570" y1="264.0" y2="264.0"/>
-<text class="m" x="48" y="268.0" font-size="11" text-anchor="end">0</text>
-<line class="g" x1="56" x2="570" y1="209.0" y2="209.0"/>
-<text class="m" x="48" y="213.0" font-size="11" text-anchor="end">20</text>
-<line class="g" x1="56" x2="570" y1="154.0" y2="154.0"/>
-<text class="m" x="48" y="158.0" font-size="11" text-anchor="end">40</text>
-<line class="g" x1="56" x2="570" y1="99.0" y2="99.0"/>
-<text class="m" x="48" y="103.0" font-size="11" text-anchor="end">60</text>
-<line class="g" x1="56" x2="570" y1="44.0" y2="44.0"/>
-<text class="m" x="48" y="48.0" font-size="11" text-anchor="end">80</text>
-<text class="m" x="88.1" y="280" font-size="11" text-anchor="middle">1.8</text>
-<text class="m" x="152.4" y="280" font-size="11" text-anchor="middle">1.9</text>
-<text class="m" x="216.6" y="280" font-size="11" text-anchor="middle">1.10</text>
-<text class="m" x="280.9" y="280" font-size="11" text-anchor="middle">1.11</text>
-<text class="m" x="345.1" y="280" font-size="11" text-anchor="middle">1.12</text>
-<text class="m" x="409.4" y="280" font-size="11" text-anchor="middle">1.13</text>
-<text class="m" x="473.6" y="280" font-size="11" text-anchor="middle">1.14</text>
-<text class="m" x="537.9" y="280" font-size="11" text-anchor="middle">1.15</text>
-<path class="l s0" d="M88.1,76.9 L152.4,80.1 L216.6,77.2 L280.9,81.2 L345.1,78.9 L409.4,93.0 L473.6,161.6 L537.9,147.6"/>
-<circle class="s0" cx="88.1" cy="76.9" r="4" stroke="none"><title>First after launch: 68 ms</title></circle>
-<circle class="s0" cx="152.4" cy="80.1" r="4" stroke="none"><title>First after launch: 67 ms</title></circle>
-<circle class="s0" cx="216.6" cy="77.2" r="4" stroke="none"><title>First after launch: 68 ms</title></circle>
-<circle class="s0" cx="280.9" cy="81.2" r="4" stroke="none"><title>First after launch: 66 ms</title></circle>
-<circle class="s0" cx="345.1" cy="78.9" r="4" stroke="none"><title>First after launch: 67 ms</title></circle>
-<circle class="s0" cx="409.4" cy="93.0" r="4" stroke="none"><title>First after launch: 62 ms</title></circle>
-<circle class="s0" cx="473.6" cy="161.6" r="4" stroke="none"><title>First after launch: 37 ms</title></circle>
-<circle class="s0" cx="537.9" cy="147.6" r="4" stroke="none"><title>First after launch: 42 ms</title></circle>
-<path class="l s1" d="M88.1,156.4 L152.4,148.6 L216.6,166.0 L280.9,149.6 L345.1,160.5 L409.4,145.6 L473.6,241.5 L537.9,246.3"/>
-<circle class="s1" cx="88.1" cy="156.4" r="4" stroke="none"><title>Switch to AAC: 39 ms</title></circle>
-<circle class="s1" cx="152.4" cy="148.6" r="4" stroke="none"><title>Switch to AAC: 42 ms</title></circle>
-<circle class="s1" cx="216.6" cy="166.0" r="4" stroke="none"><title>Switch to AAC: 36 ms</title></circle>
-<circle class="s1" cx="280.9" cy="149.6" r="4" stroke="none"><title>Switch to AAC: 42 ms</title></circle>
-<circle class="s1" cx="345.1" cy="160.5" r="4" stroke="none"><title>Switch to AAC: 38 ms</title></circle>
-<circle class="s1" cx="409.4" cy="145.6" r="4" stroke="none"><title>Switch to AAC: 43 ms</title></circle>
-<circle class="s1" cx="473.6" cy="241.5" r="4" stroke="none"><title>Switch to AAC: 8 ms</title></circle>
-<circle class="s1" cx="537.9" cy="246.3" r="4" stroke="none"><title>Switch to AAC: 6 ms</title></circle>
-<path class="l s2" d="M88.1,161.3 L152.4,162.3 L216.6,156.2 L280.9,153.9 L345.1,161.0 L409.4,165.3 L473.6,248.8 L537.9,264.0"/>
-<circle class="s2" cx="88.1" cy="161.3" r="4" stroke="none"><title>Switch to FLAC: 37 ms</title></circle>
-<circle class="s2" cx="152.4" cy="162.3" r="4" stroke="none"><title>Switch to FLAC: 37 ms</title></circle>
-<circle class="s2" cx="216.6" cy="156.2" r="4" stroke="none"><title>Switch to FLAC: 39 ms</title></circle>
-<circle class="s2" cx="280.9" cy="153.9" r="4" stroke="none"><title>Switch to FLAC: 40 ms</title></circle>
-<circle class="s2" cx="345.1" cy="161.0" r="4" stroke="none"><title>Switch to FLAC: 37 ms</title></circle>
-<circle class="s2" cx="409.4" cy="165.3" r="4" stroke="none"><title>Switch to FLAC: 36 ms</title></circle>
-<circle class="s2" cx="473.6" cy="248.8" r="4" stroke="none"><title>Switch to FLAC: 6 ms</title></circle>
-<circle class="s2" cx="537.9" cy="264.0" r="4" stroke="none"><title>Switch to FLAC: 0 ms</title></circle>
-<path class="l s3" d="M88.1,163.5 L152.4,160.8 L216.6,162.6 L280.9,162.1 L345.1,173.8 L409.4,165.1 L473.6,246.7 L537.9,259.2"/>
-<circle class="s3" cx="88.1" cy="163.5" r="4" stroke="none"><title>Switch to 24/192: 37 ms</title></circle>
-<circle class="s3" cx="152.4" cy="160.8" r="4" stroke="none"><title>Switch to 24/192: 38 ms</title></circle>
-<circle class="s3" cx="216.6" cy="162.6" r="4" stroke="none"><title>Switch to 24/192: 37 ms</title></circle>
-<circle class="s3" cx="280.9" cy="162.1" r="4" stroke="none"><title>Switch to 24/192: 37 ms</title></circle>
-<circle class="s3" cx="345.1" cy="173.8" r="4" stroke="none"><title>Switch to 24/192: 33 ms</title></circle>
-<circle class="s3" cx="409.4" cy="165.1" r="4" stroke="none"><title>Switch to 24/192: 36 ms</title></circle>
-<circle class="s3" cx="473.6" cy="246.7" r="4" stroke="none"><title>Switch to 24/192: 6 ms</title></circle>
-<circle class="s3" cx="537.9" cy="259.2" r="4" stroke="none"><title>Switch to 24/192: 2 ms</title></circle>
-<rect class="s0" x="582" y="138.6" width="10" height="3" rx="1.5" stroke="none"/>
-<text class="t" x="598" y="143.6" font-size="11">First after launch</text>
-<text class="m" x="598" y="156.6" font-size="11">42</text>
-<rect class="s1" x="582" y="203.0" width="10" height="3" rx="1.5" stroke="none"/>
-<text class="t" x="598" y="208.0" font-size="11">Switch to AAC</text>
-<text class="m" x="598" y="221.0" font-size="11">6</text>
-<rect class="s3" x="582" y="231.0" width="10" height="3" rx="1.5" stroke="none"/>
-<text class="t" x="598" y="236.0" font-size="11">Switch to 24/192</text>
-<text class="m" x="598" y="249.0" font-size="11">2</text>
-<rect class="s2" x="582" y="259.0" width="10" height="3" rx="1.5" stroke="none"/>
-<text class="t" x="598" y="264.0" font-size="11">Switch to FLAC</text>
-<text class="m" x="598" y="277.0" font-size="11">0</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 318" width="720" height="318" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" role="img" aria-label="Time to play a file never opened before">
+<style>.bg{fill:#fcfcfb}.t{fill:#0b0b0b}.m{fill:#52514e}.q{fill:#898781}.box{fill:#f0efec}.g{stroke:#e1e0d9}.a{stroke:#c3c2b7}.k{stroke:#b9b8b2}.ring{stroke:#fcfcfb}.s0{fill:#2a78d6;stroke:#2a78d6}.s1{fill:#eb6834;stroke:#eb6834}.s2{fill:#1baf7a;stroke:#1baf7a}@media (prefers-color-scheme:dark){.bg{fill:#1a1a19}.t{fill:#f0efec}.m{fill:#c3c2b7}.q{fill:#898781}.box{fill:#262624}.g{stroke:#2c2c2a}.a{stroke:#383835}.k{stroke:#55554f}.ring{stroke:#1a1a19}.s0{fill:#3987e5;stroke:#3987e5}.s1{fill:#d95926;stroke:#d95926}.s2{fill:#199e70;stroke:#199e70}}text{font-variant-numeric:tabular-nums}.ln{fill:none;stroke-linejoin:round;stroke-linecap:round}rect.s0,rect.s1,rect.s2,rect.s3,rect.s4,rect.s5,rect.s6,rect.s7,rect.sg{stroke:none}</style>
+<rect class="bg" width="720" height="318" rx="10"/>
+<text class="t" x="24.0" y="32.0" font-size="15" text-anchor="start" font-weight="600">Time to play a file never opened before</text>
+<text class="m" x="24.0" y="50.0" font-size="12" text-anchor="start">Milliseconds. Lower is better. The numbers in the key are 1.17&#x27;s.</text>
+<rect class="s0" x="24" y="63.0" width="14" height="4" rx="2"/>
+<text class="t" x="44.0" y="68.0" font-size="12" text-anchor="start">First file after launch</text>
+<text class="m" x="162.0" y="68.0" font-size="12" text-anchor="start" font-weight="600">38</text>
+<rect class="s1" x="197.8799999999999" y="63.0" width="14" height="4" rx="2"/>
+<text class="t" x="217.9" y="68.0" font-size="12" text-anchor="start">Track switch, mean of 6 formats</text>
+<text class="m" x="397.3" y="68.0" font-size="12" text-anchor="start" font-weight="600">6</text>
+<rect class="s2" x="426.23999999999984" y="63.0" width="14" height="4" rx="2"/>
+<text class="t" x="446.2" y="68.0" font-size="12" text-anchor="start">Switch to an MP3 with no Xing header</text>
+<text class="m" x="655.3" y="68.0" font-size="12" text-anchor="start" font-weight="600">10</text>
+<line class="a" x1="52.0" y1="274.0" x2="696.0" y2="274.0" stroke-width="1"/>
+<text class="q" x="44.0" y="278.0" font-size="11" text-anchor="end">0</text>
+<line class="g" x1="52.0" y1="238.0" x2="696.0" y2="238.0" stroke-width="1"/>
+<text class="q" x="44.0" y="242.0" font-size="11" text-anchor="end">20</text>
+<line class="g" x1="52.0" y1="202.0" x2="696.0" y2="202.0" stroke-width="1"/>
+<text class="q" x="44.0" y="206.0" font-size="11" text-anchor="end">40</text>
+<line class="g" x1="52.0" y1="166.0" x2="696.0" y2="166.0" stroke-width="1"/>
+<text class="q" x="44.0" y="170.0" font-size="11" text-anchor="end">60</text>
+<line class="g" x1="52.0" y1="130.0" x2="696.0" y2="130.0" stroke-width="1"/>
+<text class="q" x="44.0" y="134.0" font-size="11" text-anchor="end">80</text>
+<line class="g" x1="52.0" y1="94.0" x2="696.0" y2="94.0" stroke-width="1"/>
+<text class="q" x="44.0" y="98.0" font-size="11" text-anchor="end">100</text>
+<text class="m" x="84.2" y="292.0" font-size="11" text-anchor="middle">1.8</text>
+<text class="m" x="148.6" y="292.0" font-size="11" text-anchor="middle">1.9</text>
+<text class="m" x="213.0" y="292.0" font-size="11" text-anchor="middle">1.10</text>
+<text class="m" x="277.4" y="292.0" font-size="11" text-anchor="middle">1.11</text>
+<text class="m" x="341.8" y="292.0" font-size="11" text-anchor="middle">1.12</text>
+<text class="m" x="406.2" y="292.0" font-size="11" text-anchor="middle">1.13</text>
+<text class="m" x="470.6" y="292.0" font-size="11" text-anchor="middle">1.14</text>
+<text class="m" x="535.0" y="292.0" font-size="11" text-anchor="middle">1.15</text>
+<text class="m" x="599.4" y="292.0" font-size="11" text-anchor="middle">1.16</text>
+<text class="t" x="663.8" y="292.0" font-size="11" text-anchor="middle" font-weight="600">1.17</text>
+<path class="ln s0" stroke-width="2" d="M84.2,150.2 L148.6,151.5 L213.0,145.7 L277.4,142.1 L341.8,143.0 L406.2,130.5 L470.6,197.1 L535.0,201.6 L599.4,202.6 L663.8,205.7"/>
+<circle class="s0 ring" cx="84.2" cy="150.2" r="3.5" stroke-width="2"><title>1.8, First file after launch: 69</title></circle>
+<circle class="s0 ring" cx="148.6" cy="151.5" r="3.5" stroke-width="2"><title>1.9, First file after launch: 68</title></circle>
+<circle class="s0 ring" cx="213.0" cy="145.7" r="3.5" stroke-width="2"><title>1.10, First file after launch: 71</title></circle>
+<circle class="s0 ring" cx="277.4" cy="142.1" r="3.5" stroke-width="2"><title>1.11, First file after launch: 73</title></circle>
+<circle class="s0 ring" cx="341.8" cy="143.0" r="3.5" stroke-width="2"><title>1.12, First file after launch: 73</title></circle>
+<circle class="s0 ring" cx="406.2" cy="130.5" r="3.5" stroke-width="2"><title>1.13, First file after launch: 80</title></circle>
+<circle class="s0 ring" cx="470.6" cy="197.1" r="3.5" stroke-width="2"><title>1.14, First file after launch: 43</title></circle>
+<circle class="s0 ring" cx="535.0" cy="201.6" r="3.5" stroke-width="2"><title>1.15, First file after launch: 40</title></circle>
+<circle class="s0 ring" cx="599.4" cy="202.6" r="3.5" stroke-width="2"><title>1.16, First file after launch: 40</title></circle>
+<circle class="s0 ring" cx="663.8" cy="205.7" r="3.5" stroke-width="2"><title>1.17, First file after launch: 38</title></circle>
+<path class="ln s1" stroke-width="2" d="M84.2,204.2 L148.6,200.0 L213.0,200.0 L277.4,200.0 L341.8,197.5 L406.2,197.5 L470.6,258.8 L535.0,264.0 L599.4,265.3 L663.8,263.8"/>
+<circle class="s1 ring" cx="84.2" cy="204.2" r="3.5" stroke-width="2"><title>1.8, Track switch, mean of 6 formats: 39</title></circle>
+<circle class="s1 ring" cx="148.6" cy="200.0" r="3.5" stroke-width="2"><title>1.9, Track switch, mean of 6 formats: 41</title></circle>
+<circle class="s1 ring" cx="213.0" cy="200.0" r="3.5" stroke-width="2"><title>1.10, Track switch, mean of 6 formats: 41</title></circle>
+<circle class="s1 ring" cx="277.4" cy="200.0" r="3.5" stroke-width="2"><title>1.11, Track switch, mean of 6 formats: 41</title></circle>
+<circle class="s1 ring" cx="341.8" cy="197.5" r="3.5" stroke-width="2"><title>1.12, Track switch, mean of 6 formats: 42</title></circle>
+<circle class="s1 ring" cx="406.2" cy="197.5" r="3.5" stroke-width="2"><title>1.13, Track switch, mean of 6 formats: 43</title></circle>
+<circle class="s1 ring" cx="470.6" cy="258.8" r="3.5" stroke-width="2"><title>1.14, Track switch, mean of 6 formats: 8</title></circle>
+<circle class="s1 ring" cx="535.0" cy="264.0" r="3.5" stroke-width="2"><title>1.15, Track switch, mean of 6 formats: 6</title></circle>
+<circle class="s1 ring" cx="599.4" cy="265.3" r="3.5" stroke-width="2"><title>1.16, Track switch, mean of 6 formats: 5</title></circle>
+<circle class="s1 ring" cx="663.8" cy="263.8" r="3.5" stroke-width="2"><title>1.17, Track switch, mean of 6 formats: 6</title></circle>
+<path class="ln s2" stroke-width="2" d="M84.2,188.9 L148.6,187.1 L213.0,182.9 L277.4,178.6 L341.8,185.9 L406.2,189.1 L470.6,200.6 L535.0,248.1 L599.4,254.4 L663.8,255.9"/>
+<circle class="s2 ring" cx="84.2" cy="188.9" r="3.5" stroke-width="2"><title>1.8, Switch to an MP3 with no Xing header: 47</title></circle>
+<circle class="s2 ring" cx="148.6" cy="187.1" r="3.5" stroke-width="2"><title>1.9, Switch to an MP3 with no Xing header: 48</title></circle>
+<circle class="s2 ring" cx="213.0" cy="182.9" r="3.5" stroke-width="2"><title>1.10, Switch to an MP3 with no Xing header: 51</title></circle>
+<circle class="s2 ring" cx="277.4" cy="178.6" r="3.5" stroke-width="2"><title>1.11, Switch to an MP3 with no Xing header: 53</title></circle>
+<circle class="s2 ring" cx="341.8" cy="185.9" r="3.5" stroke-width="2"><title>1.12, Switch to an MP3 with no Xing header: 49</title></circle>
+<circle class="s2 ring" cx="406.2" cy="189.1" r="3.5" stroke-width="2"><title>1.13, Switch to an MP3 with no Xing header: 47</title></circle>
+<circle class="s2 ring" cx="470.6" cy="200.6" r="3.5" stroke-width="2"><title>1.14, Switch to an MP3 with no Xing header: 41</title></circle>
+<circle class="s2 ring" cx="535.0" cy="248.1" r="3.5" stroke-width="2"><title>1.15, Switch to an MP3 with no Xing header: 14</title></circle>
+<circle class="s2 ring" cx="599.4" cy="254.4" r="3.5" stroke-width="2"><title>1.16, Switch to an MP3 with no Xing header: 11</title></circle>
+<circle class="s2 ring" cx="663.8" cy="255.9" r="3.5" stroke-width="2"><title>1.17, Switch to an MP3 with no Xing header: 10</title></circle>
 </svg>

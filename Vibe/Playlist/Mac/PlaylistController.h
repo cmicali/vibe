@@ -51,9 +51,26 @@ NS_ASSUME_NONNULL_BEGIN
 // later edit is unwound, restoring its coordinates.
 @property (nonatomic, readonly) NSUInteger structureGeneration;
 
+// YES while Move to Trash moves files (the shell sets it). The rows a pending
+// undo will put back are absent, so a reorder or removal now would shift the
+// rows every older undo registration names. Drops and the row menu's
+// removals refuse while it is set.
+@property (nonatomic) BOOL structureEditsHeld;
+
 // A row-menu removal of exact objects; the shell removes them and owns the
-// transport consequences.
-@property (nonatomic, copy, nullable) void (^removeTracksRequestHandler)(NSArray<AudioTrack *> *tracks);
+// transport consequences. With trashFiles, it is Move to Trash: every row of
+// each object's file goes, and the files follow to the Trash.
+@property (nonatomic, copy, nullable) void (^removeTracksRequestHandler)(NSArray<AudioTrack *> *tracks, BOOL trashFiles);
+
+// Fills a Tempo menu for track: Automatic with its tempo, its half and its
+// double, then the other detected tempos, likeliest first. Each item's
+// representedObject is its tempo, 0 for Automatic. NO, and empty, when the
+// track has no tempo. The row menu and the header's readout share it.
++ (BOOL)fillTempoMenu:(NSMenu *)menu forTrack:(nullable AudioTrack *)track target:(id)target action:(SEL)action;
+
+// A row-menu tempo pick for one row, 0 for Automatic. The shell stamps it on
+// every row sounding that window and refreshes what reads the tempo.
+@property (nonatomic, copy, nullable) void (^chooseTempoRequestHandler)(AudioTrack *track, float bpm);
 
 - (NSArray<AudioTrack *> *)playlist;
 
@@ -84,14 +101,14 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (BOOL)previous;
 
-// Playlist's transport modes, pushed in by the shell's end-of-track apply.
+// VibePlaylist's transport modes, pushed in by the shell's end-of-track apply.
 - (void)setRepeatMode:(VibeRepeatMode)repeatMode shuffleEnabled:(BOOL)shuffleEnabled
         pauseAtTrackEnd:(BOOL)pauseAtTrackEnd;
 
-// Playlist's: what follows a track that plays out, or nil to park.
+// VibePlaylist's: what follows a track that plays out, or nil to park.
 - (nullable AudioTrack *)trackEndSuccessor;
 
-// Playlist's metadata neighborhood, in play order.
+// VibePlaylist's metadata neighborhood, in play order.
 - (NSArray<AudioTrack *> *)neighborhoodTracks;
 
 // The track end's advance: moves to trackEndSuccessor and plays it, as next
@@ -114,11 +131,13 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (NSInteger)getIndexForTrack:(nullable AudioTrack *)track;
 
-// The convert swap: every row still holding this file gets a fresh
-// AudioTrack. Playback is untouched; the shell restarts a replaced playing row.
-- (NSIndexSet *)replaceTracksMatchingTrack:(AudioTrack *)track withURL:(NSURL *)url;
+// The convert swap: every row still holding this file gets the fresh
+// AudioTrack `replacement` makes from it. Playback is untouched. The shell
+// restarts a replaced playing row.
+- (NSIndexSet *)replaceTracksMatchingTrack:(AudioTrack *)track
+                                usingBlock:(AudioTrack *(NS_NOESCAPE ^)(AudioTrack *outgoing))replacement;
 
-// The model mutation alone (Playlist.h): call it ONLY from the shell's removal
+// The model mutation alone (VibePlaylist.h): call it ONLY from the shell's removal
 // funnel. A user gesture goes through removeTracksRequestHandler.
 - (NSArray<AudioTrack *> * _Nullable)removeTracksAtIndexes:(NSIndexSet *)indexes;
 
@@ -150,7 +169,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (AudioTrack * _Nullable)trackForURL:(NSURL *)url;
 
 - (NSIndexSet *)indexesOfTracksWithURL:(NSURL *)url;
-// Playlist's: stamps every row sounding what track sounds, YES when one of
+// VibePlaylist's: stamps every row sounding what track sounds, YES when one of
 // them is current.
 - (BOOL)stampTracksSounding:(AudioTrack *)track usingBlock:(void (NS_NOESCAPE ^)(AudioTrack *track))stamp;
 
@@ -158,8 +177,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)reloadTrackAtIndex:(NSUInteger)index;
 - (void)reloadTrack:(AudioTrack *)track;
 
-// For a whole-list change (the folder-artwork setting). Selection and scroll
-// survive.
+// For a whole-list change (the folder-artwork setting, the playlist's theme).
+// Selection and scroll survive.
 - (void)reloadAllTracks;
 
 // On-screen rows only, for a *repeated* whole-list change: a bulk open would

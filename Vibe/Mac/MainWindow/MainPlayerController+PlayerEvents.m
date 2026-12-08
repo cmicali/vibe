@@ -6,6 +6,7 @@
 #import "MainPlayerController+PlayerEvents.h"
 #import "MainPlayerControllerInternal.h"
 #import "MainPlayerController+NowPlaying.h"
+#import "MainPlayerController+Playlist.h"
 
 #import "AppDelegate.h"
 #import "AppSettings.h"
@@ -16,14 +17,15 @@
 #import "ArtworkDisplayController.h"
 #import "AudioDevice.h"
 #import "AudioErrorRules.h"
-#import "AudioFileOpenRules.h"
+#import "StringRules.h"
+#import "FilePaths.h"
 #import "AudioDeviceManager.h"
 #import "AudioTrack.h"
 #import "AudioTrackMetadataCache.h"
 #import "AudioWaveformCache.h"
 #import "AudioFileConverter.h"
 #import "PlaylistController.h"
-#import "PlaybackDeliveryRules.h"
+#import "PlaybackShellRules.h"
 #import "SettingsAudioOutputViewController.h"
 #import "SettingsWindowController.h"
 #import "TrackDisplayController.h"
@@ -98,8 +100,7 @@ openRequestIdentifier:(uint64_t)openRequestIdentifier {
     [self updateUI]; // ends with the Now Playing publish
 }
 
-// A hold stops Now Playing's clock. Nothing on screen shows it: the
-// waveform's loading indicator would wipe the waveform and its click-seek.
+// A hold stops Now Playing's clock at once.
 - (void)audioPlayer:(AudioPlayer *)audioPlayer
     didChangeBuffering:(BOOL)buffering
               forTrack:(AudioTrack *)track {
@@ -107,6 +108,17 @@ openRequestIdentifier:(uint64_t)openRequestIdentifier {
         return;
     }
     [self updateNowPlaying];
+}
+
+// Buffering… stands in for the file info line. The waveform's loading
+// indicator is not used: it would wipe the waveform and its click-seek.
+- (void)audioPlayer:(AudioPlayer *)audioPlayer
+    didChangeBufferingNotice:(BOOL)shown
+                    forTrack:(AudioTrack *)track {
+    if (track != self.playlistController.currentTrack) {
+        return;
+    }
+    [self updateUI];
 }
 
 - (void)audioPlayer:(AudioPlayer *)audioPlayer didStartPlaying:(AudioTrack *)track  {
@@ -129,6 +141,7 @@ openRequestIdentifier:(uint64_t)openRequestIdentifier {
 // Callers own didStartPlaying:'s identity guard: the playlist must already
 // point at the started track.
 - (void)performPerTrackRefreshForStartedTrack:(AudioTrack *)track {
+    [self adoptSettledDurationOfTrack:track];
     self.replayResumeTrack = nil; // the live position publishes from here
     // First, so a quick second Next finds the park. nil past the end drops
     // it. Its claim yields metadata-only dataless transfers.
@@ -158,6 +171,22 @@ openRequestIdentifier:(uint64_t)openRequestIdentifier {
     // didPausePlaying: follows to stop the tick.
     if (!self.audioPlayer.isPlaying) {
         [self pauseUIUpdateTimer];
+    } else {
+        [self spendWelcomeTrack];
+    }
+}
+
+// A stream opened on an estimated length counted it.
+- (void)audioPlayer:(AudioPlayer *)audioPlayer didSettleDurationOfTrack:(AudioTrack *)track {
+    [self adoptSettledDurationOfTrack:track];
+}
+
+// The row's length is the window the player settled. The player only reads
+// its items, so the shell stores it. Only while the track still sounds,
+// since the player's duration is the sounding track's.
+- (void)adoptSettledDurationOfTrack:(AudioTrack *)track {
+    if (self.audioPlayer.currentTrack == track) {
+        track.duration = self.audioPlayer.duration;
     }
 }
 
@@ -177,6 +206,7 @@ openRequestIdentifier:(uint64_t)openRequestIdentifier {
     // mask wrong.
     [self clearErrorMask];
     [self resumeUIUpdateTimer];
+    [self spendWelcomeTrack];
 }
 
 - (void)audioPlayer:(AudioPlayer *)audioPlayer didFinishPlaying:(AudioTrack *)track {

@@ -12,21 +12,25 @@
 #import "AudioSessionController.h"
 #import "AudioTrackMetadataCache.h"
 #import "FolderSession.h"
-#import "Playlist.h"
+#import "VibePlaylist.h"
+#import "WidgetPublisher.h"
 
 @class AudioPlayer;
 @class NowPlayingController;
 @class UIUpdateTimer;
-@class WidgetPublisher;
 
 NS_ASSUME_NONNULL_BEGIN
 
+// The rows as the widget shows them.
+@interface AudioTrack (VibeWidget) <VibeWidgetTrack>
+@end
+
 // AudioPlayerDelegate and NowPlayingControllerDelegate are declared on the
 // categories that implement them, so the compiler checks each against its file.
-@interface PlaybackController () <PlaylistObserver,
+@interface PlaybackController () <VibePlaylistObserver,
         AudioSessionControllerDelegate, AudioTrackMetadataCacheDelegate> {
     AudioPlayer             *_player;
-    Playlist                *_playlist;
+    VibePlaylist<AudioTrack *> *_playlist;
     AudioTrackMetadataCache *_metadataCache;
     NowPlayingController    *_nowPlaying;
     AudioSessionController  *_audioSession;

@@ -1,25 +1,7 @@
-* Nouveau : lecture aléatoire, répétition de tout et répétition d’un morceau, dans le menu Lecture (⌥⌘S, ⌘R), avec leurs icônes sur la ligne d’infos du fichier
-* Nouveau : lecture des feuilles CUE, depuis un fichier .cue ou une feuille intégrée à un FLAC
-* Nouveau : lecture d’Ogg Opus, Ogg Vorbis, CAF, W64, M4B, M4R et ADTS
-* Nouveau : un volet Raccourcis clavier dans Réglages pour modifier n’importe quel raccourci
-* Nouveau : un curseur de crossfade, de désactivé jusqu’à 3 secondes par dixièmes de seconde
-* Nouveau : style de forme d’onde 3 bandes personnalisable et deux thèmes qui l’utilisent
-* Nouveau : option pour centrer (ou non) les formes d’onde
-* Nouveau : une option de ligne de la tête de lecture, avec toute la forme d’onde en pleine couleur
-* Modifié : la fenêtre Réglages est réorganisée, avec une recherche
-* Amélioré : la navigation dans un FLAC est quasi instantanée, même dans les longs fichiers, avec moins de CPU et de mémoire, et une meilleure compatibilité
-* Amélioré : le décodage WAV et AIFF est de 1,4x–3,2x plus rapide, avec une meilleure compatibilité
-* Amélioré : la lecture utilise 20–30 % de CPU et 15–25 % d’énergie en moins
-* Amélioré : l’analyse des tags et des illustrations est 2x plus rapide, et l’analyse de la bibliothèque utilise 20 % de CPU en moins
-* Amélioré : lancement plus rapide, grandes listes de lecture M3U et modification des très grandes listes de lecture
-* Amélioré : « Définir Vibe par défaut » prend aussi en charge les fichiers CUE et M3U, et continue si vous refusez un type de fichier
-* Corrigé : le crossfade ne faisait rien quand un morceau enchaînait le suivant ; il ne fonctionnait qu’en changeant de morceau à la main
-* Corrigé : les raccourcis à une seule touche ne fonctionnaient pas sur les claviers AZERTY, grecs, cyrilliques et autres claviers non américains
-* Corrigé : les barres de la forme d’onde ondulaient pendant le redimensionnement de la fenêtre
-* Corrigé : les fichiers AIFF-C little-endian 24 et 32 bits étaient lus avec une mauvaise durée
-* Corrigé : les positionnements dans les fichiers MP3 MPEG-2 à faible débit tombaient légèrement à côté
-* Corrigé : les fichiers FLAC qui n’enregistrent pas leur durée n’en affichaient aucune
-* Corrigé : Vibe pouvait planter en lisant les tags de certains fichiers M4A et MP3 mal formés
-* Corrigé : « Convertir en FLAC » ajoutait un clic à chaque crête pleine échelle d’un fichier flottant
-* Corrigé : ouvrir une feuille CUE ou une liste M3U dont tous les fichiers sont introuvables ne faisait rien ; Vibe indique maintenant qu’il n’a pas pu les ouvrir
-* Corrigé : Vibe écrivait des journaux de diagnostic dans le journal système
+* Nouveau : faites défiler avec la souris ou le trackpad, ou utilisez les flèches haut et bas, pour régler le volume (si l’option est activée)
+* Nouveau : « Copier » et « Coller » pour les couleurs et les polices dans le menu contextuel de l’éditeur de thème
+* Nouveau : l’échantillon de chaque thème dans le menu « Présentation > Thème »
+* Modifié : les fichiers MP3, FLAC, WAV, AIFF et Ogg Vorbis sont toujours lus avec les décodeurs de Vibe
+* Modifié : les réglages d’apparence et de comportement du curseur de volume passent des thèmes à « Réglages > Apparence »
+* Amélioré : la lecture des fichiers Ogg Vorbis qui contiennent aussi de la vidéo ou un flux Skeleton
+* Corrigé : les MP3 à 320 kbit/s s’ouvraient lentement

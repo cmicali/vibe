@@ -62,6 +62,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (IBAction)toggleShuffle:(nullable id)sender;
 // Off, All, One, Off.
 - (IBAction)cycleRepeatMode:(nullable id)sender;
+// The Repeat submenu's items; the sender's identifier names the mode.
+- (IBAction)selectRepeatMode:(nullable id)sender;
 
 // Re-parks the playlist's trackEndSuccessor, except while Stopped. Every site
 // but a track start goes through this.
@@ -77,6 +79,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 // The header's volume slider: stores its position and pushes it to the player.
 - (IBAction)volumeChanged:(VibeSlider *)sender;
+// Up and Down over a collapsed playlist, one step each. The slider moves as a
+// scroll moves it.
+- (void)moveVolumeBySteps:(double)steps;
 
 @end
 

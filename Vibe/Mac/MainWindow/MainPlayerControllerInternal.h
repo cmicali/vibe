@@ -22,6 +22,7 @@
 @class NowPlayingController;
 @class PlaylistTableView;
 @class SymbolButton;
+@class TransportKeyMonitor;
 @class UIUpdateTimer;
 
 NS_ASSUME_NONNULL_BEGIN
@@ -56,6 +57,10 @@ NS_ASSUME_NONNULL_BEGIN
     // set again.
     BOOL                        _emptyStateSuppressed;
     BOOL                        _folderArtRefreshScheduled;
+    TransportKeyMonitor*        _keyMonitor;
+    // The track the BPM readout's Tempo menu opened for. A pick lands on it
+    // even if the track changed while the menu was open.
+    __weak AudioTrack*          _tempoMenuTrack;
 }
 
 @property (readwrite, strong) OutputDevicesMenuController *devicesMenuController;
@@ -81,16 +86,42 @@ NS_ASSUME_NONNULL_BEGIN
 
 // The debug channel is its only setter. An always-nil block pointer keeps
 // `#if DEBUG` out of this header.
-@property (copy, nullable) void (^conversionUndoRedoSettledHandler)(
+@property (copy, nullable) void (^undoRedoSettledHandler)(
         BOOL committed, NSString *_Nullable reason);
+// Fires undoRedoSettledHandler once an undo's or redo's file moves settle.
+- (void)undoRedoDidSettleCommitted:(BOOL)committed reason:(nullable NSString *)reason;
 
-// A same-track replay's resume hint (the convert swap, an MP3 decoder change),
+// YES until an undoable action's file moves settle, so the action cannot be
+// re-entered nor undone before its files land.
+@property (nonatomic, readonly, getter=isFileMoveInFlight) BOOL fileMoveInFlight;
+
+// A same-track replay's resume hint (the convert swap),
 // so Now Playing in its Loading gap shows the resume position rather than 0.
 // Written at the replay, read gated on
 // track identity, cleared by the per-track refresh. Weak, so a replaced
 // playlist dissolves it.
 @property (weak, nullable) AudioTrack *replayResumeTrack;
 @property NSTimeInterval replayResumePosition;
+
+#pragma mark - Construction
+
+// The one constructor road. It stores what it is handed and builds nothing.
+// The app's init (+Construction) passes a nil player and cache, then builds
+// the window, the collaborators and the OS publishers. The host-less tests
+// pass fakes and call buildPlaylistController. The scheduler runs the
+// deferred metadata load's fallback (dispatch_after on main in the app).
+- (instancetype)initWithWindow:(nullable NSWindow *)window
+                   audioPlayer:(nullable AudioPlayer *)audioPlayer
+                 metadataCache:(nullable AudioTrackMetadataCache *)metadataCache
+             metadataScheduler:(VibeScheduler)scheduler NS_DESIGNATED_INITIALIZER;
+// NSWindowController's own roads would leave the scheduler nil, and the
+// first deferred metadata load would call it.
+- (instancetype)initWithWindow:(nullable NSWindow *)window NS_UNAVAILABLE;
+- (nullable instancetype)initWithCoder:(NSCoder *)coder NS_UNAVAILABLE;
+// The playlist controller and the four handlers that make the shell its
+// follow-up. It reads the player and the table, so the app runs it after it
+// builds both.
+- (void)buildPlaylistController;
 
 #pragma mark - The refresh funnel
 

@@ -15,6 +15,7 @@
 #import "AudioPlayer.h"
 #import "AudioTrack.h"
 #import "AudioTrackMetadataCache.h"
+#import "FilePaths.h"
 #import "PlaylistController.h"
 #import "TrackDisplayController.h"
 
@@ -80,9 +81,8 @@
     // record must not follow the source into the Trash. A vanished file's
     // reference URL has a nil path, which fileURLWithPath: throws on.
     NSString *sourcePath = track.url.path;
-    NSURL *sourceURL = sourcePath ? [NSURL fileURLWithPath:sourcePath] : track.url;
-    if ([sourceURL.URLByStandardizingPath.path
-            isEqualToString:outputURL.URLByStandardizingPath.path]) {
+    NSURL *sourceURL = sourcePath ? [NSURL fileURLWithPath:sourcePath isDirectory:NO] : track.url;
+    if ([VibeComparablePath(sourceURL.path) isEqualToString:VibeComparablePath(outputURL.path)]) {
         LogError(@"Convert to FLAC kept the playlist unchanged because the output replaced its source at %@",
                 sourceURL.path);
         NSBeep();
@@ -133,7 +133,9 @@
     // the next row.
     NSInteger successorRow = [self.playlistController getIndexForTrack:self.playlistController.trackEndSuccessor];
     __block AudioTrack *converted = nil;
-    rows = [self.playlistController replaceTracksMatchingTrack:track withURL:outputURL];
+    rows = [self.playlistController replaceTracksMatchingTrack:track usingBlock:^AudioTrack *(AudioTrack *outgoing) {
+        return [outgoing replacementAtURL:outputURL];
+    }];
     [rows enumerateIndexesUsingBlock:^(NSUInteger row, BOOL *stop) {
         AudioTrack *replacement = [self.playlistController trackAtIndex:row];
         if (!replacement) {
@@ -164,27 +166,6 @@
     }
 }
 
-#pragma mark - Undo and redo
-
-// The window's manager is the player's one undo stack.
-- (IBAction)undo:(id)sender {
-    NSUndoManager *manager = self.window.undoManager;
-    if (!self.isConversionUndoRedoInFlight && manager.canUndo) {
-        [manager undo];
-    }
-}
-
-- (IBAction)redo:(id)sender {
-    NSUndoManager *manager = self.window.undoManager;
-    if (!self.isConversionUndoRedoInFlight && manager.canRedo) {
-        [manager redo];
-    }
-}
-
-- (BOOL)isConversionUndoRedoInFlight {
-    return self.fileConverter.isUndoRedoInFlight;
-}
-
 - (void)registerUndoOfConversion:(VibeFLACConversionRecord *)record {
     __weak MainPlayerController *weakSelf = self;
     [self.fileConverter registerUndoForConversion:record undoManager:self.window.undoManager
@@ -202,7 +183,7 @@
             NSBeep();
         }
         [controller.fileConverter refreshDestinationStateForTrack:controller.playlistController.currentTrack];
-        [controller conversionUndoRedoDidSettleCommitted:committed reason:reason];
+        [controller undoRedoDidSettleCommitted:committed reason:reason];
     }];
 }
 
@@ -211,20 +192,14 @@
     LogError(@"Undo could not put %@ back: %@",
             trashURL.lastPathComponent, error.localizedDescription);
     NSBeep();
-    if ([NSFileManager.defaultManager fileExistsAtPath:trashURL.path]) {
-        [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[trashURL]];
-    }
-}
-
-- (void)conversionUndoRedoDidSettleCommitted:(BOOL)committed
-                                      reason:(nullable NSString *)reason {
-    // Always nil in a shipping build. One shot, cleared before it runs: a
-    // timed-out debug command's handler must not fire on a later undo.
-    void (^handler)(BOOL, NSString *_Nullable) = self.conversionUndoRedoSettledHandler;
-    self.conversionUndoRedoSettledHandler = nil;
-    if (handler) {
-        handler(committed, reason);
-    }
+    // Checked off main: the Trash of a share's file is on that share.
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        if ([NSFileManager.defaultManager fileExistsAtPath:trashURL.path]) {
+            run_on_main_thread({
+                [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[trashURL]];
+            });
+        }
+    });
 }
 
 - (IBAction)toggleDeleteOriginalAfterConvert:(id)sender {

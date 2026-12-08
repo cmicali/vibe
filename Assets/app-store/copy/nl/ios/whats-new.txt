@@ -1,23 +1,3 @@
-* Nieuw: Vibe's eigen bestandsbrowser naast de Bestanden-kiezer van het systeem, met Dropbox ingebouwd: log in om je Dropbox te bladeren, te doorzoeken en af te spelen, waarbij het afspelen begint terwijl een nummer wordt gedownload
-* Nieuw: shuffle, alles herhalen en één herhalen, met knoppen naast de afspeelknoppen (verberg ze in Instellingen > Uiterlijk)
-* Nieuw: afspelen van cuesheets, vanuit een .cue-bestand of een in een FLAC ingebed bestand, en M3U-afspeellijsten in de bestandsbrowser
-* Nieuw: afspelen van Ogg Opus, CAF, W64, M4B, M4R en ADTS
-* Nieuw: een crossfade-schuifregelaar, van uit tot 3 seconden in tienden van een seconde
-* Nieuw: de golfvormstijl 3-bands
-* Nieuw: optie om golfvormen te centreren (of niet)
-* Nieuw: een optie voor een afspeelkoplijn, met de hele golfvorm in volle kleur
-* Nieuw: compacte weergaven van Huidig nummer voor lage iPad-vensters
-* Verbeterd: spoelen in FLAC gaat bijna direct, ook in lange bestanden, met minder CPU- en geheugengebruik en betere compatibiliteit
-* Verbeterd: WAV- en AIFF-decodering is sneller, met betere compatibiliteit
-* Verbeterd: afspelen gebruikt minder CPU en energie en tags en illustraties worden sneller gescand
-* Verbeterd: het openen van mappen loopt niet meer vast op trage cloudmappen
-* Verbeterd: scrubben en vegen tussen nummers blijft soepel terwijl een golfvorm wordt geladen
-* Opgelost: crossfade deed niets als het ene nummer in het volgende overging; hij werkte alleen als je zelf van nummer wisselde
-* Opgelost: inzoomen op de golfvorm met twee vingers kon het afspelen terug laten springen
-* Opgelost: terugvegen naar een nummer toonde eerst de oude positie voordat het naar het begin sprong
-* Opgelost: het FX-pad opende na een paar nummerwissels soms niet groter dan zijn cirkel
-* Opgelost: 24- en 32-bits little-endian AIFF-C-bestanden werden met de verkeerde lengte afgespeeld
-* Opgelost: spoelen in MPEG-2 MP3-bestanden met een lage bitrate kwam net iets ernaast uit
-* Opgelost: FLAC-bestanden die hun lengte niet vastleggen, toonden geen duur
-* Opgelost: Vibe kon crashen bij het lezen van tags uit bepaalde beschadigde M4A- en MP3-bestanden
-* Opgelost: Vibe schreef diagnostische logging naar het systeemlogboek
+* Gewijzigd: MP3-, FLAC-, WAV-, AIFF- en Ogg Vorbis-bestanden spelen altijd af met de eigen decoders van Vibe
+* Verbeterd: het afspelen van Ogg Vorbis-bestanden die ook video of een Skeleton-stream bevatten
+* Opgelost: MP3’s van 320 kbps openden traag

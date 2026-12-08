@@ -7,12 +7,14 @@
 #import "AppSettings.h"
 #import "AppSettings+Mac.h"
 #import "AudioTrack.h"
-#import "Fonts.h"
+#import "Fonts+Theme.h"
 #import "PlaylistCoverImageView.h"
+#import "PlaylistRowView.h"
 #import "PlaylistTextCell.h"
 #import "EqualizerIndicatorView.h"
 #import "LoadingIndicatorMath.h"
 #import "LoadingIndicatorView.h"
+#import "NSView+DarkMode.h"
 
 // Also the scroll view's line scroll and the prototypes' height.
 static const CGFloat kPlaylistRowHeight = 28;
@@ -129,10 +131,27 @@ static NSDictionary *numColumnAttributes;
 static NSDictionary *lengthColumnAttributes;
 static NSDictionary *titleAttributes;
 static NSDictionary *artistAttributes;
+// By column base, a column whose switch is off absent; nil with every switch
+// off. Cached so a row view's repeated push compares by pointer.
+static NSDictionary<NSString *, NSColor *> *playingRowColors;
+static NSDictionary<NSString *, NSColor *> *selectedRowColors;
+static NSColor *equalizerBarColor;
 // Not dispatch_once: they carry the theme's fonts and colors, so the
 // PlaylistAppearance effect invalidates them.
 static BOOL cellAttributesBuilt;
 static NSImage *defaultArtImage;
+
+// The row's pairs by the column each draws.
+static NSDictionary<NSString *, NSColor *> *RowTextColors(AppTheme *theme,
+                                                          NSDictionary<NSString *, NSString *> *basesByColumn) {
+    NSMutableDictionary *colors = [NSMutableDictionary dictionary];
+    [basesByColumn enumerateKeysAndObjectsUsingBlock:^(NSString *column, NSString *base, BOOL *stop) {
+        if ([theme playlistColorEnabledForBase:base]) {
+            colors[column] = [theme resolvedPlaylistColorForBase:base];
+        }
+    }];
+    return colors.count > 0 ? [colors copy] : nil;
+}
 
 static void ensureCellAttributes(void) {
     if (!cellAttributesBuilt) {
@@ -151,6 +170,7 @@ static void ensureCellAttributes(void) {
         NSColor *titleColor = [theme resolvedPlaylistColorForBase:kVibeThemeColorPlaylistTitle];
         NSColor *artistColor = [theme resolvedPlaylistColorForBase:kVibeThemeColorPlaylistArtist];
         numColumnAttributes = @{
+                PlaylistColumnAttributeName: kVibeThemeColorPlaylistNumber,
                 NSForegroundColorAttributeName:
                         [theme resolvedPlaylistColorForBase:kVibeThemeColorPlaylistNumber],
                 NSKernAttributeName: @(-1.5),
@@ -160,6 +180,7 @@ static void ensureCellAttributes(void) {
                 NSParagraphStyleAttributeName: right,
         };
         lengthColumnAttributes = @{
+                PlaylistColumnAttributeName: kVibeThemeColorPlaylistDuration,
                 NSForegroundColorAttributeName:
                         [theme resolvedPlaylistColorForBase:kVibeThemeColorPlaylistDuration],
                 NSKernAttributeName: @(-1.0),
@@ -168,22 +189,46 @@ static void ensureCellAttributes(void) {
                 NSParagraphStyleAttributeName: right,
         };
         titleAttributes = @{
+                PlaylistColumnAttributeName: kVibeThemeColorPlaylistTitle,
                 NSForegroundColorAttributeName: titleColor,
                 NSKernAttributeName: @(-0.3),
                 NSFontAttributeName: [Fonts playlistFont],
                 NSParagraphStyleAttributeName: left,
         };
         artistAttributes = @{
+                PlaylistColumnAttributeName: kVibeThemeColorPlaylistArtist,
                 NSForegroundColorAttributeName: artistColor,
                 NSKernAttributeName: @(-0.3),
                 NSFontAttributeName: [Fonts playlistFont],
                 NSParagraphStyleAttributeName: left,
         };
+        playingRowColors = RowTextColors(theme, @{
+                kVibeThemeColorPlaylistNumber: kVibeThemeColorPlaylistPlayingRowNumber,
+                kVibeThemeColorPlaylistTitle: kVibeThemeColorPlaylistPlayingRowTitle,
+                kVibeThemeColorPlaylistArtist: kVibeThemeColorPlaylistPlayingRowArtist,
+                kVibeThemeColorPlaylistDuration: kVibeThemeColorPlaylistPlayingRowDuration,
+        });
+        selectedRowColors = RowTextColors(theme, @{
+                kVibeThemeColorPlaylistNumber: kVibeThemeColorPlaylistSelectedRowNumber,
+                kVibeThemeColorPlaylistTitle: kVibeThemeColorPlaylistSelectedRowTitle,
+                kVibeThemeColorPlaylistArtist: kVibeThemeColorPlaylistSelectedRowArtist,
+                kVibeThemeColorPlaylistDuration: kVibeThemeColorPlaylistSelectedRowDuration,
+        });
+        equalizerBarColor = [NSColor colorWithName:nil dynamicProvider:^NSColor *(NSAppearance *appearance) {
+            return [theme displayColorForBase:kVibeThemeColorPlaylistEqualizer dark:appearance.isDark];
+        }];
     }
 }
 
-+ (void)invalidateCellAttributes {
+// The row text colors are cached with the attributes, so they rebuild too.
+- (void)refreshRowColors {
     cellAttributesBuilt = NO;
+    [self enumerateAvailableRowViewsUsingBlock:^(NSTableRowView *rowView, NSInteger row) {
+        rowView.needsDisplay = YES;
+        if ([rowView isKindOfClass:PlaylistRowView.class]) {
+            [(PlaylistRowView *)rowView applyTextColor];
+        }
+    }];
 }
 
 static NSTextField *makeCellTextField(NSRect frame) {
@@ -235,10 +280,9 @@ static NSTextField *makeCellTextField(NSRect frame) {
                                          (rowHeight - kEqualizerHeight) / 2,
                                          kEqualizerWidth,
                                          kEqualizerHeight)];
-        eqView.barColor = NSColor.whiteColor;
         eqView.autoresizingMask = NSViewMaxXMargin | NSViewMinYMargin;
         [view addSubview:eqView];
-        // The loading bar shares the equalizer's slot and its white.
+        // The loading bar shares the equalizer's slot and stays white.
         CGFloat loadingHeight = VibeLoadingIndicatorMetricsForStyle(
                 VibeLoadingIndicatorStyleRow, kEqualizerWidth).height;
         LoadingIndicatorView *loadingView = [[LoadingIndicatorView alloc]
@@ -344,6 +388,21 @@ static NSTextField *makeCellTextField(NSRect frame) {
     ensureCellAttributes();
     return [[NSAttributedString alloc] initWithString:duration
                                            attributes:lengthColumnAttributes];
+}
+
+// A selected row takes the selected colors, nil included, as it takes the
+// selected fill. A selected playing row never draws the playing colors.
++ (NSDictionary<NSString *, NSColor *> *)textColorsForRowSelected:(BOOL)selected playing:(BOOL)playing {
+    ensureCellAttributes();
+    if (selected) {
+        return selectedRowColors;
+    }
+    return playing ? playingRowColors : nil;
+}
+
++ (NSColor *)equalizerBarColor {
+    ensureCellAttributes();
+    return equalizerBarColor;
 }
 
 + (NSImage *)artworkCellImage:(NSImage *)thumbnail {

@@ -2,7 +2,7 @@
 
 **Status: Not built.** It stands on the Sparkle updater, the `AppStore` configuration and the `VIBE_DIRECT_DISTRIBUTION` marker (`Vibe/Mac/App/AGENTS.md`, Updates). The updater is also what lets Phase 4's data migration reach existing users.
 
-Each phase builds, passes `make test` and can be verified alone. Read first: the root `AGENTS.md`, `Vibe/Mac/App/AGENTS.md` ("Sandbox grants", "The last playlist"), `Vibe/Mac/Convert/AGENTS.md`, `Vibe/Audio/Metadata/Artwork/FolderArt/AGENTS.md`, `Vibe/Mac/Settings/AGENTS.md` and `Tests/AGENTS.md`. The release scripts need the `vibe-release` skill, strings the `vibe-strings` skill, and verification the `vibe-debug` and `vibe-stress` skills.
+Each phase builds, passes `make test` and can be verified alone. Read first: the root `AGENTS.md`, `Vibe/Mac/App/AGENTS.md` ("Sandbox grants", "The last playlist"), `Vibe/Mac/Convert/AGENTS.md`, vibe-libs' `media/Metadata/AGENTS.md` (Folder art), `Vibe/Mac/Settings/AGENTS.md` and `Tests/AGENTS.md`. The release scripts need the `vibe-release` skill, strings the `vibe-strings` skill, and verification the `vibe-debug` and `vibe-stress` skills.
 
 ## The feature
 
@@ -20,13 +20,13 @@ Each phase builds, passes `make test` and can be verified alone. Read first: the
 
 `ENABLE_APP_SANDBOX: YES` is set on the `Vibe` target for every configuration. Debug and Release sign with `Vibe-Direct.entitlements`, which adds Sparkle's installer exceptions. AppStore signs with `Vibe.entitlements`. Both get `network.client` from `ENABLE_OUTGOING_NETWORK_CONNECTIONS`, for Open URL. The code that depends on the sandbox:
 
-- **`FolderAccessManager`** (`Vibe/Mac/App/`): the security-scoped bookmark store, launch restoration with its deadlines and lanes, and `canReadInsideDirectory:`. Readers: `AppDelegate` (the launch order grants → drain → restore, and the playlist-grant handler, which calls the grant panel's `requestAccessForPlaylistFolder:`), `FolderArtResolver` (`canReadInsideDirectory:`), `MainPlayerController`, `SettingsFilesViewController` (the grant list), and `DebugInfo`.
+- **`FolderAccessManager`** (vibe-libs' `files/SandboxAccess`): the security-scoped bookmark store, launch restoration with its deadlines and lanes, and `canReadInsideDirectory:`. Readers: `AppDelegate` (the launch order grants → drain → restore, and the playlist-grant handler, which calls the grant panel's `requestAccessForPlaylistFolder:`), `FolderArtResolver` (through the access provider `AppDelegate` installs, which calls `canReadInsideDirectory:`), `MainPlayerController`, `SettingsFilesViewController` (the grant list), and `DebugInfo`.
 - **`AudioFileConverter+Sandbox`**: the three rungs that get the encoded file out of the container's tmp — plain move, related-item coordinated move, save panel.
 - **Security-scope calls on plain URLs**: `PlaylistController`'s drag-out (`startAccessingSecurityScopedResource` per dragged track) and `ArtworkImageView`'s art drag. Both already tolerate a `NO` answer.
 - **`+realHomeDirectory`** (`getpwuid`): correct in both modes.
 - **Where state lives**: defaults, the PINCache disk caches (`NSCachesDirectory`), `LastPlaylist.m3u` and `ThemeArt/` (`NSApplicationSupportDirectory/<bundle id>/`), saved window state. Sandboxed, all of it resolves under `~/Library/Containers/com.commonwealthrecordings.Vibe/Data/`.
-- **The debug channel** (`DebugMacEntry.h`, `DebugClient.m`): the client and the app meet in the container's tmp and rely on sharing a container. `scripts/build/reset-state.sh` treats the container as the whole state and says so in its header.
-- **Docs and rules** that state "the app is sandboxed" as a fact: root `AGENTS.md` (the folder-art and no-private-APIs bullets), the directory docs above, `SECURITY.md`, and the website copy if it advertises the sandbox.
+- **The debug channel** (`DebugMacEntry.h`, vibe-libs' `dev/DebugChannel/Mac/DebugClient.m`): the client and the app meet in the container's tmp and rely on sharing a container. `scripts/build/reset-state.sh` treats the container as the whole state and says so in its header.
+- **Docs and rules** that state "the app is sandboxed" as a fact: root `AGENTS.md` (the folder-art and no-private-APIs bullets), the directory docs above, and the privacy page (`Assets/Web/privacy/index.html`).
 
 ## Phase 1 — The sandbox becomes a per-configuration setting
 
@@ -46,7 +46,7 @@ The budget is zero new files and zero new types: each item is a branch at the to
   - `canReadInsideDirectory:` answers `YES`.
   - `restoreGrantedAccessWithCompletion:` completes at once with nothing to restore, so the launch order is drain → restore → empty state with no grant wait.
   - Merging a grant from an open or a drop, and persisting, are no-ops; `grantedFolders` is empty.
-  - `requestAccessForPlaylistFolder:` answers `YES` without the panel. `FolderAccessManager+GrantPanel` is not compiled into the path.
+  - `requestAccessForPlaylistFolder:message:prompt:` answers `YES` without the panel. `FolderAccessManager+GrantPanel` is not compiled into the path.
   Do not delete the stored bookmarks key on an unsandboxed launch: a user who moves back to the App Store build keeps a separate container anyway, and the direct defaults never had them.
 - **Settings > Files**: the granted-folders section and Add Common Folder are absent unsandboxed. Check what remains in the pane and whether it still earns a pane.
 - **Converter**: no code change expected. Rung 1 tries the plain move. A failed move still falls through to coordination and the save panel. The encode's temporary file now lives in the per-user `NSTemporaryDirectory()` rather than the container's; confirm the launch sweep of `vibe-convert-<uuid>.flac` targets `NSTemporaryDirectory()` and not a container path. `convertAsksWhereToSave` keeps its meaning.
@@ -101,8 +101,8 @@ Sparkle updates a sandboxed build to an unsandboxed one without special handling
 
 ## Phase 6 — Docs, release, and rollout
 
-- Root `AGENTS.md`: "Building" gains the sandbox column per configuration; the folder-art guarantee's last sentence is restated in terms of *permission panels* (grant or TCC), not grants; `Mac/App/AGENTS.md`, `Convert/AGENTS.md`, `FolderArt/AGENTS.md`, and `Settings/AGENTS.md` each say what their sandbox section does unsandboxed. Every `TRAP:` touched changes in both its copies.
-- `SECURITY.md` and the website say which build is sandboxed.
+- Root `AGENTS.md`: "Building" gains the sandbox column per configuration; the folder-art guarantee's last sentence is restated in terms of *permission panels* (grant or TCC), not grants; `Mac/App/AGENTS.md`, `Convert/AGENTS.md`, vibe-libs' `media/Metadata/AGENTS.md`, and `Settings/AGENTS.md` each say what their sandbox section does unsandboxed. Every `TRAP:` touched changes in both its copies.
+- The privacy page says which build is sandboxed.
 - The `vibe-release`, `vibe-debug`, and `vibe-stress` skills: the two entitlement sets, `SANDBOX=0`, the state locations, and a release checklist line to run the Phase 2 list against both variants.
 - **Roll out as its own release**, first to the `beta` channel, with nothing else risky in it, so a migration report is unambiguous.
 - Release notes: what changed, that the first launch re-scans the library, and that the App Store and direct builds keep separate settings.

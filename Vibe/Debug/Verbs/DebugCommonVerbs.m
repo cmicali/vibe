@@ -17,20 +17,37 @@
 #import "DebugWireFormat.h"
 #import "DebugChannel.h"
 #import "DebugConsistency.h"
+#import "DebugHealth.h"
 #import "AppSettings.h"
 #import "SettingsRules.h"
 #import "AppStats.h"
-#import "NSBundle+BuildInfo.h"
 #import "MusicalKey.h"
 #import "AudioPlayer.h"
 #import "AudioPlayer+Debug.h"
 #import "AudioTrack.h"
 #import "AudioTrackMetadata.h"
-#import "VibeWorkTally.h"
 
-#if TARGET_OS_OSX
-#import <AppKit/AppKit.h>
-#endif
+
+BOOL VibeDebugLaunchSilent(void) {
+    return [NSProcessInfo.processInfo.arguments containsObject:@"--silent"];
+}
+
+BOOL VibeDebugLaunchNoAudioHardware(void) {
+    return [NSProcessInfo.processInfo.arguments containsObject:@"--no-audio-hw"];
+}
+
+BOOL VibeDebugLaunchNoNowPlaying(void) {
+    return VibeDebugLaunchNoAudioHardware()
+            || [NSProcessInfo.processInfo.arguments containsObject:@"--no-now-playing"];
+}
+
+void VibeDebugApplyLaunchFlags(void) {
+    AudioPlayer.debugSilentOutput = VibeDebugLaunchSilent();
+    AudioPlayer.debugNoHardwareOutput = VibeDebugLaunchNoAudioHardware();
+    if (VibeDebugLaunchNoNowPlaying()) {
+        LogInfo(@"Debug launch: no Now Playing controller");
+    }
+}
 
 NSString *VibeDebugPlayerStateName(AudioPlayer *player) {
     if (player.isPlaying) {
@@ -87,7 +104,6 @@ NSMutableDictionary *VibeDebugCommonStateDictionary(id<VibeDebugPlayerSurface> s
         [files addObject:[surface debugPlaylistTrackAtIndex:i].url.lastPathComponent ?: @""];
     }
 
-    NSArray<NSString *> *arguments = NSProcessInfo.processInfo.arguments;
     return [@{
         @"player": [@{
             @"state": VibeDebugPlayerStateName(player),
@@ -99,8 +115,8 @@ NSMutableDictionary *VibeDebugCommonStateDictionary(id<VibeDebugPlayerSurface> s
             @"bufferingRecord": player.debugBufferingRecord,
             @"crossfadeMilliseconds": @(player.crossfadeMilliseconds),
             @"declick": @(player.declick),
-            @"silent": @([arguments containsObject:@"--silent"]),
-            @"noAudioHw": @([arguments containsObject:@"--no-audio-hw"]),
+            @"silent": @(VibeDebugLaunchSilent()),
+            @"noAudioHw": @(VibeDebugLaunchNoAudioHardware()),
         } mutableCopy],
         @"currentTrack": track ? [@{
             @"url": track.url.path ?: @"",
@@ -109,6 +125,8 @@ NSMutableDictionary *VibeDebugCommonStateDictionary(id<VibeDebugPlayerSurface> s
             // Resolved, tag over analysis; empty key strings and BPM 0 when
             // unknown.
             @"bpm": @(track.bpm),
+            @"tempos": track.detectedTempos,
+            @"chosenBPM": @(track.chosenBPM),
             @"key": VibeMusicalKeyMusicalName(track.key),
             @"camelot": VibeMusicalKeyCamelotName(track.key),
         } mutableCopy] : (id)NSNull.null,
@@ -124,38 +142,22 @@ NSMutableDictionary *VibeDebugCommonStateDictionary(id<VibeDebugPlayerSurface> s
     } mutableCopy];
 }
 
+NSDictionary *VibeTransportCmd(NSString *usage, void (^action)(id controller)) {
+    return VibeDebugCmd(usage, 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId,
+                                              id<VibeDebugPlayerSurface> surface) {
+        action(surface);
+        return VibeJSONString(surface.debugActionSummary);
+    });
+}
+
 NSArray<NSDictionary *> *VibeDebugCommonCommandTable(void) {
     static NSArray<NSDictionary *> *table;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         NSArray<NSDictionary *> *own = @[
-            VibeDebugCmd(@"work_tally <begin|end>", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId,
-                                                                  id<VibeDebugPlayerSurface> surface) {
-                if (tokens.count == 2 && [tokens[1] isEqualToString:@"begin"]) {
-                    VibeWorkTallyBeginWindow("debug");
-                    return VibeJSONString(@{@"ok": @YES});
-                }
-                if (tokens.count == 2 && [tokens[1] isEqualToString:@"end"]) {
-                    return VibeJSONString(VibeWorkTallyTakeWindow());
-                }
-                return VibeErrorJSON(@"usage: work_tally <begin|end>");
-            }),
             VibeDebugCmd(@"dump_state", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId,
                                                        id<VibeDebugPlayerSurface> surface) {
                 return VibeJSONString(surface.debugStateDictionary);
-            }),
-            // Which build answered: two instances race for the channel, and a
-            // stale one replies like a fresh one.
-            VibeDebugCmd(@"dump_build", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId,
-                                                       id<VibeDebugPlayerSurface> surface) {
-                NSBundle *bundle = NSBundle.mainBundle;
-                return VibeJSONString(@{
-                    @"version": bundle.vibeVersionString,
-                    @"git": bundle.vibeGitString,
-                    @"built": bundle.vibeBuildTimeString,
-                    @"pid": @(NSProcessInfo.processInfo.processIdentifier),
-                    @"path": bundle.bundlePath,
-                });
             }),
             VibeDebugCmd(@"dump_stats", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId,
                                                        id<VibeDebugPlayerSurface> surface) {
@@ -168,9 +170,9 @@ NSArray<NSDictionary *> *VibeDebugCommonCommandTable(void) {
             }),
             VibeDebugCmd(@"dump_now_playing", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId,
                                                              id<VibeDebugPlayerSurface> surface) {
-                // TRAP: --no-audio-hw and --no-now-playing suppress the
-                // publish and the command registration outright, so under
-                // either this always reports hasInfo: 0 (NowPlayingController.h).
+                // TRAP: under --no-audio-hw or --no-now-playing the shell
+                // makes no controller, so this always reports hasInfo: 0
+                // (VibeDebugLaunchNoNowPlaying).
                 NSDictionary *info = MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo;
                 NSMutableDictionary *out = [NSMutableDictionary dictionary];
                 out[@"hasInfo"] = @(info != nil);
@@ -338,24 +340,13 @@ NSArray<NSDictionary *> *VibeDebugCommonCommandTable(void) {
                     @"violations": violations,
                 });
             }),
-            // Ends the app without a signal, the only way to end one Xcode is
-            // debugging (the debugger traps SIGTERM), and on macOS the only
-            // exit that runs applicationWillTerminate:'s AppStats flush. The
-            // reply is written first because nothing survives to write it; the
-            // exit is deferred so the calling drain finishes.
-            VibeDebugCmd(@"quit", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId,
-                                                 id<VibeDebugPlayerSurface> surface) {
-                VibeWriteDebugResponse(commandId, VibeJSONString(@{@"ok": @YES, @"quitting": @YES}));
-                run_on_main_thread({
-#if TARGET_OS_OSX
-                    [NSApp terminate:nil];
-#else
-                    // UIKit has no terminate; the simulator test loop wants
-                    // exactly this.
-                    exit(0);
-#endif
+            // Sample dump_health right after it for a reading taken at rest.
+            VibeDebugCmd(@"quiesce", 20, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId,
+                                                     id<VibeDebugPlayerSurface> surface) {
+                VibeDebugQuiesce(surface, ^(NSString *response) {
+                    VibeWriteDebugResponse(commandId, response);
                 });
-                return nil; // written above, before the app goes away
+                return nil; // response written by the poll
             }),
         ];
         table = [[[own arrayByAddingObjectsFromArray:VibeDebugStallVerbs()]

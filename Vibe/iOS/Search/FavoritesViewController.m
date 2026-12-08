@@ -6,7 +6,7 @@
 #import "FavoritesViewController.h"
 
 #import "AppSettings.h"
-#import "DropboxMirror.h"
+#import "DropboxMirror+Shared.h"
 #import "FavoritesStore.h"
 #import "FileRow.h"
 #import "PlaybackController.h"
@@ -102,7 +102,7 @@ static NSString *const kFavoriteCellIdentifier = @"favorite";
     // Nil, not empty, so the row draws one line.
     content.secondaryText = favorite.location.length > 0 ? favorite.location : nil;
     [content vibeApplyFileNameStyle];
-    [content vibeApplyFileIconForName:nil folder:YES art:nil];
+    [content vibeApplyFileIconForFolder:YES playlist:NO art:nil];
     [cell vibeApplyRowContent:content opening:[self favoriteIsOpening:favorite]];
     return cell;
 }
@@ -158,7 +158,7 @@ static NSString *const kFavoriteCellIdentifier = @"favorite";
         });
         UIAction *remove = VibeMenuAction(STR_MENU_CONTEXT_REMOVE_FAVORITE, @"star.slash", ^{
             // By path, not row: the list can move while the menu is up.
-            [FavoritesStore.shared removeFolderURL:[NSURL fileURLWithPath:favorite.path]];
+            [FavoritesStore.shared removeFolderURL:[NSURL fileURLWithPath:favorite.path isDirectory:YES]];
         });
         remove.attributes = UIMenuElementAttributesDestructive;
         UIMenu *destructive = [UIMenu menuWithTitle:@""
@@ -194,7 +194,8 @@ static NSString *const kFavoriteCellIdentifier = @"favorite";
     // would append to the new playlist, and a replace landing after a newer
     // open would take its place (the session and the replace funnel drop them).
     uint64_t token = appending ? [_playback addRequestToken]
-                               : [_playback replaceRequestTokenOpening:[NSURL fileURLWithPath:favorite.path]];
+                               : [_playback replaceRequestTokenOpening:[NSURL fileURLWithPath:favorite.path
+                                                                                   isDirectory:YES]];
     __weak FavoritesViewController *weakSelf = self;
     [FavoritesStore.shared resolveFavorite:favorite completion:^(NSURL *folderURL) {
         [weakSelf finishOpeningFavorite:favorite folderURL:folderURL

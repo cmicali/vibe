@@ -12,10 +12,11 @@
 #import "AppDelegate.h"
 #import "AppSettings.h"
 #import "AppSettings+Mac.h"
+#import "DebugInternal.h"
 #import "DebugWireFormat.h"
 #import "DrawnControls.h"
 #import "PlatformColor.h"
-#import "SettingsFormViews.h"
+#import "SettingsFormViews+Debug.h"
 #import "SettingsWindowController.h"
 
 #pragma mark - Reaching the window
@@ -110,153 +111,8 @@ void VibeDebugSettingsRefreshSelectedPane(void) {
 
 #pragma mark - Control inventory
 
-// One addressable thing in a pane. `name` is what settings_click matches on
-// first: a button's own title, else its form row's title.
-@interface VibeSettingsElement : NSObject
-@property (nonatomic, strong) NSView *view;
-@property (nonatomic, copy) NSString *kind;
-@property (nonatomic, copy) NSString *name;
-@property (nonatomic, copy, nullable) NSString *label;
-// The grouped-form row the element sits in, nil outside one.
-@property (nonatomic, weak, nullable) SettingsRowView *row;
-@end
-
-@implementation VibeSettingsElement
-@end
-
-// A checkbox and a radio are indistinguishable through NSButton: setButtonType:
-// leaves both cells with the same state and highlight masks, and the button's
-// own accessibilityRole reads AXUnknown until an accessibility client attaches.
-// The CELL's role is the one AppKit fills in eagerly, and it is exact.
-static NSString *VibeButtonKind(NSButton *button) {
-    NSAccessibilityRole role = button.cell.accessibilityRole;
-    if ([role isEqualToString:NSAccessibilityRadioButtonRole]) {
-        return @"radio";
-    }
-    if ([role isEqualToString:NSAccessibilityCheckBoxRole]) {
-        return @"checkbox";
-    }
-    // A push button, and the fallback for a role AppKit did not answer for:
-    // the click path is the same either way, and the state still rides in the
-    // dump for a caller to read.
-    return @"button";
-}
-
-static NSString *VibeElementKind(NSView *view) {
-    if ([view isKindOfClass:NSPopUpButton.class]) {
-        return ((NSPopUpButton *)view).pullsDown ? @"pulldown" : @"popup";
-    }
-    if ([view isKindOfClass:NSButton.class]) {
-        return VibeButtonKind((NSButton *)view);
-    }
-    if ([view isKindOfClass:NSTableView.class]) {
-        return @"table";
-    }
-    if ([view isKindOfClass:NSTextField.class]) {
-        return ((NSTextField *)view).isEditable ? @"field" : @"label";
-    }
-    if ([view isKindOfClass:NSSlider.class]) {
-        return @"slider";
-    }
-    if ([view isKindOfClass:VibeSwitch.class]) {
-        return @"switch";
-    }
-    if ([view isKindOfClass:NSColorWell.class]) {
-        return @"colorwell";
-    }
-    if ([view isKindOfClass:NSControl.class]) {
-        return @"control";
-    }
-    return nil; // a container: recurse into it
-}
-
-static NSString *VibeElementName(NSView *view, NSString *kind, NSString *rowLabel) {
-    if ([kind isEqualToString:@"pulldown"]) {
-        // A pull-down draws its title from the item at index 0, which is never
-        // chosen, so that is the name on screen.
-        NSString *title = ((NSPopUpButton *)view).itemArray.firstObject.title;
-        if (title.length) {
-            return title;
-        }
-    }
-    else if ([view isKindOfClass:NSButton.class] && ![view isKindOfClass:NSPopUpButton.class]) {
-        NSString *title = ((NSButton *)view).title;
-        if (title.length) {
-            return title;
-        }
-    }
-    if (rowLabel.length) {
-        return rowLabel;
-    }
-    if ([view isKindOfClass:NSTextField.class]) {
-        NSString *text = ((NSTextField *)view).stringValue;
-        if (text.length) {
-            return text;
-        }
-    }
-    return kind;
-}
-
-static void VibeCollectElements(NSView *view, NSString *rowLabel, SettingsRowView *row,
-                                NSMutableArray<VibeSettingsElement *> *out) {
-    // A scroll view's scrollers are NSControls, and nothing a caller would ever
-    // aim at; the document view inside it still gets collected.
-    if ([view isKindOfClass:NSScroller.class]) {
-        return;
-    }
-
-    // A form row's title addresses the controls beside it; the title and
-    // caption are structure, not elements. A section passes its header down
-    // the same way, so an untitled row (the Files pane's folder list) answers
-    // to its section's header.
-    if ([view isKindOfClass:SettingsRowView.class]) {
-        SettingsRowView *row = (SettingsRowView *)view;
-        NSString *title = row.titleLabel.stringValue;
-        NSString *label = title.length ? title : rowLabel;
-        for (NSView *subview in view.subviews) {
-            if (subview == row.titleLabel || subview == row.captionLabel) {
-                continue;
-            }
-            VibeCollectElements(subview, label, row, out);
-        }
-        return;
-    }
-    if ([view isKindOfClass:SettingsSectionView.class]) {
-        SettingsSectionView *section = (SettingsSectionView *)view;
-        NSString *header = section.headerLabel.stringValue;
-        NSString *label = header.length ? header : rowLabel;
-        for (NSView *subview in view.subviews) {
-            if (subview == section.headerLabel) {
-                continue;
-            }
-            VibeCollectElements(subview, label, row, out);
-        }
-        return;
-    }
-    NSString *kind = VibeElementKind(view);
-    if (kind) {
-        VibeSettingsElement *element = [[VibeSettingsElement alloc] init];
-        element.view = view;
-        element.kind = kind;
-        element.label = rowLabel;
-        element.row = row;
-        element.name = VibeElementName(view, kind, rowLabel);
-        [out addObject:element];
-        // A control's own subviews are its innards, never separate controls;
-        // a table's cell views are reported as its rows instead.
-        return;
-    }
-    // A stack view or a scroll view: pass the row label through, so the radios
-    // inside one still answer to the row they sit in.
-    for (NSView *subview in view.subviews) {
-        VibeCollectElements(subview, rowLabel, row, out);
-    }
-}
-
 static NSArray<VibeSettingsElement *> *VibeElementsForPane(NSViewController *pane) {
-    NSMutableArray<VibeSettingsElement *> *elements = [NSMutableArray array];
-    VibeCollectElements(pane.view, nil, nil, elements);
-    return elements;
+    return [SettingsRowView debugElementsInView:pane.view];
 }
 
 #pragma mark - Rendering one control
@@ -497,8 +353,8 @@ static VibeSettingsElement *VibeElementForToken(NSArray<VibeSettingsElement *> *
     return nil;
 }
 
-static NSMenuItem *VibeMenuItemForToken(NSPopUpButton *popUp, NSString *token, NSString **errorJSON) {
-    NSArray<NSMenuItem *> *items = popUp.itemArray;
+static NSMenuItem *VibeMenuItemForToken(NSMenu *menu, NSString *token, NSString **errorJSON) {
+    NSArray<NSMenuItem *> *items = menu.itemArray;
     if ([token hasPrefix:@"#"]) {
         NSScanner *scanner = [NSScanner scannerWithString:[token substringFromIndex:1]];
         NSInteger index = 0;
@@ -507,7 +363,7 @@ static NSMenuItem *VibeMenuItemForToken(NSPopUpButton *popUp, NSString *token, N
             return items[(NSUInteger)index];
         }
         *errorJSON = VibeErrorJSON(@"no item %@ in '%@' (it has %lu)",
-                token, popUp.itemArray.firstObject.title ?: @"", (unsigned long)items.count);
+                token, items.firstObject.title ?: @"", (unsigned long)items.count);
         return nil;
     }
     for (NSUInteger pass = 0; pass < 2; pass++) {
@@ -607,7 +463,7 @@ static NSString *VibeChooseMenuItem(VibeSettingsElement *element, NSString *valu
                 element.name, element.name);
     }
     NSString *errorJSON = nil;
-    NSMenuItem *item = VibeMenuItemForToken(popUp, value, &errorJSON);
+    NSMenuItem *item = VibeMenuItemForToken(popUp.menu, value, &errorJSON);
     if (!item) {
         return errorJSON;
     }
@@ -1001,9 +857,46 @@ NSString *VibeDebugSettingsReveal(NSArray<NSString *> *tokens) {
         return errorJSON;
     }
     NSView *card = [SettingsSectionView sectionContaining:element.view] ?: element.view;
-    NSView *document = card.enclosingScrollView.documentView;
-    [document scrollPoint:NSMakePoint(0, NSMinY([card convertRect:card.bounds toView:document]) - 12)];
+    [SettingsPaneViewController scrollCardToTop:card animated:NO];
     return VibeClickReply(element, @"revealed");
+}
+
+// A right-click opens the nearest menu up the view chain, since a view with
+// none passes the event to its superview. A disabled control still opens one.
+NSString *VibeDebugSettingsMenu(NSArray<NSString *> *tokens) {
+    BOOL onRow = tokens.count >= 3 && [tokens[2] caseInsensitiveCompare:@"row"] == NSOrderedSame;
+    NSUInteger itemIndex = onRow ? 3 : 2;
+    if (tokens.count < 2 || tokens.count > itemIndex + 1) {
+        return VibeErrorJSON(@"usage: settings_menu <control> [row] [item] — quote names with spaces");
+    }
+    NSString *errorJSON = nil;
+    VibeSettingsElement *element = VibeVisibleSettingsElement(tokens[1], &errorJSON);
+    if (!element) {
+        return errorJSON;
+    }
+    NSView *view = onRow ? element.row : element.view;
+    while (view && !view.menu) {
+        view = view.superview;
+    }
+    NSMenu *menu = view.menu;
+    if (!menu) {
+        return VibeErrorJSON(@"a right-click on '%@' opens no menu", element.name);
+    }
+    NSMutableDictionary *reply = [@{@"ok": @YES, @"control": element.name,
+                                    @"menuOwner": view == element.row ? @"row" : view.className,
+                                    @"items": VibeMenuArray(menu)} mutableCopy];
+    if (tokens.count > itemIndex) {
+        NSMenuItem *item = VibeMenuItemForToken(menu, tokens[itemIndex], &errorJSON);
+        if (!item) {
+            return errorJSON;
+        }
+        if (!item.isEnabled) {
+            return VibeErrorJSON(@"menu item '%@' is disabled", item.title);
+        }
+        [menu performActionForItemAtIndex:[menu indexOfItem:item]];
+        reply[@"performed"] = item.title;
+    }
+    return VibeJSONString(reply);
 }
 
 #endif

@@ -3,16 +3,23 @@
 //  Vibe
 //
 //  Validation for every item the controller targets (MenuValidationRules.h),
-//  and the delegate-built View > Theme submenu.
+//  and the delegate-built View > Theme submenu and BPM readout's Tempo menu.
 //
 
 #import "MainPlayerController.h"
+
+@class AudioTrack;
 
 NS_ASSUME_NONNULL_BEGIN
 
 @interface MainPlayerController (Menus) <NSMenuItemValidation>
 
 - (IBAction)selectTheme:(id)sender;
+// The BPM readout's Tempo menu. representedObject is the tempo, 0 for Automatic.
+- (IBAction)chooseDisplayedTrackTempo:(NSMenuItem *)sender;
+// The one home of a Tempo menu pick, the row menu's and the readout's: it
+// stamps every row sounding the track. 0 is Automatic.
+- (void)chooseTempo:(float)bpm forTrack:(AudioTrack *)track;
 
 // What choosing the item would do: validated first, sent with the item as
 // sender (Size and Pitch Range read its identifier), and only after

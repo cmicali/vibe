@@ -4,6 +4,7 @@
 //
 
 #import "SettingsFilesViewController.h"
+#import "AppDelegate.h"
 #import "AppSettings.h"
 #import "AppSettings+Mac.h"
 #import "FolderAccessManager.h"
@@ -35,6 +36,8 @@ static NSString *const kAlbumArtFolder = @"file_then_folder";
 @end
 
 @interface SettingsFilesViewController () <NSTableViewDataSource, NSTableViewDelegate>
+// The app delegate's.
+@property (nonatomic, readonly) FolderAccessManager *folderAccessManager;
 @end
 
 @implementation SettingsFilesViewController {
@@ -61,7 +64,7 @@ static NSString *const kAlbumArtFolder = @"file_then_folder";
         [self addItem:VibeFolderOpenSortDisplayName(sort) value:@(sort) to:_folderSortPopUp];
     }
 
-    _albumArtPopUp = [self popUpButtonWithWidth:260 action:@selector(albumArtSourceChanged:)];
+    _albumArtPopUp = [self popUpButtonWithWidth:320 action:@selector(albumArtSourceChanged:)];
     [self addItem:STR_SETTINGS_ALBUM_ART_FILE_ONLY value:kAlbumArtFileOnly to:_albumArtPopUp];
     [self addItem:STR_SETTINGS_ALBUM_ART_FOLDER value:kAlbumArtFolder to:_albumArtPopUp];
     NSTextField *explainLabel = [self wrappingLabelWithString:STR_SETTINGS_PERMISSIONS_EXPLAIN];
@@ -94,8 +97,7 @@ static NSString *const kAlbumArtFolder = @"file_then_folder";
     [self loadPaneWithSections:@[
         [SettingsSectionView sectionWithHeader:STR_SETTINGS_OPENING_FILES_SECTION rows:@[
             [SettingsRowView rowWithTitle:STR_SETTINGS_FOLDER_SORT_LABEL control:_folderSortPopUp],
-            [SettingsRowView rowWithTitle:STR_SETTINGS_ALBUM_ART_LABEL
-                                  caption:STR_SETTINGS_ALBUM_ART_CAPTION control:_albumArtPopUp],
+            [SettingsRowView rowWithTitle:STR_SETTINGS_ALBUM_ART_LABEL control:_albumArtPopUp],
         ]],
         [SettingsSectionView sectionWithHeader:STR_SETTINGS_PERMISSIONS_LABEL rows:@[
             [SettingsRowView rowWithContentView:explainLabel],
@@ -103,11 +105,9 @@ static NSString *const kAlbumArtFolder = @"file_then_folder";
             buttonRow,
         ]],
         [SettingsSectionView sectionWithHeader:STR_SETTINGS_CONVERT_SECTION rows:@[
-            [SettingsRowView rowWithTitle:STR_SETTINGS_CONVERT_ENABLED
-                                  caption:STR_SETTINGS_CONVERT_ENABLED_CAPTION control:_convertEnabledSwitch],
+            [SettingsRowView rowWithTitle:STR_SETTINGS_CONVERT_ENABLED control:_convertEnabledSwitch],
             [SettingsRowView rowWithTitle:STR_SETTINGS_CONVERT_DEST_LABEL control:_convertDestinationPopUp],
-            [SettingsRowView rowWithTitle:STR_SETTINGS_DELETE_ORIGINAL
-                                  caption:STR_SETTINGS_DELETE_ORIGINAL_CAPTION control:_deleteOriginalSwitch],
+            [SettingsRowView rowWithTitle:STR_SETTINGS_DELETE_ORIGINAL control:_deleteOriginalSwitch],
         ]],
     ]];
     // The list is its own divider; the section's hairlines would double it.
@@ -152,7 +152,7 @@ static NSString *const kAlbumArtFolder = @"file_then_folder";
 }
 
 - (void)refreshFromSettings {
-    _folders = FolderAccessManager.sharedInstance.grantedFolders;
+    _folders = self.folderAccessManager.grantedFolders;
     [_tableView reloadData];
     [self updateRemoveButton];
     [self rebuildCommonFolderMenu];
@@ -205,7 +205,7 @@ static NSString *const kAlbumArtFolder = @"file_then_folder";
         if (exists && !exists.boolValue) {
             title = [NSString stringWithFormat:STR_SETTINGS_FOLDER_NOT_FOUND, name];
             available = NO;
-        } else if ([self.class folderGranted:path in:self.grantedPaths]) {
+        } else if ([self.folderAccessManager coversFolder:path]) {
             title = [NSString stringWithFormat:STR_SETTINGS_FOLDER_ALREADY_ADDED, name];
             available = NO;
         }
@@ -261,33 +261,19 @@ static NSString *const kDropboxCloudStorageSubpath = @"Library/CloudStorage/Drop
             && isDirectory;
 }
 
-// The manager's rule, so "Already accessible" cannot drift from what adding
-// the folder would do.
-+ (BOOL)folderGranted:(NSString *)path in:(NSArray<NSString *> *)paths {
-    return [FolderAccessManager path:path isCoveredByAnyOf:paths];
-}
-
-// An unavailable grant is the folder worth offering again; a restoring one
-// still counts, or the menu briefly offers a duplicate at launch.
-- (NSArray<NSString *> *)grantedPaths {
-    NSMutableArray<NSString *> *paths = [NSMutableArray arrayWithCapacity:_folders.count];
-    for (VibeGrantedFolder *folder in _folders) {
-        if (folder.state != VibeGrantedFolderStateUnavailable) {
-            [paths addObject:folder.path];
-        }
-    }
-    return paths;
-}
-
 + (NSString *)homeFolderPath {
     return FolderAccessManager.realHomeDirectory;
+}
+
+- (FolderAccessManager *)folderAccessManager {
+    return ((AppDelegate *)NSApp.delegate).folderAccessManager;
 }
 
 #pragma mark - Actions
 
 - (void)toggleConversion:(VibeSwitch *)sender {
     AppSettings.sharedInstance.convertEnabled = sender.state == NSControlStateValueOn;
-    [self.playerController applySettingsLiveEffects:VibeSettingsLiveEffectConvertMenu];
+    [self applyLiveEffects:VibeSettingsLiveEffectConvertMenu];
     [self refreshFromSettings];
 }
 
@@ -310,7 +296,7 @@ static NSString *const kDropboxCloudStorageSubpath = @"Library/CloudStorage/Drop
     AppSettings.sharedInstance.useFolderArt = [_albumArtPopUp.selectedItem.representedObject isEqual:kAlbumArtFolder];
     // TRAP: the resolver caches this setting and FolderArt is its only re-read;
     // without it the write is never observed.
-    [self.playerController applySettingsLiveEffects:VibeSettingsLiveEffectFolderArt];
+    [self applyLiveEffects:VibeSettingsLiveEffectFolderArt];
 }
 
 - (void)addFolder:(id)sender {
@@ -320,7 +306,7 @@ static NSString *const kDropboxCloudStorageSubpath = @"Library/CloudStorage/Drop
     panel.allowsMultipleSelection = YES;
     [panel beginSheetModalForWindow:self.view.window completionHandler:^(NSInteger result) {
         if (result == NSModalResponseOK) {
-            [FolderAccessManager.sharedInstance noteOpenedURLs:panel.URLs];
+            [self.folderAccessManager noteOpenedURLs:panel.URLs];
         }
     }];
 }
@@ -340,7 +326,7 @@ static NSString *const kDropboxCloudStorageSubpath = @"Library/CloudStorage/Drop
     panel.prompt = STR_PLAYLIST_GRANT_BUTTON;
     [panel beginSheetModalForWindow:self.view.window completionHandler:^(NSInteger result) {
         if (result == NSModalResponseOK) {
-            [FolderAccessManager.sharedInstance noteOpenedURLs:panel.URLs];
+            [self.folderAccessManager noteOpenedURLs:panel.URLs];
         }
     }];
 }
@@ -348,7 +334,7 @@ static NSString *const kDropboxCloudStorageSubpath = @"Library/CloudStorage/Drop
 - (void)removeFolder:(id)sender {
     NSIndexSet *rows = _tableView.selectedRowIndexes;
     if (rows.count > 0) {
-        [FolderAccessManager.sharedInstance removeFoldersAtIndexes:rows];
+        [self.folderAccessManager removeFoldersAtIndexes:rows];
     }
 }
 
@@ -396,8 +382,8 @@ static NSString *const kDropboxCloudStorageSubpath = @"Library/CloudStorage/Drop
 
 #pragma mark - Dropping folders in
 
-// TRAP: never stat a drag. Validation runs on main per mouse move, so
-// folder-ness is asked of the pasteboard; public.folder also refuses a package.
+// Asked of the pasteboard once per drag (pasteboardOfDrag:canReadURLsWithOptions:).
+// public.folder also refuses a package.
 + (NSDictionary<NSPasteboardReadingOptionKey, id> *)folderReadingOptions {
     return @{
         NSPasteboardURLReadingFileURLsOnlyKey: @YES,
@@ -410,8 +396,7 @@ static NSString *const kDropboxCloudStorageSubpath = @"Library/CloudStorage/Drop
                 validateDrop:(id<NSDraggingInfo>)info
                  proposedRow:(NSInteger)row
        proposedDropOperation:(NSTableViewDropOperation)operation {
-    if (![info.draggingPasteboard canReadObjectForClasses:@[NSURL.class]
-                                                  options:self.class.folderReadingOptions]) {
+    if (![self pasteboardOfDrag:info canReadURLsWithOptions:self.class.folderReadingOptions]) {
         return NSDragOperationNone;
     }
     [tableView setDropRow:-1 dropOperation:NSTableViewDropOn];
@@ -435,7 +420,7 @@ static NSString *const kDropboxCloudStorageSubpath = @"Library/CloudStorage/Drop
         [urls addObject:path ? [NSURL fileURLWithPath:path isDirectory:YES] : url];
     }
     // The drag carries the sandbox grant the bookmark is made from.
-    [FolderAccessManager.sharedInstance noteOpenedURLs:urls];
+    [self.folderAccessManager noteOpenedURLs:urls];
     return YES;
 }
 

@@ -21,30 +21,38 @@
 #import "AppTheme+Archive.h"
 #import "WaveformRendererRegistry.h"
 #import "WaveformTheme.h"
+#import "WaveformTheme+Settings.h"
 #import "MainPlayerController+Settings.h"
 #import "SettingsWindowController.h" // the toolbar navigation control follows the pane's pages
 #import "SettingsRules.h"
+#import "StringRules.h"
 #import "VibeStrings.h"
 
 static const NSUInteger kThemeListRowCount = 10;
 static NSString *const kThemeCellIdentifier = @"themeCell";
 static NSString *const kThemeGroupCellIdentifier = @"themeGroupCell";
+// Header rows in _themeRows. Not identifiers: built-ins are plain names and
+// user themes are UUIDs, so neither can collide.
+static NSString *const kThemeRowUserHeader = @"//user";
+static NSString *const kThemeRowBuiltInHeader = @"//built-in";
 
 @implementation SettingsThemesViewController {
     NSTableView *_themeTable;
     NSButton *_removeThemeButton;
-    // Store order, built-ins first. Rows include group headers (identifierForRow:).
+    // Store order, built-ins first.
     NSArray<NSString *> *_themeIdentifiers;
+    // The list's rows: an identifier, or a group header sentinel. The user's
+    // themes come first, under their header, so a new theme lands in view.
+    NSArray<NSString *> *_themeRows;
+    // Read once per refresh for the active row's "(Modified)".
+    BOOL _activeThemeModified;
     NSArray<NSView *> *_listSections;
     // The same theme field as the editor's _waveformPopUp.
     NSPopUpButton *_listWaveformPopUp;
-    SettingsRowView *_currentThemeRow;
     NSButton *_editThemeButton, *_revertThemeButton;
     NSMutableArray<NSImageView *> *_waveformPreviews;
     NSArray *_waveformPreviewKey;
     BOOL _editorShown;
-    // Theme list swatches by "identifier|dark" or "|light", the active theme's excepted.
-    NSMutableDictionary<NSString *, NSImage *> *_swatches;
     // TRAP: reloadData and the programmatic reselect both post
     // selection-changed; treated as activations, they recurse
     // refreshFromSettings into a stack overflow.
@@ -87,30 +95,28 @@ static NSString *const kThemeGroupCellIdentifier = @"themeGroupCell";
                                         target:self action:@selector(editTheme:)];
     NSButton *exportButton = [NSButton buttonWithTitle:STR_SETTINGS_THEME_EXPORT
                                                 target:self action:@selector(exportTheme:)];
+    _revertThemeButton = [NSButton buttonWithTitle:STR_SETTINGS_THEME_REVERT
+            target:self action:@selector(revertTheme:)];
+    // The library's buttons lead; the selected theme's own, Revert and
+    // Customize…, trail, since the selected row is the current theme.
     NSStackView *buttons = [NSStackView stackViewWithViews:
             @[addButton, _removeThemeButton, exportButton]];
+    [buttons addView:_revertThemeButton inGravity:NSStackViewGravityTrailing];
+    [buttons addView:_editThemeButton inGravity:NSStackViewGravityTrailing];
     buttons.spacing = 8;
     SettingsRowView *buttonRow = [SettingsRowView rowWithContentView:buttons];
 
     // A THEME field: over a built-in, an edit lands in the divergence key.
     _listWaveformPopUp = [self waveformStylePopUpButton];
 
-    _revertThemeButton = [NSButton buttonWithTitle:STR_SETTINGS_THEME_REVERT
-            target:self action:@selector(revertTheme:)];
-    NSStackView *themeActions = [NSStackView stackViewWithViews:@[_revertThemeButton, _editThemeButton]];
-    themeActions.spacing = 8;
-    _currentThemeRow = [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_CURRENT
-            control:themeActions];
-
     _listSections = @[
-        [SettingsSectionView sectionWithHeader:STR_SETTINGS_THEME_CURRENT rows:@[
-            _currentThemeRow,
-            [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_WAVEFORM_STYLE control:_listWaveformPopUp],
-            [SettingsRowView rowWithContentView:[self waveformPreviewView]],
-        ]],
         [SettingsSectionView sectionWithHeader:STR_SETTINGS_THEMES_SECTION rows:@[
             listRow,
             buttonRow,
+        ]],
+        [SettingsSectionView sectionWithHeader:STR_SETTINGS_WAVEFORM_SECTION rows:@[
+            [SettingsRowView rowWithTitle:STR_SETTINGS_THEME_WAVEFORM_STYLE control:_listWaveformPopUp],
+            [SettingsRowView rowWithContentView:[self waveformPreviewView]],
         ]],
     ];
     // The list is its own divider; the section's hairline would double it.
@@ -175,12 +181,22 @@ static NSString *const kThemeGroupCellIdentifier = @"themeGroupCell";
     }
     if (forward) [AppSettings.sharedInstance redoThemeEdit];
     else [AppSettings.sharedInstance undoThemeEdit];
-    [self.playerController applySettingsLiveEffects:VibeSettingsLiveEffectThemeApply];
+    [self applyLiveEffects:VibeSettingsLiveEffectThemeApply];
     [self refreshFromSettings];
 }
 
+NSString *const kVibeThemeEditorPage = @"editor";
+
 - (BOOL)editorShown {
     return _editorShown;
+}
+
+- (NSString *)currentPage {
+    return _editorShown ? kVibeThemeEditorPage : nil;
+}
+
+- (void)showPage:(NSString *)page {
+    [self setEditorShown:[page isEqualToString:kVibeThemeEditorPage]];
 }
 
 - (void)setEditorShown:(BOOL)shown {
@@ -192,6 +208,11 @@ static NSString *const kThemeGroupCellIdentifier = @"themeGroupCell";
         [self closeEditorPanels];
     }
     [self refreshFromSettings]; // reaches applyEditorVisibility via the resolver
+    if (shown) {
+        // Showing the page scrolls nothing, so the jump bar is synced here.
+        [self.view layoutSubtreeIfNeeded];
+        [self syncEditorJumpSelection];
+    }
 }
 
 // A hit only the editor holds opens it, so the row it names is on screen.
@@ -231,7 +252,7 @@ static NSString *const kThemeGroupCellIdentifier = @"themeGroupCell";
     AppSettings.sharedInstance.windowAppearancePreviewStyle =
             dark ? SETTINGS_VALUE_WINDOW_APPEARANCE_SYSTEM_DARK
                  : SETTINGS_VALUE_WINDOW_APPEARANCE_SYSTEM_LIGHT;
-    [self.playerController applySettingsLiveEffects:VibeSettingsLiveEffectWindowAppearance];
+    [self applyLiveEffects:VibeSettingsLiveEffectWindowAppearance];
     // For callers other than the toggle (the debug channel).
     [(SettingsWindowController *)self.view.window.windowController updateNavigation];
 }
@@ -242,17 +263,15 @@ static NSString *const kThemeGroupCellIdentifier = @"themeGroupCell";
     [self closeEditorPanels];
     if (AppSettings.sharedInstance.windowAppearancePreviewStyle) {
         AppSettings.sharedInstance.windowAppearancePreviewStyle = nil;
-        [self.playerController applySettingsLiveEffects:VibeSettingsLiveEffectWindowAppearance];
+        [self applyLiveEffects:VibeSettingsLiveEffectWindowAppearance];
     }
 }
 
 #pragma mark - State
 
 - (void)selectWaveformStyle:(NSString *)identifier in:(NSPopUpButton *)popUp {
-    [self selectValue:identifier in:popUp];
-    if (popUp.indexOfSelectedItem < 0) {
-        [self selectValue:SETTINGS_VALUE_WAVEFORM_STYLE_DEFAULT in:popUp];
-    }
+    [self selectValue:[WaveformRendererRegistry styleIdentifierForIdentifier:
+            [WaveformRendererRegistry resolveStyleIdentifier:identifier]] in:popUp];
 }
 
 - (void)refreshFromSettings {
@@ -260,13 +279,20 @@ static NSString *const kThemeGroupCellIdentifier = @"themeGroupCell";
     AppTheme *theme = settings.currentTheme;
 
     [self selectWaveformStyle:theme.waveformStyle in:_listWaveformPopUp];
-    NSString *name = [settings displayNameForThemeIdentifier:settings.activeThemeIdentifier];
-    BOOL modified = settings.currentThemeIsModified;
-    [_currentThemeRow setRowTitle:modified ? [NSString stringWithFormat:STR_SETTINGS_THEME_MODIFIED, name] : name];
-    _revertThemeButton.hidden = !modified;
+    _activeThemeModified = settings.currentThemeIsModified;
+    _revertThemeButton.hidden = !_activeThemeModified;
 
     NSString *active = settings.activeThemeIdentifier;
     _themeIdentifiers = settings.orderedThemeIdentifiers;
+    NSArray<NSString *> *userThemes = settings.userThemeIdentifiers;
+    NSMutableArray<NSString *> *rows = [NSMutableArray array];
+    if (userThemes.count) {
+        [rows addObject:kThemeRowUserHeader];
+        [rows addObjectsFromArray:userThemes];
+    }
+    [rows addObject:kThemeRowBuiltInHeader];
+    [rows addObjectsFromArray:AppTheme.builtInThemeIdentifiers];
+    _themeRows = rows;
     // The editor covers the list; leaving it refreshes through here again.
     if (!_editorShown) {
         _refreshingThemeList = YES;
@@ -306,7 +332,7 @@ static NSString *const kThemeGroupCellIdentifier = @"themeGroupCell";
     if (continuous) {
         [self applyLiveEffectsDuringDrag:effect];
     } else {
-        [self.playerController applySettingsLiveEffects:effect];
+        [self applyLiveEffects:effect];
         [self didApplyDragEffects:effect];
     }
     if (forked) {
@@ -316,7 +342,7 @@ static NSString *const kThemeGroupCellIdentifier = @"themeGroupCell";
     [(SettingsWindowController *)self.view.window.windowController updateNavigation];
 }
 
-- (void)didApplyDragEffects:(VibeSettingsLiveEffect)effects {
+- (void)didApplyDragEffects:(NSUInteger)effects {
     if (effects & (VibeSettingsLiveEffectWaveformStyle | VibeSettingsLiveEffectWaveformTheme
                    | VibeSettingsLiveEffectWaveformLevels)) {
         [self refreshWaveformPreviews];
@@ -341,8 +367,8 @@ static NSString *const kThemeGroupCellIdentifier = @"themeGroupCell";
     NSString *style = [WaveformRendererRegistry resolveStyleIdentifier:theme.waveformStyle];
     // No artwork, so album_art resolves to Mono's answer.
     WaveformTheme *palette = [WaveformTheme themeForAppTheme:theme isDark:dark artworkColor:nil];
-    NSArray *key = @[style, @(dark), palette.playedColor, palette.unplayedColor,
-            palette.bandColors, @(palette.flatFill), palette.playheadColor ?: NSNull.null,
+    NSArray *key = @[style, @(dark), palette.paletteSignature, @(palette.flatFill),
+            palette.playheadColor ?: NSNull.null,
             @(theme.waveformBarDensity), @(theme.waveformBarWidth), @(theme.waveformCentered),
             @(settings.waveformNormalize), @(settings.waveformGainDB)];
     if ([_waveformPreviewKey isEqualToArray:key]) return;
@@ -355,66 +381,50 @@ static NSString *const kThemeGroupCellIdentifier = @"themeGroupCell";
     _waveformPreviewKey = key;
     for (NSImageView *preview in _waveformPreviews) {
         preview.image = image;
-        preview.accessibilityLabel = [WaveformRendererRegistry displayNameForIdentifier:style];
+        preview.accessibilityLabel = VibeWaveformStyleDisplayName(style);
     }
 }
 
 - (NSPopUpButton *)waveformStylePopUpButton {
     NSPopUpButton *popUp = [self popUpButtonWithWidth:kAppearancePopUpWidth
                                                action:@selector(waveformStyleChanged:)];
-    NSArray<NSString *> *styles = [[WaveformRendererRegistry availableIdentifiers]
-            sortedArrayUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
-                return [[WaveformRendererRegistry displayNameForIdentifier:a]
-                        localizedStandardCompare:[WaveformRendererRegistry displayNameForIdentifier:b]];
-            }];
-    for (NSString *identifier in styles) {
-        [self addItem:[WaveformRendererRegistry displayNameForIdentifier:identifier]
-                value:identifier to:popUp];
+    for (NSString *identifier in VibeWaveformStylesByDisplayName([WaveformRendererRegistry styleIdentifiers])) {
+        [self addItem:VibeWaveformStyleDisplayName(identifier) value:identifier to:popUp];
     }
     return popUp;
 }
 
+// Rechoosing Detailed keeps its type.
 - (void)waveformStyleChanged:(NSPopUpButton *)sender {
     NSString *identifier = sender.selectedItem.representedObject;
-    if (!identifier) {
+    AppTheme *theme = AppSettings.sharedInstance.currentTheme;
+    if (!identifier || [[WaveformRendererRegistry styleIdentifierForIdentifier:
+            [WaveformRendererRegistry resolveStyleIdentifier:theme.waveformStyle]] isEqualToString:identifier]) {
         return;
     }
-    AppSettings.sharedInstance.currentTheme.waveformStyle = identifier;
+    theme.waveformStyle = identifier;
     [self themeFieldDidChange:VibeSettingsLiveEffectWaveformStyle];
     [self refreshFromSettings];
 }
 
 #pragma mark - Theme list
 
-// Row 0 is the Built-in header and the User header sits one past the last
-// built-in; row-to-theme is arithmetic over the built-in count.
-
-// -1 while the user has no themes: the group is omitted, not empty.
-- (NSInteger)userGroupRow {
-    NSInteger builtIns = (NSInteger)AppTheme.builtInThemeIdentifiers.count;
-    return (NSInteger)_themeIdentifiers.count > builtIns ? builtIns + 1 : -1;
-}
-
 // nil for a group header or no row, which keeps headers unselectable.
 - (nullable NSString *)identifierForRow:(NSInteger)row {
-    NSInteger userHeader = [self userGroupRow];
-    if (row <= 0 || row == userHeader) {
+    if (row < 0 || row >= (NSInteger)_themeRows.count) {
         return nil;
     }
-    NSInteger index = (userHeader >= 0 && row > userHeader) ? row - 2 : row - 1;
-    return index < (NSInteger)_themeIdentifiers.count ? _themeIdentifiers[(NSUInteger)index] : nil;
+    NSString *entry = _themeRows[(NSUInteger)row];
+    return entry == kThemeRowUserHeader || entry == kThemeRowBuiltInHeader ? nil : entry;
 }
 
 - (NSInteger)rowForIdentifier:(NSString *)identifier {
-    NSUInteger index = [_themeIdentifiers indexOfObject:identifier];
-    if (index == NSNotFound) {
-        return -1;
-    }
-    return (NSInteger)index + (index >= AppTheme.builtInThemeIdentifiers.count ? 2 : 1);
+    NSUInteger row = [_themeRows indexOfObject:identifier];
+    return row == NSNotFound ? -1 : (NSInteger)row;
 }
 
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView {
-    return (NSInteger)_themeIdentifiers.count + ([self userGroupRow] >= 0 ? 2 : 1);
+    return (NSInteger)_themeRows.count;
 }
 
 // Not an AppKit group row: that style adds a gap and its own row height to a
@@ -427,32 +437,39 @@ static NSString *const kThemeGroupCellIdentifier = @"themeGroupCell";
     NSString *identifier = [self identifierForRow:row];
     if (!identifier) {
         return [SettingsRowView listGroupCellWithIdentifier:kThemeGroupCellIdentifier inTableView:tableView title:
-                (row == 0 ? STR_SETTINGS_THEME_GROUP_BUILT_IN : STR_SETTINGS_THEME_GROUP_USER)];
+                (_themeRows[(NSUInteger)row] == kThemeRowUserHeader ? STR_SETTINGS_THEME_GROUP_USER
+                                                                     : STR_SETTINGS_THEME_GROUP_BUILT_IN)];
     }
     NSTableCellView *cell = [SettingsRowView listCellWithIdentifier:kThemeCellIdentifier
                                                         inTableView:tableView imagePosition:NSImageLeft];
-    cell.textField.stringValue =
-            [AppSettings.sharedInstance displayNameForThemeIdentifier:identifier] ?: identifier;
-    cell.imageView.image = [self swatchForThemeIdentifier:identifier dark:tableView.isDark];
+    AppSettings *settings = AppSettings.sharedInstance;
+    NSString *name = [settings displayNameForThemeIdentifier:identifier] ?: identifier;
+    // A built-in that diverged says so on its own row, beside Revert.
+    BOOL modified = _activeThemeModified && [identifier isEqualToString:settings.activeThemeIdentifier];
+    cell.textField.stringValue = modified ? [NSString stringWithFormat:STR_SETTINGS_THEME_MODIFIED, name] : name;
+    cell.imageView.image = [SettingsThemesViewController swatchForThemeIdentifier:identifier
+                                                                             dark:tableView.isDark];
     cell.toolTip = cell.textField.stringValue;
     return cell;
 }
 
-// The theme at a glance: its window color behind three bars of its waveform
-// color. Only the active theme changes, so it is drawn from its working record
-// every time and its cached entries dropped; every other theme's is cached.
-- (NSImage *)swatchForThemeIdentifier:(NSString *)identifier dark:(BOOL)dark {
+// Each entry keeps the record it was drawn from, and a different record draws
+// again. So an edit, an undo or a restored removal can never show a stale
+// swatch, whichever theme was active at the time. The active theme draws from
+// its working record, which holds a built-in's unsaved divergence.
++ (NSImage *)swatchForThemeIdentifier:(NSString *)identifier dark:(BOOL)dark {
+    // "identifier|dark" or "|light" to @[record, image].
+    static NSMutableDictionary<NSString *, NSArray *> *swatches;
     AppSettings *settings = AppSettings.sharedInstance;
     NSString *key = [identifier stringByAppendingString:dark ? @"|dark" : @"|light"];
     BOOL active = [identifier isEqualToString:settings.activeThemeIdentifier];
-    if (active) {
-        [_swatches removeObjectForKey:[identifier stringByAppendingString:@"|dark"]];
-        [_swatches removeObjectForKey:[identifier stringByAppendingString:@"|light"]];
-    } else if (_swatches[key]) {
-        return _swatches[key];
+    NSDictionary *record = active ? settings.currentTheme.dictionaryRepresentation
+            : [settings recordForThemeIdentifier:identifier];
+    NSArray *entry = swatches[key];
+    if ([entry.firstObject isEqualToDictionary:record]) {
+        return entry.lastObject;
     }
-    AppTheme *theme = active ? settings.currentTheme
-            : [[AppTheme alloc] initWithRecord:[settings recordForThemeIdentifier:identifier]];
+    AppTheme *theme = active ? settings.currentTheme : [[AppTheme alloc] initWithRecord:record];
     NSColor *fill = VibeWindowBackgroundTakesColor(theme.windowBackgroundStyle)
             ? [theme displayColorForBase:kVibeThemeColorWindowBackground dark:dark]
             : [theme.windowTint isEqualToString:SETTINGS_VALUE_WINDOW_TINT_CUSTOM]
@@ -477,10 +494,8 @@ static NSString *const kThemeGroupCellIdentifier = @"themeGroupCell";
         }
         return YES;
     }];
-    if (!active) {
-        if (!_swatches) _swatches = [NSMutableDictionary dictionary];
-        _swatches[key] = swatch;
-    }
+    if (!swatches) swatches = [NSMutableDictionary dictionary];
+    swatches[key] = @[record, swatch];
     return swatch;
 }
 
@@ -507,8 +522,7 @@ static NSString *const kThemeGroupCellIdentifier = @"themeGroupCell";
 
 #pragma mark - Dropping theme files in
 
-// Asked of the pasteboard, never the file system: validation runs on main per
-// mouse move, and a stat can block on an unreachable mount.
+// Asked of the pasteboard once per drag (pasteboardOfDrag:canReadURLsWithOptions:).
 + (NSDictionary<NSPasteboardReadingOptionKey, id> *)themeFileReadingOptions {
     return @{
         NSPasteboardURLReadingFileURLsOnlyKey: @YES,
@@ -522,8 +536,7 @@ static NSString *const kThemeGroupCellIdentifier = @"themeGroupCell";
                 validateDrop:(id<NSDraggingInfo>)info
                  proposedRow:(NSInteger)row
        proposedDropOperation:(NSTableViewDropOperation)operation {
-    if (![info.draggingPasteboard canReadObjectForClasses:@[NSURL.class]
-                                                  options:self.class.themeFileReadingOptions]) {
+    if (![self pasteboardOfDrag:info canReadURLsWithOptions:self.class.themeFileReadingOptions]) {
         return NSDragOperationNone;
     }
     [tableView setDropRow:-1 dropOperation:NSTableViewDropOn];
@@ -534,16 +547,19 @@ static NSString *const kThemeGroupCellIdentifier = @"themeGroupCell";
        acceptDrop:(id<NSDraggingInfo>)info
               row:(NSInteger)row
     dropOperation:(NSTableViewDropOperation)operation {
-    return [self importThemesFromURLs:[info.draggingPasteboard
-            readObjectsForClasses:@[NSURL.class]
-                          options:self.class.themeFileReadingOptions]];
+    NSArray<NSURL *> *urls = [info.draggingPasteboard readObjectsForClasses:@[NSURL.class]
+                                                                    options:self.class.themeFileReadingOptions];
+    [self importThemesFromURLs:urls];
+    // Taken once there is something to read. The alert names any file that
+    // failed.
+    return urls.count > 0;
 }
 
 #pragma mark - Theme actions
 
 - (void)activateThemeWithIdentifier:(NSString *)identifier {
     [AppSettings.sharedInstance applyThemeWithIdentifier:identifier];
-    [self.playerController applySettingsLiveEffects:VibeSettingsLiveEffectThemeApply];
+    [self applyLiveEffects:VibeSettingsLiveEffectThemeApply];
     [self refreshFromSettings];
 }
 
@@ -583,7 +599,7 @@ static NSString *const kThemeGroupCellIdentifier = @"themeGroupCell";
                 : (index > 0 ? _themeIdentifiers[index - 1] : nil);
     }
     [AppSettings.sharedInstance removeUserThemeWithIdentifier:selected fallingBackTo:neighbor];
-    [self.playerController applySettingsLiveEffects:VibeSettingsLiveEffectThemeApply];
+    [self applyLiveEffects:VibeSettingsLiveEffectThemeApply];
     [self refreshFromSettings];
 }
 
@@ -617,15 +633,31 @@ static NSString *const kThemeGroupCellIdentifier = @"themeGroupCell";
 
 // The Import… panel's and the drop's one funnel. Activates once, after the
 // whole list. Reads mapped, so AppTheme's size gate refuses a huge pick
-// without loading it.
-- (BOOL)importThemesFromURLs:(NSArray<NSURL *> *)urls {
+// without loading it. Reads off main, since a picked file can sit on a share
+// or in iCloud.
+- (void)importThemesFromURLs:(NSArray<NSURL *> *)urls {
+    if (urls.count == 0) {
+        return;
+    }
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSMutableArray *contents = [NSMutableArray arrayWithCapacity:urls.count];
+        for (NSURL *url in urls) {
+            NSData *data = [NSData dataWithContentsOfURL:url options:NSDataReadingMappedIfSafe error:NULL];
+            [contents addObject:data ?: NSNull.null];
+        }
+        run_on_main_thread({
+            [self importThemesFromContents:contents ofURLs:urls];
+        });
+    });
+}
+
+- (void)importThemesFromContents:(NSArray *)contents ofURLs:(NSArray<NSURL *> *)urls {
     NSString *lastImported = nil;
     NSMutableArray<NSString *> *failed = [NSMutableArray array];
-    for (NSURL *url in urls) {
+    for (NSUInteger index = 0; index < urls.count; index++) {
+        NSURL *url = urls[index];
         NSString *name = nil;
-        NSData *data = [NSData dataWithContentsOfURL:url
-                                             options:NSDataReadingMappedIfSafe
-                                               error:NULL];
+        NSData *data = contents[index] == NSNull.null ? nil : contents[index];
         NSDictionary *record = [AppTheme recordFromJSONOrArchiveData:data
                                                                 name:&name
                                                                error:NULL];
@@ -643,7 +675,6 @@ static NSString *const kThemeGroupCellIdentifier = @"themeGroupCell";
     if (failed.count) {
         [self presentThemeImportFailedAlertForFiles:failed];
     }
-    return lastImported != nil;
 }
 
 // The plural form states no count, so no language needs plural agreement.

@@ -5,7 +5,7 @@
 
 #import "PlaylistController.h"
 #import "AudioTrackMetadata.h"
-#import "Playlist.h"
+#import "VibePlaylist.h"
 #import "PlaylistDragRules.h"
 #import "PlaylistTableView.h"
 #import "PlaylistRowView.h"
@@ -14,6 +14,10 @@
 #import "LoadingIndicatorView.h"
 #import "MainMenuBuilder.h" // vends the row context menu's symbol items
 #import "TrackCommands.h"
+#import "Formatters.h"
+#if DEBUG
+#import "PlaylistController+Debug.h"
+#endif
 #import "VibeStrings.h"
 
 static NSString *const kPlaylistRowViewIdentifier = @"playlistRow";
@@ -23,12 +27,12 @@ static NSString *const kPlaylistRowViewIdentifier = @"playlistRow";
 static NSPasteboardType const kPlaylistReorderPasteboardType =
         @"com.commonwealthrecordings.vibe.playlist-reorder";
 
-@interface PlaylistController () <NSMenuItemValidation, NSMenuDelegate, PlaylistObserver,
+@interface PlaylistController () <NSMenuItemValidation, NSMenuDelegate, VibePlaylistObserver,
         CloudTransferRegistryObserver>
 @end
 
 @implementation PlaylistController {
-    Playlist *_model;
+    VibePlaylist<AudioTrack *> *_model;
     __weak PlaylistTableView *_tableView;
     __weak NSClipView *_observedClipView;
     // The track the list last centered under shuffle, so a seek's refresh,
@@ -39,6 +43,8 @@ static NSPasteboardType const kPlaylistReorderPasteboardType =
     // deliberately not cleared on close: the action can run after
     // menuDidClose:.
     NSPointerArray *_menuOpenTargetTracks;
+    // Rebuilt at each open for the clicked row, hidden when it has no tempos.
+    NSMenuItem *_tempoMenuItem;
     // The live reorder drag: the exact dragged objects (never rows — every
     // validation re-resolves them) and the token proving a pasteboard belongs
     // to THIS session. Cleared at session end.
@@ -94,10 +100,16 @@ static NSPasteboardType const kPlaylistReorderPasteboardType =
     _tableView.delegate = self;
     _tableView.dataSource = self;
     [_tableView setTarget:self];
-    [_tableView setDoubleAction:@selector(doubleClick:)];
+    [_tableView setDoubleAction:@selector(playClickedTrack:)];
     // Shadows the window-wide menu: these items act on the CLICKED row, not
     // the current track, so they carry their own selectors and identifiers.
     NSMenu *menu = [[NSMenu alloc] initWithTitle:VibeNotLocalized(@"Playlist Menu")];
+    [menu addItem:[MainMenuBuilder symbolItemWithTitle:STR_TRANSPORT_PLAY
+                                            symbolName:@"play.fill"
+                                                action:@selector(playClickedTrack:)
+                                                target:self
+                                            identifier:@"play_clicked_track"]];
+    [menu addItem:[NSMenuItem separatorItem]];
     [menu addItem:[MainMenuBuilder symbolItemWithTitle:STR_MENU_SHOW_IN_FINDER
                                             symbolName:@"folder"
                                                 action:@selector(showClickedTrackInFinder:)
@@ -114,6 +126,11 @@ static NSPasteboardType const kPlaylistReorderPasteboardType =
                                                 action:@selector(copyClickedTrackFile:)
                                                 target:self
                                             identifier:@"copy_clicked_track_file"]];
+    _tempoMenuItem = [[NSMenuItem alloc] initWithTitle:STR_MENU_TEMPO action:nil keyEquivalent:@""];
+    _tempoMenuItem.identifier = @"clicked_track_tempo";
+    _tempoMenuItem.image = [NSImage imageWithSystemSymbolName:@"metronome" accessibilityDescription:STR_MENU_TEMPO];
+    _tempoMenuItem.submenu = [[NSMenu alloc] initWithTitle:STR_MENU_TEMPO];
+    [menu addItem:_tempoMenuItem];
     [menu addItem:[NSMenuItem separatorItem]];
     // minus.circle, not trash: the file stays on disk.
     [menu addItem:[MainMenuBuilder symbolItemWithTitle:STR_MENU_EDIT_REMOVE_FROM_PLAYLIST
@@ -121,6 +138,11 @@ static NSPasteboardType const kPlaylistReorderPasteboardType =
                                                 action:@selector(removeClickedTrackFromPlaylist:)
                                                 target:self
                                             identifier:@"remove_clicked_track_from_playlist"]];
+    [menu addItem:[MainMenuBuilder symbolItemWithTitle:STR_MENU_EDIT_MOVE_TO_TRASH
+                                            symbolName:@"trash"
+                                                action:@selector(moveClickedTrackToTrash:)
+                                                target:self
+                                            identifier:@"move_clicked_track_to_trash"]];
     menu.delegate = self;
     _tableView.menu = menu;
 
@@ -146,7 +168,11 @@ static NSPasteboardType const kPlaylistReorderPasteboardType =
 - (instancetype)initWithAudioPlayer:(AudioPlayer *)audioPlayer {
     self = [super init];
     if (self) {
-        _model = [Playlist new];
+        _model = [[VibePlaylist<AudioTrack *> alloc] initWithURLKey:^NSURL *(AudioTrack *track) {
+            return track.url;
+        } sourceKey:^NSString *(AudioTrack *track) {
+            return track.sourceKey;
+        }];
         _model.observer = self;
         self.audioPlayer = audioPlayer;
         [NSNotificationCenter.defaultCenter addObserver:self
@@ -235,7 +261,7 @@ static NSPasteboardType const kPlaylistReorderPasteboardType =
 - (NSIndexSet *)reorderDestinationForInfo:(id<NSDraggingInfo>)info
                               proposedRow:(NSInteger)row
                                sourceRows:(NSIndexSet **)outSourceRows {
-    if (![self draggingInfoIsLiveReorderSession:info]) {
+    if (self.structureEditsHeld || ![self draggingInfoIsLiveReorderSession:info]) {
         return nil;
     }
     NSIndexSet *sourceRows = [self rowsForTracks:_dragSessionTracks];
@@ -292,27 +318,27 @@ static NSPasteboardType const kPlaylistReorderPasteboardType =
     _dragSessionFileURLs = nil;
 }
 
-#pragma mark - Playlist observer
+#pragma mark - VibePlaylist observer
 
-- (void)playlistDidReplaceAllTracks:(Playlist *)playlist {
+- (void)playlistDidReplaceAllTracks:(VibePlaylist *)playlist {
     // The cursor is reset without its setter, so nothing else announces it.
     [self notifyCurrentIndexDidChange];
-    // reloadData keeps selection by row index, which would land on an
+    // A row reload keeps the selection by row index, which would land on an
     // unrelated row of the new playlist.
     [self.tableView deselectAll:nil];
-    [self.tableView reloadData];
+    [self reloadAllTracks];
 }
 
-- (void)playlist:(Playlist *)playlist didAppendTracksAtIndexes:(NSIndexSet *)indexes {
+- (void)playlist:(VibePlaylist *)playlist didAppendTracksAtIndexes:(NSIndexSet *)indexes {
     // Not reloadData: existing row views, and so the playing marking, survive.
     [self.tableView insertRowsAtIndexes:indexes withAnimation:NSTableViewAnimationEffectNone];
 }
 
-- (void)playlist:(Playlist *)playlist didReplaceTrackAtIndex:(NSUInteger)index {
+- (void)playlist:(VibePlaylist *)playlist didReplaceTrackAtIndex:(NSUInteger)index {
     [self reloadTrackAtIndex:index];
 }
 
-- (void)playlist:(Playlist *)playlist didRemoveTracksAtIndexes:(NSIndexSet *)indexes {
+- (void)playlist:(VibePlaylist *)playlist didRemoveTracksAtIndexes:(NSIndexSet *)indexes {
     PlaylistTableView *tableView = self.tableView;
     [tableView removeRowsAtIndexes:indexes withAnimation:NSTableViewAnimationEffectNone];
     // Presentation only; never starts a play.
@@ -327,7 +353,7 @@ static NSPasteboardType const kPlaylistReorderPasteboardType =
     // once from the final state; a second edge would reconcile one edit twice.
 }
 
-- (void)playlist:(Playlist *)playlist didInsertTracksAtIndexes:(NSIndexSet *)indexes {
+- (void)playlist:(VibePlaylist *)playlist didInsertTracksAtIndexes:(NSIndexSet *)indexes {
     PlaylistTableView *tableView = self.tableView;
     [tableView insertRowsAtIndexes:indexes withAnimation:NSTableViewAnimationEffectNone];
     [self selectRevealAndRestampRows:indexes];
@@ -344,7 +370,7 @@ static NSPasteboardType const kPlaylistReorderPasteboardType =
     [self reconfigureVisibleNumberCells];
 }
 
-- (void)playlist:(Playlist *)playlist
+- (void)playlist:(VibePlaylist *)playlist
         didMoveTracksFromIndexes:(NSIndexSet *)sourceIndexes
                        toIndexes:(NSIndexSet *)destinationIndexes {
     PlaylistTableView *tableView = self.tableView;
@@ -371,7 +397,7 @@ static NSPasteboardType const kPlaylistReorderPasteboardType =
     }
 }
 
-- (void)playlist:(Playlist *)playlist currentIndexDidChangeFromIndex:(NSUInteger)previousIndex {
+- (void)playlist:(VibePlaylist *)playlist currentIndexDidChangeFromIndex:(NSUInteger)previousIndex {
     [self notifyCurrentIndexDidChange];
     [self refreshRowViewPlayingStates];
     // Now, not after the async didStartPlaying round-trip.
@@ -572,7 +598,7 @@ static NSPasteboardType const kPlaylistReorderPasteboardType =
 
 - (void)loadTracks:(NSArray<AudioTrack *> *)tracks selectingIndex:(NSUInteger)index {
     [_model replaceAllWithTracks:tracks startingAtIndex:index];
-    // The observer's reloadData keeps the scroll offset, but a new playlist
+    // The observer's reload keeps the scroll offset, but a new playlist
     // starts at its cursor.
     [self scrollCurrentTrackToVisible];
 }
@@ -707,7 +733,8 @@ static NSPasteboardType const kPlaylistReorderPasteboardType =
     [scrollView reflectScrolledClipView:clip];
 }
 
-- (void)doubleClick:(id)sender {
+// The double-click and the row menu's Play.
+- (IBAction)playClickedTrack:(id)sender {
     if ([_tableView clickedRow] < 0) {
         return;
     }
@@ -751,7 +778,7 @@ static NSPasteboardType const kPlaylistReorderPasteboardType =
     if (row < 0) {
         return;
     }
-    // doubleClick:'s two steps.
+    // playClickedTrack:'s two steps.
     self.currentIndex = (NSUInteger)row;
     [self play];
 }
@@ -771,11 +798,19 @@ static NSPasteboardType const kPlaylistReorderPasteboardType =
 // Asks the shell rather than mutating the model: only the shell can decide what
 // the player does when the current row goes.
 - (IBAction)removeClickedTrackFromPlaylist:(id)sender {
+    [self requestRemovalOfMenuTargetsTrashingFiles:NO];
+}
+
+- (IBAction)moveClickedTrackToTrash:(id)sender {
+    [self requestRemovalOfMenuTargetsTrashingFiles:YES];
+}
+
+- (void)requestRemovalOfMenuTargetsTrashingFiles:(BOOL)trashFiles {
     NSArray<AudioTrack *> *tracks = [self menuOpenSurvivingTracks];
     if (tracks.count == 0 || !self.removeTracksRequestHandler) {
         return;
     }
-    self.removeTracksRequestHandler(tracks);
+    self.removeTracksRequestHandler(tracks, trashFiles);
 }
 
 // Here, not menuWillOpen:, because AppKit validates the items in between.
@@ -785,6 +820,93 @@ static NSPasteboardType const kPlaylistReorderPasteboardType =
         [captured addPointer:(__bridge void *)track];
     }
     _menuOpenTargetTracks = captured;
+    [self rebuildTempoMenuForTracks:captured.allObjects];
+}
+
+// One row only: a pick is a tempo of one recording.
+- (void)rebuildTempoMenuForTracks:(NSArray<AudioTrack *> *)tracks {
+    AudioTrack *track = tracks.count == 1 ? tracks.firstObject : nil;
+    _tempoMenuItem.hidden = ![PlaylistController fillTempoMenu:_tempoMenuItem.submenu forTrack:track
+                                                        target:self action:@selector(chooseClickedTrackTempo:)];
+}
+
+// Half and double outside this range are not tempos anyone plays at.
+static const float kTempoMenuMinBPM = 40.0f;
+static const float kTempoMenuMaxBPM = 250.0f;
+// The analyzer's own spacing (vibe-libs' AudioBPMAnalyzer): closer tempos
+// are one tempo.
+static const float kTempoMenuSpacing = 0.04f;
+
+static BOOL VibeTempoNear(float a, float b) {
+    return fabsf(a - b) <= kTempoMenuSpacing * b;
+}
+
++ (BOOL)fillTempoMenu:(NSMenu *)menu forTrack:(nullable AudioTrack *)track target:(id)target action:(SEL)action {
+    [menu removeAllItems];
+    float automatic = track.automaticBPM;
+    if (automatic <= 0) {
+        return NO;
+    }
+    float chosen = track.chosenBPM;
+    Formatters *formatters = Formatters.sharedInstance;
+    NSMutableArray<NSNumber *> *offered = [NSMutableArray arrayWithObject:@(automatic)];
+    void (^add)(NSString *, float) = ^(NSString *title, float bpm) {
+        NSMenuItem *item = [menu addItemWithTitle:title action:action keyEquivalent:@""];
+        item.target = target;
+        item.representedObject = @(bpm);
+        BOOL picked = bpm > 0 ? chosen == bpm : chosen <= 0;
+        item.state = picked ? NSControlStateValueOn : NSControlStateValueOff;
+    };
+    add([NSString stringWithFormat:STR_MENU_TEMPO_AUTOMATIC_VALUE, [formatters wholeBPMString:automatic]], 0);
+    [menu addItem:[NSMenuItem separatorItem]];
+    float half = automatic / 2, twice = automatic * 2;
+    if (half >= kTempoMenuMinBPM) {
+        add([NSString stringWithFormat:STR_MENU_TEMPO_HALF_TIME, [formatters wholeBPMString:half]], half);
+        [offered addObject:@(half)];
+    }
+    if (twice <= kTempoMenuMaxBPM) {
+        add([NSString stringWithFormat:STR_MENU_TEMPO_DOUBLE_TIME, [formatters wholeBPMString:twice]], twice);
+        [offered addObject:@(twice)];
+    }
+    BOOL separated = NO;
+    for (NSNumber *tempo in track.detectedTempos) {
+        float bpm = tempo.floatValue;
+        NSUInteger near = [offered indexOfObjectPassingTest:^BOOL(NSNumber *other, NSUInteger i, BOOL *stop) {
+            return VibeTempoNear(bpm, other.floatValue);
+        }];
+        if (near != NSNotFound) {
+            continue;
+        }
+        if (!separated) {
+            [menu addItem:[NSMenuItem separatorItem]];
+            separated = YES;
+        }
+        add([formatters wholeBPMString:bpm], bpm);
+        [offered addObject:tempo];
+    }
+    return YES;
+}
+
+#if DEBUG
+- (NSMenu *)debugTempoMenuForRow:(NSUInteger)row {
+    AudioTrack *track = [_model trackAtIndex:row];
+    if (!track) {
+        return nil;
+    }
+    NSPointerArray *captured = [NSPointerArray weakObjectsPointerArray];
+    [captured addPointer:(__bridge void *)track];
+    _menuOpenTargetTracks = captured;
+    [self rebuildTempoMenuForTracks:@[track]];
+    return _tempoMenuItem.submenu;
+}
+#endif
+
+- (IBAction)chooseClickedTrackTempo:(NSMenuItem *)sender {
+    NSArray<AudioTrack *> *tracks = [self menuOpenSurvivingTracks];
+    if (tracks.count != 1 || !self.chooseTempoRequestHandler) {
+        return;
+    }
+    self.chooseTempoRequestHandler(tracks.firstObject, [sender.representedObject floatValue]);
 }
 
 - (NSArray<AudioTrack *> *)menuOpenSurvivingTracks {
@@ -806,16 +928,18 @@ static NSPasteboardType const kPlaylistReorderPasteboardType =
 }
 
 - (BOOL)validateMenuItem:(NSMenuItem *)menuItem {
-    if ([menuItem.identifier isEqualToString:@"show_clicked_track_in_finder"] ||
+    if ([menuItem.identifier isEqualToString:@"play_clicked_track"] ||
+        [menuItem.identifier isEqualToString:@"show_clicked_track_in_finder"] ||
         [menuItem.identifier isEqualToString:@"copy_clicked_track_file"] ||
         [menuItem.identifier isEqualToString:@"copy_clicked_track_name"]) {
         // A right-click on empty table area opens the menu with clickedRow -1.
         NSInteger row = _tableView.clickedRow;
         return row >= 0 && row < (NSInteger)_model.count;
     }
-    if ([menuItem.identifier isEqualToString:@"remove_clicked_track_from_playlist"]) {
+    if ([menuItem.identifier isEqualToString:@"remove_clicked_track_from_playlist"] ||
+        [menuItem.identifier isEqualToString:@"move_clicked_track_to_trash"]) {
         // By identity, not row number: something at those rows is not proof.
-        return [self menuOpenSurvivingTracks].count > 0;
+        return !self.structureEditsHeld && [self menuOpenSurvivingTracks].count > 0;
     }
     return YES;
 }
@@ -836,8 +960,9 @@ static NSPasteboardType const kPlaylistReorderPasteboardType =
     return [_model stampTracksSounding:track usingBlock:stamp];
 }
 
-- (NSIndexSet *)replaceTracksMatchingTrack:(AudioTrack *)track withURL:(NSURL *)url {
-    return [_model replaceTracksMatchingTrack:track withURL:url];
+- (NSIndexSet *)replaceTracksMatchingTrack:(AudioTrack *)track
+                                usingBlock:(AudioTrack *(NS_NOESCAPE ^)(AudioTrack *outgoing))replacement {
+    return [_model replaceTracksMatchingTrack:track usingBlock:replacement];
 }
 
 - (NSArray<AudioTrack *> *)removeTracksAtIndexes:(NSIndexSet *)indexes {
@@ -871,8 +996,18 @@ static NSPasteboardType const kPlaylistReorderPasteboardType =
     }
 }
 
+// TRAP: never reloadData. On macOS 27 it leaks AppKit dependency records
+// (NSKeyValueDependency) for every NSControl in the visible rows. A row reload
+// leaks none and keeps the selection. It keeps the row views too, so the
+// playing marking is stamped again.
 - (void)reloadAllTracks {
-    [self.tableView reloadData];
+    NSTableView *tableView = self.tableView;
+    [tableView noteNumberOfRowsChanged];
+    [tableView reloadDataForRowIndexes:[NSIndexSet indexSetWithIndexesInRange:
+                                                NSMakeRange(0, (NSUInteger)tableView.numberOfRows)]
+                         columnIndexes:[NSIndexSet indexSetWithIndexesInRange:
+                                                NSMakeRange(0, (NSUInteger)tableView.numberOfColumns)]];
+    [self refreshRowViewPlayingStates];
 }
 
 - (void)reloadVisibleTracks {

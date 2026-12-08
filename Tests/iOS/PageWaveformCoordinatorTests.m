@@ -2,6 +2,7 @@
 
 #import <XCTest/XCTest.h>
 
+#import "AudioAnalysisObservers.h"
 #import "AudioTrack.h"
 #import "AudioWaveformCache.h"   // AudioWaveformCacheDelegate, which the coordinator adopts
 #import "PageWaveformCoordinator.h"
@@ -48,8 +49,8 @@
 @interface RecordingCoordinatorDelegate : NSObject <PageWaveformCoordinatorDelegate>
 @property (nonatomic, strong) NSMutableArray<NSNumber *> *updatedIndexes;
 @property (nonatomic, strong) NSMutableArray<NSNumber *> *failedIndexes;
-@property (nonatomic, strong) NSMutableArray<NSURL *> *tempoURLs;
-@property (nonatomic, strong) NSMutableArray<NSNumber *> *tempos;
+@property (nonatomic, strong) NSMutableArray<NSURL *> *analysisURLs;
+@property (nonatomic, strong) NSMutableArray<NSDictionary *> *analyses;
 @end
 
 @implementation RecordingCoordinatorDelegate
@@ -58,16 +59,16 @@
     if (self) {
         _updatedIndexes = [NSMutableArray array];
         _failedIndexes = [NSMutableArray array];
-        _tempoURLs = [NSMutableArray array];
-        _tempos = [NSMutableArray array];
+        _analysisURLs = [NSMutableArray array];
+        _analyses = [NSMutableArray array];
     }
     return self;
 }
 - (void)pageWaveformCoordinator:(PageWaveformCoordinator *)coordinator
-                   didDetectBPM:(float)bpm
-                       forTrack:(AudioTrack *)track {
-    [_tempoURLs addObject:track.url];
-    [_tempos addObject:@(bpm)];
+                didLoadAnalysis:(NSDictionary<NSString *, id> *)results
+                       forTrack:(id<VibePlayableItem>)track {
+    [_analysisURLs addObject:track.url];
+    [_analyses addObject:results];
 }
 - (void)pageWaveformCoordinator:(PageWaveformCoordinator *)coordinator
               didUpdateWaveform:(CodableAudioWaveform *)waveform
@@ -314,15 +315,20 @@ static AudioTrack *VibeCueRow(NSUInteger start, NSUInteger end) {
     XCTAssertFalse([_coordinator isCompleteAtIndex:4]);
 }
 
-// A tempo is forwarded as delivered — with its track, untargeted and unheld —
-// because the model matches it across every row, not by page.
-- (void)testTempoIsForwardedByTrackWhateverThePageAndHold {
+// Analysis results are forwarded as delivered, with their track, untargeted
+// and unheld, because the model matches them across every row, not by page.
+// The model reads the tempo (PlaybackShellRulesTests).
+- (void)testAnalysisIsForwardedByTrackWhateverThePageAndHold {
     [_coordinator requestIndex:3 track:_tracks[3]];
     _coordinator.held = YES;
-    [(id<AudioWaveformCacheDelegate>)_coordinator audioWaveformCache:(AudioWaveformCache *)_cache
-                                                        didDetectBPM:128 forTrack:_tracks[5]];
-    XCTAssertEqualObjects(_delegate.tempoURLs, @[_tracks[5].url]);
-    XCTAssertEqualObjects(_delegate.tempos, @[@128]);
+    id<AudioWaveformCacheDelegate> coordinator = (id<AudioWaveformCacheDelegate>)_coordinator;
+    NSString *tempo = AudioBPMAnalyzer.waveformObserver.identifier;
+    NSString *key = AudioKeyAnalyzer.waveformObserver.identifier;
+    NSDictionary *first = @{tempo: @[], key: @9}, *second = @{tempo: @[@128.0f]};
+    [coordinator audioWaveformCache:(AudioWaveformCache *)_cache didLoadResults:first forTrack:_tracks[4]];
+    [coordinator audioWaveformCache:(AudioWaveformCache *)_cache didLoadResults:second forTrack:_tracks[5]];
+    XCTAssertEqualObjects(_delegate.analysisURLs, (@[_tracks[4].url, _tracks[5].url]));
+    XCTAssertEqualObjects(_delegate.analyses, (@[first, second]));
 }
 
 - (void)testFullDeliveryMarksThePageComplete {
@@ -392,6 +398,92 @@ static AudioTrack *VibeCueRow(NSUInteger start, NSUInteger end) {
     XCTAssertTrue([_coordinator isCompleteAtIndex:5]);
     XCTAssertFalse([_coordinator isCompleteAtIndex:0]);
     XCTAssertNil([_coordinator snapshotAtIndex:0]);
+}
+
+#pragma mark Rows that join or leave
+
+- (void)testAnInsertBesideTheTargetKeepsItsDecodeAndMovesTheNeighbor {
+    [_coordinator requestIndex:3 track:_tracks[3]];
+    [self deliverForTrack:_tracks[3] percent:0.5f];
+    CodableAudioWaveform *target = [_coordinator snapshotAtIndex:3];
+    [_coordinator prefetchIndex:4 track:_tracks[4]];
+    void (^complete)(CodableAudioWaveform *) = _cache.cacheReads[0];
+    complete((CodableAudioWaveform *)[NSObject new]);
+    CodableAudioWaveform *neighbor = [_coordinator snapshotAtIndex:4];
+    NSUInteger cancels = _cache.cancelCount;
+
+    [_coordinator insertPagesAtIndexes:[NSIndexSet indexSetWithIndex:4]];
+
+    XCTAssertEqual(_coordinator.targetIndex, 3u);
+    XCTAssertEqual([_coordinator snapshotAtIndex:3], target);
+    XCTAssertNil([_coordinator snapshotAtIndex:4], @"the new page has nothing yet");
+    XCTAssertEqual([_coordinator snapshotAtIndex:5], neighbor);
+    XCTAssertTrue([_coordinator isCompleteAtIndex:5]);
+    XCTAssertEqual(_cache.cancelCount, cancels, @"the decode under way goes on");
+    [self deliverForTrack:_tracks[3] percent:1.0f];
+    XCTAssertEqualObjects(_delegate.updatedIndexes.lastObject, @3);
+    XCTAssertTrue([_coordinator isCompleteAtIndex:3]);
+}
+
+- (void)testAnInsertBeforeTheTargetMovesTheTargetAndItsDeliveries {
+    [_coordinator requestIndex:3 track:_tracks[3]];
+    [_coordinator insertPagesAtIndexes:[NSIndexSet indexSetWithIndex:1]];
+    XCTAssertEqual(_coordinator.targetIndex, 4u);
+    [self deliverForTrack:_tracks[3] percent:1.0f];
+    XCTAssertTrue([_coordinator isCompleteAtIndex:4]);
+    XCTAssertNil([_coordinator snapshotAtIndex:3]);
+}
+
+- (void)testARemovalMovesThePagesAfterItAndDropsThePageThatLeft {
+    [_coordinator requestIndex:3 track:_tracks[3]];
+    [self deliverForTrack:_tracks[3] percent:1.0f];
+    [_coordinator prefetchIndex:5 track:_tracks[5]];
+    void (^complete)(CodableAudioWaveform *) = _cache.cacheReads[0];
+    complete((CodableAudioWaveform *)[NSObject new]);
+
+    [_coordinator removePagesAtIndexes:[NSIndexSet indexSetWithIndex:4]];
+    XCTAssertEqual(_coordinator.targetIndex, 3u);
+    XCTAssertTrue([_coordinator isCompleteAtIndex:3]);
+    XCTAssertTrue([_coordinator isCompleteAtIndex:4], @"the page after the one that left moved back");
+    XCTAssertNil([_coordinator snapshotAtIndex:5]);
+
+    [_coordinator removePagesAtIndexes:[NSIndexSet indexSetWithIndex:4]];
+    XCTAssertNil([_coordinator snapshotAtIndex:4], @"a page that left takes its snapshot");
+}
+
+- (void)testRemovingTheTargetCancelsItsLoadAndDropsALateDelivery {
+    [_coordinator requestIndex:3 track:_tracks[3]];
+    NSUInteger cancels = _cache.cancelCount;
+    [_coordinator removePagesAtIndexes:[NSIndexSet indexSetWithIndex:3]];
+    XCTAssertEqual(_coordinator.targetIndex, NSNotFound);
+    XCTAssertEqual(_cache.cancelCount, cancels + 1);
+    [self deliverForTrack:_tracks[3] percent:1.0f];
+    XCTAssertEqual(_delegate.updatedIndexes.count, 0u);
+}
+
+- (void)testAReadPendingForAMovedPageIsCancelledAndAskedAgain {
+    [_coordinator prefetchIndex:4 track:_tracks[4]];
+    void (^old)(CodableAudioWaveform *) = _cache.cacheReads[0];
+    [_coordinator insertPagesAtIndexes:[NSIndexSet indexSetWithIndex:4]];
+    XCTAssertEqual(_cache.readTokens[0].cancelCount, 1u);
+    old((CodableAudioWaveform *)[NSObject new]);
+    XCTAssertNil([_coordinator snapshotAtIndex:4]);
+    XCTAssertNil([_coordinator snapshotAtIndex:5]);
+    [_coordinator prefetchIndex:5 track:_tracks[4]];
+    XCTAssertEqual(_cache.cacheReads.count, 2u);
+    void (^current)(CodableAudioWaveform *) = _cache.cacheReads[1];
+    current((CodableAudioWaveform *)[NSObject new]);
+    XCTAssertTrue([_coordinator isCompleteAtIndex:5]);
+}
+
+- (void)testWhatTheHoldOwesMovesWithItsPage {
+    [_coordinator prefetchIndex:4 track:_tracks[4]];
+    _coordinator.held = YES;
+    void (^complete)(CodableAudioWaveform *) = _cache.cacheReads[0];
+    complete((CodableAudioWaveform *)[NSObject new]);
+    [_coordinator insertPagesAtIndexes:[NSIndexSet indexSetWithIndex:2]];
+    _coordinator.held = NO;
+    XCTAssertEqualObjects(_delegate.updatedIndexes, @[@5]);
 }
 
 - (void)testResetForgetsEverythingSoALateDeliveryIsDropped {

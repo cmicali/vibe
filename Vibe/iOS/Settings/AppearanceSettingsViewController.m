@@ -8,37 +8,41 @@
 #import "AppSettings.h"
 #import "PlaybackController.h"
 #import "SettingsChoiceViewController.h"
+#import "SettingsRules.h"
+#import "StringRules.h"
 #import "VibeStrings.h"
 #import "WaveformRendererRegistry.h"
 #import "WaveformThemeSettingsViewController.h"
 
+// Time display is two checkmarked choices in place, a small set needs no
+// pushed screen.
 typedef NS_ENUM(NSInteger, VibeAppearanceSection) {
-    VibeAppearanceSectionNowPlaying = 0,
+    VibeAppearanceSectionTimeDisplay = 0,
+    VibeAppearanceSectionNowPlaying,
     VibeAppearanceSectionWaveform,
     VibeAppearanceSectionWidget,
     VibeAppearanceSectionCount,
 };
 
 typedef NS_ENUM(NSInteger, VibeNowPlayingRow) {
-    VibeNowPlayingRowTimeDisplay = 0,
-    VibeNowPlayingRowFileInfo,
+    VibeNowPlayingRowFileInfo = 0,
     VibeNowPlayingRowShuffleRepeat,
     VibeNowPlayingRowCount,
 };
 
-// The Widget group's rows too. Under Match app it shows only Style, since
-// the widget then draws every setting of the card's.
+// The Widget group's rows too. Which show is waveformRowsForWidget:'s.
 typedef NS_ENUM(NSInteger, VibeWaveformRow) {
     VibeWaveformRowStyle = 0,
+    VibeWaveformRowType,
+    VibeWaveformRowColoring,
     VibeWaveformRowTheme,
     VibeWaveformRowPlayheadLine,
     VibeWaveformRowCentered,
-    VibeWaveformRowCount,
 };
 
 // Not a cast of the BOOL: a row index is a screen position.
-static const NSInteger kTimeRowTotal     = 0;
 static const NSInteger kTimeRowRemaining = 1;
+static const NSInteger kTimeRowCount     = 2;
 
 static NSString *const kValueCellIdentifier  = @"value";
 
@@ -60,11 +64,7 @@ static NSString *const kValueCellIdentifier  = @"value";
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = STR_MENU_VIEW_APPEARANCE;
-    _waveformStyles = [[WaveformRendererRegistry availableIdentifiers]
-            sortedArrayUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
-        return [[WaveformRendererRegistry displayNameForIdentifier:a]
-                localizedStandardCompare:[WaveformRendererRegistry displayNameForIdentifier:b]];
-    }];
+    _waveformStyles = VibeWaveformStylesByDisplayName([WaveformRendererRegistry styleIdentifiers]);
 }
 
 // A picker writes without telling this screen.
@@ -89,11 +89,31 @@ static NSString *const kValueCellIdentifier  = @"value";
     if (widget && !AppSettings.sharedInstance.widgetWaveformStyle) {
         return STR_SETTINGS_WIDGET_WAVEFORM_MATCH;
     }
-    return [WaveformRendererRegistry displayNameForIdentifier:[self currentWaveformStyleForWidget:widget]];
+    return VibeWaveformStyleDisplayName([self currentWaveformStyleForWidget:widget]);
 }
 
-- (NSString *)timeDisplayValueText {
-    return AppSettings.sharedInstance.showRemainingTime ? STR_SETTINGS_TIME_REMAINING : STR_SETTINGS_TIME_TOTAL;
+// Top to bottom. Under Match app the widget's group is Style alone, since
+// the widget then draws every setting of the card's. A style's own settings
+// sit under Style. Type shows only for a style that has types. Coloring
+// shows only for Spectrum.
+- (NSArray<NSNumber *> *)waveformRowsForWidget:(BOOL)widget {
+    if (widget && !AppSettings.sharedInstance.widgetWaveformStyle) {
+        return @[@(VibeWaveformRowStyle)];
+    }
+    NSString *style = [self currentWaveformStyleForWidget:widget];
+    NSMutableArray<NSNumber *> *rows = [NSMutableArray arrayWithObject:@(VibeWaveformRowStyle)];
+    if ([WaveformRendererRegistry typeIdentifiersForIdentifier:style].count > 0) {
+        [rows addObject:@(VibeWaveformRowType)];
+    }
+    if ([WaveformRendererRegistry paletteKindForIdentifier:style] == VibeWaveformPaletteKindSpectrum) {
+        [rows addObject:@(VibeWaveformRowColoring)];
+    }
+    [rows addObjectsFromArray:@[@(VibeWaveformRowTheme), @(VibeWaveformRowPlayheadLine), @(VibeWaveformRowCentered)]];
+    return rows;
+}
+
+- (VibeWaveformRow)waveformRowAtIndex:(NSInteger)index widget:(BOOL)widget {
+    return (VibeWaveformRow)[self waveformRowsForWidget:widget][(NSUInteger)index].integerValue;
 }
 
 #pragma mark - Table
@@ -103,16 +123,18 @@ static NSString *const kValueCellIdentifier  = @"value";
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    switch ((VibeAppearanceSection)section) {
-        case VibeAppearanceSectionNowPlaying: return VibeNowPlayingRowCount;
-        case VibeAppearanceSectionWidget:     return AppSettings.sharedInstance.widgetWaveformStyle
-                                                     ? VibeWaveformRowCount : VibeWaveformRowStyle + 1;
-        default:                              return VibeWaveformRowCount;
+    if (section == VibeAppearanceSectionTimeDisplay) {
+        return kTimeRowCount;
     }
+    if (section == VibeAppearanceSectionNowPlaying) {
+        return VibeNowPlayingRowCount;
+    }
+    return (NSInteger)[self waveformRowsForWidget:section == VibeAppearanceSectionWidget].count;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
     switch ((VibeAppearanceSection)section) {
+        case VibeAppearanceSectionTimeDisplay: return STR_SETTINGS_SECTION_TIME;
         case VibeAppearanceSectionNowPlaying: return STR_SETTINGS_NOW_PLAYING_SECTION;
         case VibeAppearanceSectionWidget:     return STR_SETTINGS_WIDGET_SECTION;
         default:                              return STR_SETTINGS_WAVEFORM_SECTION;
@@ -121,10 +143,18 @@ static NSString *const kValueCellIdentifier  = @"value";
 
 - (UITableViewCell *)tableView:(UITableView *)tableView
          cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (indexPath.section == VibeAppearanceSectionTimeDisplay) {
+        BOOL remainingRow = indexPath.row == kTimeRowRemaining;
+        return [SettingsChoiceViewController checkmarkCellInTableView:tableView
+                                                                title:remainingRow ? STR_SETTINGS_TIME_REMAINING : STR_SETTINGS_TIME_TOTAL
+                                                                image:nil
+                                                              checked:remainingRow == AppSettings.sharedInstance.showRemainingTime];
+    }
     BOOL nowPlaying = indexPath.section == VibeAppearanceSectionNowPlaying;
     // The Waveform and Widget groups share their rows; the widget's read and
     // write the widget's copies. A switch carries its section as its tag.
     BOOL widget = indexPath.section == VibeAppearanceSectionWidget;
+    VibeWaveformRow row = nowPlaying ? VibeWaveformRowStyle : [self waveformRowAtIndex:indexPath.row widget:widget];
     AppSettings *settings = AppSettings.sharedInstance;
     if (nowPlaying && indexPath.row == VibeNowPlayingRowFileInfo) {
         return [SettingsChoiceViewController switchCellInTableView:tableView title:STR_SETTINGS_FILE_INFO
@@ -136,7 +166,7 @@ static NSString *const kValueCellIdentifier  = @"value";
                                                                 on:settings.showShuffleRepeat
                                                             target:self action:@selector(shuffleRepeatToggled:)];
     }
-    if (!nowPlaying && indexPath.row == VibeWaveformRowPlayheadLine) {
+    if (!nowPlaying && row == VibeWaveformRowPlayheadLine) {
         // The style's default until chosen, so it follows a style pick.
         BOOL line = [WaveformRendererRegistry
                 drawsPlayheadLineForIdentifier:[self currentWaveformStyleForWidget:widget]
@@ -148,7 +178,7 @@ static NSString *const kValueCellIdentifier  = @"value";
         cell.accessoryView.tag = indexPath.section;
         return cell;
     }
-    if (!nowPlaying && indexPath.row == VibeWaveformRowCentered) {
+    if (!nowPlaying && row == VibeWaveformRowCentered) {
         UITableViewCell *cell = [SettingsChoiceViewController switchCellInTableView:tableView
                 title:STR_SETTINGS_WAVEFORM_CENTERED on:[settings waveformCenteredForWidget:widget]
                 target:self action:@selector(centeredToggled:)];
@@ -165,13 +195,18 @@ static NSString *const kValueCellIdentifier  = @"value";
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     }
     UIListContentConfiguration *content = [UIListContentConfiguration valueCellConfiguration];
-    if (nowPlaying) {
-        content.text = STR_SETTINGS_SECTION_TIME;
-        content.secondaryText = [self timeDisplayValueText];
-    }
-    else if (indexPath.row == VibeWaveformRowStyle) {
+    if (row == VibeWaveformRowStyle) {
         content.text = STR_SETTINGS_THEME_WAVEFORM_STYLE;
         content.secondaryText = [self waveformStyleValueTextForWidget:widget];
+    }
+    else if (row == VibeWaveformRowType) {
+        content.text = STR_SETTINGS_WAVEFORM_TYPE;
+        content.secondaryText = VibeWaveformTypeDisplayName([self currentWaveformStyleForWidget:widget]);
+    }
+    else if (row == VibeWaveformRowColoring) {
+        content.text = STR_SETTINGS_WAVEFORM_SPECTRUM_COLORING;
+        content.secondaryText = VibeWaveformSpectrumColoringDisplayName(
+                [settings waveformSpectrumColoringForWidget:widget]);
     }
     else {
         content.text = STR_SETTINGS_SECTION_WAVEFORM_THEME;
@@ -188,14 +223,28 @@ static NSString *const kValueCellIdentifier  = @"value";
     UIViewController *next = nil;
     BOOL widget = indexPath.section == VibeAppearanceSectionWidget;
     switch ((VibeAppearanceSection)indexPath.section) {
-        case VibeAppearanceSectionNowPlaying:
-            next = indexPath.row == VibeNowPlayingRowTimeDisplay ? [self timeDisplayPicker] : nil;
+        case VibeAppearanceSectionTimeDisplay: {
+            BOOL remaining = indexPath.row == kTimeRowRemaining;
+            if (remaining != AppSettings.sharedInstance.showRemainingTime) {
+                AppSettings.sharedInstance.showRemainingTime = remaining;
+                VibeNotifyDisplaySettingsChanged();
+                // The whole section, so the checkmark leaves the row it was on.
+                [tableView reloadSections:[NSIndexSet indexSetWithIndex:VibeAppearanceSectionTimeDisplay]
+                         withRowAnimation:UITableViewRowAnimationNone];
+            }
             break;
-        default:
-            next = indexPath.row == VibeWaveformRowStyle ? (widget ? [self widgetWaveformStylePicker] : [self waveformStylePicker])
-                 : indexPath.row == VibeWaveformRowTheme ? [[WaveformThemeSettingsViewController alloc] initForWidget:widget]
+        }
+        case VibeAppearanceSectionNowPlaying:
+            break;
+        default: {
+            VibeWaveformRow row = [self waveformRowAtIndex:indexPath.row widget:widget];
+            next = row == VibeWaveformRowStyle ? (widget ? [self widgetWaveformStylePicker] : [self waveformStylePicker])
+                 : row == VibeWaveformRowType ? [self waveformTypePickerForWidget:widget]
+                 : row == VibeWaveformRowTheme ? [[WaveformThemeSettingsViewController alloc] initForWidget:widget]
+                 : row == VibeWaveformRowColoring ? [self spectrumColoringPickerForWidget:widget]
                  : nil;
             break;
+        }
     }
     if (next) {
         [self.navigationController pushViewController:next animated:YES];
@@ -206,15 +255,18 @@ static NSString *const kValueCellIdentifier  = @"value";
 - (NSMutableArray<NSString *> *)waveformStyleNames {
     NSMutableArray<NSString *> *names = [NSMutableArray arrayWithCapacity:_waveformStyles.count];
     for (NSString *identifier in _waveformStyles) {
-        [names addObject:[WaveformRendererRegistry displayNameForIdentifier:identifier]];
+        [names addObject:VibeWaveformStyleDisplayName(identifier)];
     }
     return names;
 }
 
+// Detailed's types share its row, so rechoosing it keeps the type: the
+// chooser ignores a tap on the checked row.
 - (SettingsChoiceViewController *)waveformStylePicker {
     NSMutableArray<NSString *> *names = [self waveformStyleNames];
     NSArray<NSString *> *styles = _waveformStyles;
-    NSInteger selected = (NSInteger)[styles indexOfObject:[self currentWaveformStyleForWidget:NO]];
+    NSString *current = [WaveformRendererRegistry styleIdentifierForIdentifier:[self currentWaveformStyleForWidget:NO]];
+    NSInteger selected = (NSInteger)[styles indexOfObject:current];
     return [[SettingsChoiceViewController alloc]
             initWithTitle:STR_SETTINGS_THEME_WAVEFORM_STYLE
                   choices:names
@@ -230,7 +282,8 @@ static NSString *const kValueCellIdentifier  = @"value";
     NSMutableArray<NSString *> *names = [self waveformStyleNames];
     [names insertObject:STR_SETTINGS_WIDGET_WAVEFORM_MATCH atIndex:0];
     NSArray<NSString *> *styles = _waveformStyles;
-    NSString *current = AppSettings.sharedInstance.widgetWaveformStyle;
+    NSString *stored = AppSettings.sharedInstance.widgetWaveformStyle;
+    NSString *current = stored ? [WaveformRendererRegistry styleIdentifierForIdentifier:stored] : nil;
     NSInteger selected = 0;
     if (current) {
         NSUInteger index = [styles indexOfObject:current];
@@ -248,13 +301,42 @@ static NSString *const kValueCellIdentifier  = @"value";
     }];
 }
 
-- (SettingsChoiceViewController *)timeDisplayPicker {
+// Reached only while the widget's style is its own, so a widget write lands
+// in the widget's style.
+- (SettingsChoiceViewController *)waveformTypePickerForWidget:(BOOL)widget {
+    NSString *current = [self currentWaveformStyleForWidget:widget];
+    NSArray<NSString *> *types = [WaveformRendererRegistry typeIdentifiersForIdentifier:current];
+    NSMutableArray<NSString *> *names = [NSMutableArray arrayWithCapacity:types.count];
+    for (NSString *type in types) {
+        [names addObject:VibeWaveformTypeDisplayName(type)];
+    }
     return [[SettingsChoiceViewController alloc]
-            initWithTitle:STR_SETTINGS_SECTION_TIME
-                  choices:@[STR_SETTINGS_TIME_TOTAL, STR_SETTINGS_TIME_REMAINING]
-            selectedIndex:(AppSettings.sharedInstance.showRemainingTime ? kTimeRowRemaining : kTimeRowTotal)
+            initWithTitle:STR_SETTINGS_WAVEFORM_TYPE
+                  choices:names
+            selectedIndex:(NSInteger)[types indexOfObject:current]
                  onSelect:^(NSInteger index) {
-        AppSettings.sharedInstance.showRemainingTime = index == kTimeRowRemaining;
+        if (widget) {
+            AppSettings.sharedInstance.widgetWaveformStyle = types[(NSUInteger)index];
+        } else {
+            AppSettings.sharedInstance.waveformStyle = types[(NSUInteger)index];
+        }
+        VibeNotifyDisplaySettingsChanged();
+    }];
+}
+
+- (SettingsChoiceViewController *)spectrumColoringPickerForWidget:(BOOL)widget {
+    NSArray<NSString *> *colorings = VibeWaveformSpectrumColorings();
+    NSMutableArray<NSString *> *names = [NSMutableArray arrayWithCapacity:colorings.count];
+    for (NSString *coloring in colorings) {
+        [names addObject:VibeWaveformSpectrumColoringDisplayName(coloring)];
+    }
+    NSString *current = [AppSettings.sharedInstance waveformSpectrumColoringForWidget:widget];
+    return [[SettingsChoiceViewController alloc]
+            initWithTitle:STR_SETTINGS_WAVEFORM_SPECTRUM_COLORING
+                  choices:names
+            selectedIndex:(NSInteger)[colorings indexOfObject:current]
+                 onSelect:^(NSInteger index) {
+        [AppSettings.sharedInstance setWaveformSpectrumColoring:colorings[(NSUInteger)index] forWidget:widget];
         VibeNotifyDisplaySettingsChanged();
     }];
 }

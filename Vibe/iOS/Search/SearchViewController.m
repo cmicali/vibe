@@ -7,7 +7,9 @@
 
 #import "AudioTrack.h"
 #import "AudioTrackMetadata.h"
-#import "DropboxMirror.h"
+#import "BrowserRules.h"
+#import "FilesTabRules.h"
+#import "DropboxMirror+Shared.h"
 #import "DropboxRules.h"
 #import "DropboxSearch.h"
 #import "FileRow.h"
@@ -16,9 +18,9 @@
 #import "FilePaths.h"
 #import "PlaybackController.h"
 #import "PlaybackController+ReplacePrompt.h"
-#import "Playlist.h"
+#import "VibePlaylist.h"
 #import "FavoritesStore.h"
-#import "LocationStore.h"
+#import "VibeLocationStore.h"
 #import "UIViewController+Alert.h"
 #import "VibeStrings.h"
 
@@ -30,20 +32,13 @@ static const NSTimeInterval kRefilterCoalesceInterval = 0.25;
 // playlist section is uncapped: it doubles as the browse list.
 static const NSUInteger kMaxFileResults = 200;
 
-typedef NS_ENUM(NSInteger, VibeSearchSection) {
-    VibeSearchSectionPlaylist = 0,
-    VibeSearchSectionFiles,
-    VibeSearchSectionDropbox,
-    VibeSearchSectionCount
-};
-
 @interface SearchViewController () <UISearchResultsUpdating, UISearchBarDelegate, PlaybackObserver,
                                     FileSearchIndexDelegate>
 @end
 
 @implementation SearchViewController {
     PlaybackController *_playback;
-    Playlist           *_playlist;
+    VibePlaylist<AudioTrack *> *_playlist;
     UISearchController *_searchController;
     // Indexes into the playlist; all of them for an empty query.
     NSArray<NSNumber *> *_matches;
@@ -117,7 +112,7 @@ typedef NS_ENUM(NSInteger, VibeSearchSection) {
     // Launch restores can land while this screen is up.
     [NSNotificationCenter.defaultCenter addObserver:self
                                            selector:@selector(searchFoldersDidChange:)
-                                               name:VibeSearchFoldersDidChangeNotification
+                                               name:VibeLocationsDidChangeNotification
                                              object:nil];
     // Starred roots resolve off main and arrive after this screen is up.
     [NSNotificationCenter.defaultCenter addObserver:self
@@ -259,10 +254,9 @@ typedef NS_ENUM(NSInteger, VibeSearchSection) {
 // "No Results" once every half in scope has answered with nothing. A half
 // still asking, or a Dropbox failure, which says so itself, is not that.
 - (void)refreshEmptyState {
-    // By the predicates the table draws its sections with, so a half out of
-    // scope, whose answer is kept but not drawn, cannot hold No Results off.
-    BOOL settledEmpty = [self currentQuery].length > 0 && _matches.count == 0 && !_fileHitsPending
-            && ![self showsFilesSection] && ![self showsDropboxSection];
+    BOOL settledEmpty = VibeSearchSettledEmpty([self currentQuery].length > 0, _matches.count,
+                                               _fileHitsPending, [self showsFilesSection],
+                                               [self showsDropboxSection]);
     self.contentUnavailableConfiguration = settledEmpty
             ? [UIContentUnavailableConfiguration searchConfiguration] : nil;
 }
@@ -286,15 +280,11 @@ typedef NS_ENUM(NSInteger, VibeSearchSection) {
 #pragma mark - Scope
 
 - (BOOL)scopeIncludes:(VibeSearchSection)section {
-    return _scope == VibeSearchSectionCount || _scope == section;
+    return VibeSearchScopeIncludes(_scope, section);
 }
 
-// The buttons in the order the sections are drawn: All, Playlist, Local,
-// Dropbox while linked.
 - (NSArray<NSNumber *> *)scopeSections {
-    return DropboxMirror.shared.client.isLinked
-            ? @[@(VibeSearchSectionCount), @(VibeSearchSectionPlaylist), @(VibeSearchSectionFiles), @(VibeSearchSectionDropbox)]
-            : @[@(VibeSearchSectionCount), @(VibeSearchSectionPlaylist), @(VibeSearchSectionFiles)];
+    return VibeSearchScopeSections(DropboxMirror.shared.client.isLinked);
 }
 
 // A Dropbox scope that lost its account falls back to All.
@@ -425,7 +415,7 @@ typedef NS_ENUM(NSInteger, VibeSearchSection) {
     NSMutableSet<NSString *> *dropboxPaths = [NSMutableSet set];
     DropboxMirror *mirror = DropboxMirror.shared;
     for (AudioTrack *track in tracks) {
-        NSString *path = track.url.path;
+        NSString *path = VibeComparablePath(track.url.path);
         if (path) {
             [paths addObject:path];
         }
@@ -444,10 +434,9 @@ typedef NS_ENUM(NSInteger, VibeSearchSection) {
     return VibeSearchSectionCount;
 }
 
-// An empty section draws no header, except while the walk runs.
 - (BOOL)showsFilesSection {
-    return [self currentQuery].length > 0 && [self scopeIncludes:VibeSearchSectionFiles]
-            && (_fileHits.count > 0 || _fileIndex.isBuilding);
+    return VibeSearchShowsFilesSection([self currentQuery].length > 0, _scope, _fileHits.count,
+                                       _fileIndex.isBuilding);
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
@@ -461,8 +450,9 @@ typedef NS_ENUM(NSInteger, VibeSearchSection) {
 }
 
 - (BOOL)showsDropboxSection {
-    return [self searchesDropbox] && [self scopeIncludes:VibeSearchSectionDropbox]
-            && (_dropboxSearch.hits.count > 0 || _dropboxSearch.searching || _dropboxSearch.failed);
+    return VibeSearchShowsDropboxSection(DropboxMirror.shared.client.isLinked, [self currentQuery].length > 0,
+                                         _scope, _dropboxSearch.hits.count, _dropboxSearch.searching,
+                                         _dropboxSearch.failed);
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
@@ -530,7 +520,7 @@ typedef NS_ENUM(NSInteger, VibeSearchSection) {
     }
     AudioTrack *track = [_playlist trackAtIndex:_matches[(NSUInteger)indexPath.row].unsignedIntegerValue];
     UIListContentConfiguration *content = cell.defaultContentConfiguration;
-    [content vibeApplyFileIconForName:track.url.lastPathComponent folder:NO art:track.cachedThumbnail];
+    [content vibeApplyFileIconForFolder:NO playlist:NO art:track.cachedThumbnail];
     content.text = track.displayTitle;
     content.secondaryText = track.displayArtist;
     content.textProperties.numberOfLines = 1;
@@ -553,7 +543,9 @@ typedef NS_ENUM(NSInteger, VibeSearchSection) {
                                       reuseIdentifier:identifier];
     }
     UIListContentConfiguration *content = cell.defaultContentConfiguration;
-    [content vibeApplyFileIconForName:name folder:isFolder art:nil];
+    [content vibeApplyFileIconForFolder:isFolder
+                               playlist:VibeBrowserIsPlaylistName(name)
+                                    art:nil];
     content.text = name;
     content.secondaryText = folder;
     [content vibeApplyFileNameStyle];
@@ -669,25 +661,32 @@ typedef NS_ENUM(NSInteger, VibeSearchSection) {
     id hit = [self hitAtIndexPath:indexPath];
     BOOL folder = [hit isKindOfClass:NSDictionary.class]
             && VibeDropboxEntryKindOf(hit) == VibeDropboxEntryKindFolder;
+    VibeFilesTabRowActions actions = VibeFilesTabRowActionsFor(folder, NO, NO, YES);
     __weak SearchViewController *weakSelf = self;
     return [UIContextMenuConfiguration configurationWithIdentifier:nil
                                                    previewProvider:nil
                                                     actionProvider:^UIMenu *(NSArray<UIMenuElement *> *suggested) {
         NSMutableArray<UIMenuElement *> *items = [NSMutableArray array];
-        [items addObject:VibeMenuAction(STR_MENU_CONTEXT_PLAY, @"play.fill", ^{
-            [weakSelf openHit:hit inFolder:NO];
-        })];
-        if (!folder) {
+        if (actions & VibeFilesTabRowActionPlay) {
+            [items addObject:VibeMenuAction(STR_MENU_CONTEXT_PLAY, @"play.fill", ^{
+                [weakSelf openHit:hit inFolder:NO];
+            })];
+        }
+        if (actions & VibeFilesTabRowActionPlayInFolder) {
             [items addObject:VibeMenuAction(STR_MENU_CONTEXT_PLAY_IN_FOLDER, @"play.square.stack", ^{
                 [weakSelf openHit:hit inFolder:YES];
             })];
         }
-        [items addObject:VibeMenuAction(STR_MENU_CONTEXT_ADD_TO_PLAYLIST, @"text.badge.plus", ^{
-            [weakSelf addHit:hit];
-        })];
-        [items addObject:VibeMenuAction(STR_MENU_CONTEXT_OPEN_FOLDER, @"folder", ^{
-            [weakSelf showFolderOfHit:hit];
-        })];
+        if (actions & VibeFilesTabRowActionAddToPlaylist) {
+            [items addObject:VibeMenuAction(STR_MENU_CONTEXT_ADD_TO_PLAYLIST, @"text.badge.plus", ^{
+                [weakSelf addHit:hit];
+            })];
+        }
+        if (actions & VibeFilesTabRowActionOpenFolder) {
+            [items addObject:VibeMenuAction(STR_MENU_CONTEXT_OPEN_FOLDER, @"folder", ^{
+                [weakSelf showFolderOfHit:hit];
+            })];
+        }
         return [UIMenu menuWithChildren:items];
     }];
 }

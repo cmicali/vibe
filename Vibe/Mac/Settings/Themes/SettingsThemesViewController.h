@@ -5,7 +5,14 @@
 
 #import "SettingsPaneViewController.h"
 
+// The editor page's name in the window's history (currentPage).
+extern NSString *const kVibeThemeEditorPage;
+
 @interface SettingsThemesViewController : SettingsPaneViewController
+
+// The theme at a glance: its window color behind three bars of its waveform
+// colors. The theme list and View > Theme share its cache. Main thread only.
++ (NSImage *)swatchForThemeIdentifier:(NSString *)identifier dark:(BOOL)dark;
 
 // The editor page, over the active theme. A built-in opens as it is and is
 // copied into a new theme by its first edit. The window's history drives it.

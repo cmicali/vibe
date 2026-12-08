@@ -6,6 +6,7 @@
 #import "WaveformThemeSettingsViewController.h"
 
 #import "AppSettings.h"
+#import "SettingsChoiceViewController.h"
 #import "SettingsRules.h"
 #import "VibeStrings.h"
 #import "WaveformRendererRegistry.h"
@@ -33,22 +34,21 @@ static VibeWaveformPaletteKind CurrentKind(BOOL widget) {
 static NSArray<NSString *> *ThemeIdentifiers(VibeWaveformPaletteKind kind) {
     switch (kind) {
         case VibeWaveformPaletteKindBands:
-            return @[SETTINGS_VALUE_WAVEFORM_BAND_THEME_REKORD_BIN, SETTINGS_VALUE_WAVEFORM_BAND_THEME_DENGINE,
-                     SETTINGS_VALUE_WAVEFORM_BAND_THEME_CUSTOM];
+            return WaveformTheme.bandThemeIdentifiers;
         case VibeWaveformPaletteKindSpectrum:
             return VibeWaveformSpectrumPalettes();
         case VibeWaveformPaletteKindTheme:
-            return @[SETTINGS_VALUE_WAVEFORM_THEME_MONO, SETTINGS_VALUE_WAVEFORM_THEME_ORANGE,
-                     SETTINGS_VALUE_WAVEFORM_THEME_ALBUM_ART, SETTINGS_VALUE_WAVEFORM_THEME_CUSTOM];
+            return WaveformTheme.themeIdentifiers;
     }
 }
 
-// The 3-Band palettes carry the mac themes' names, which no language
-// translates.
+// The 3-Band palettes are named by their colors: there are no themes on
+// iOS, so the mac theme names they come from would mean nothing here.
 static NSArray<NSString *> *ThemeDisplayNames(VibeWaveformPaletteKind kind) {
     switch (kind) {
         case VibeWaveformPaletteKindBands:
-            return @[VibeNotLocalized(@"Rekord Bin"), VibeNotLocalized(@"Dengine"), STR_SETTINGS_WAVEFORM_THEME_CUSTOM];
+            return @[STR_SETTINGS_WAVEFORM_BAND_BLUE_ORANGE, STR_SETTINGS_WAVEFORM_BAND_BLUE_GREEN,
+                     STR_SETTINGS_WAVEFORM_THEME_CUSTOM];
         case VibeWaveformPaletteKindSpectrum: {
             NSMutableArray<NSString *> *names = [NSMutableArray array];
             for (NSString *palette in VibeWaveformSpectrumPalettes()) {
@@ -125,7 +125,6 @@ static void StoreCustomWaveformColor(UIColor *color, NSInteger row, BOOL isDark,
     }
 }
 
-static NSString *const kChoiceCellIdentifier = @"choice";
 
 @implementation WaveformThemeSettingsViewController {
     BOOL _widget;
@@ -190,17 +189,12 @@ static NSString *const kChoiceCellIdentifier = @"choice";
         return [self colorCellForRow:indexPath.row dark:indexPath.section == VibeThemeSectionDark];
     }
     VibeWaveformPaletteKind kind = CurrentKind(_widget);
-    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:kChoiceCellIdentifier];
-    if (!cell) {
-        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault
-                                      reuseIdentifier:kChoiceCellIdentifier];
-    }
-    UIListContentConfiguration *content = [UIListContentConfiguration cellConfiguration];
-    content.text = ThemeDisplayNames(kind)[indexPath.row];
-    cell.contentConfiguration = content;
-    cell.accessoryType = [ThemeIdentifiers(kind)[indexPath.row] isEqualToString:CurrentTheme(kind, _widget)]
-            ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
-    return cell;
+    NSString *identifier = ThemeIdentifiers(kind)[indexPath.row];
+    BOOL dark = tableView.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
+    return [SettingsChoiceViewController checkmarkCellInTableView:tableView
+                                                            title:ThemeDisplayNames(kind)[indexPath.row]
+                                                            image:[WaveformTheme swatchImageForPaletteKind:kind identifier:identifier isDark:dark]
+                                                          checked:[identifier isEqualToString:CurrentTheme(kind, _widget)]];
 }
 
 // Not dequeued: reuse would drag a well's state and wiring to another row.

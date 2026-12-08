@@ -6,11 +6,11 @@ Vibe ships with a few built-in themes, and you can build and share your own.
 
 ## Switching themes
 
-Open **Settings > Themes** (`⌘,`). Click a theme in the list to apply it at once. The **View > Theme** menu switches themes too, without opening Settings.
+Open **Settings > Themes** (`⌘,`). Click a theme in the list to apply it at once. The **View > Theme** menu switches themes too, without opening Settings. It shows each theme's swatch, as the list does.
 
 The **Window appearance** dropdown in **Settings > Appearance** (Follow System, Light or Dark) picks the light or dark look of a theme that has both. A Single Mode theme keeps the window dark and disables that dropdown.
 
-The **Waveform style** dropdown above the theme list changes the waveform's drawing style without opening the editor. The style is part of the theme, so switching themes switches it too. Over a built-in theme, your pick stays across relaunches until you apply a theme again. The **Revert** button beside the theme's name puts the theme's own look back. Over your own theme, the pick simply changes the theme.
+The **Waveform style** dropdown under the theme list changes the waveform's drawing style without opening the editor. The style is part of the theme, so switching themes switches it too. Over a built-in theme, your pick stays across relaunches until you apply a theme again. A changed built-in reads Modified in the list. The **Revert** button under the list puts the theme's own look back. Over your own theme, the pick simply changes the theme.
 
 ## Creating your own
 
@@ -24,16 +24,22 @@ You can also select a built-in theme and click **Customize…**. The editor open
 
 The editor follows the player's layout: **App icon**, **Window** (color modes, background, tint, corner radius), **Player display** (default artwork, the waveform, title and artist fonts and colors), **Playback buttons**, **Track information** (the readouts' font and colors), **Volume slider**, and **Playlist**.
 
-Readout visibility, playlist columns and **Show artwork in Dock** are under **Settings > Appearance**. These settings stay put when you switch themes.
+Readout visibility, playlist columns and the **Dock icon** choice are under **Settings > Appearance**. These settings stay put when you switch themes.
 
 Two things worth knowing:
 
 - **Light & Dark Modes or Single Mode.** The editor's **Theme color modes** dropdown decides whether your theme keeps separate colors for light and dark, or one set used everywhere. A Light & Dark theme follows the window's appearance. In Single Mode appearance colors show one swatch. Playback button colors keep both swatches because they follow the artwork behind them. While you edit a Light & Dark theme, the sun and moon toggle in the Settings toolbar previews either side.
 - **Every color swatch includes opacity.** Use the color panel's opacity slider to set a tint's strength, a solid background's coverage, or each waveform side's intensity. Low, Mid and High colors always draw opaque. Both 3-Band and Spectrum’s Custom palette use these wells.
 
-## Custom artwork
+## Default artwork
 
-The **Default artwork** row in Player display sets the placeholder drawn when a track has no cover art. It takes one image for dark and one for light, or a single image in Single Mode. Click a preview to choose your own image: a square JPEG or PNG, from 64 to 4096 pixels, up to 8 MB. Hover over a preview and click the **✕** to go back to the factory artwork.
+The **Default artwork** dropdown in Player display sets what shows when a track has no cover art.
+
+- **Artwork** draws a placeholder image. It takes one image for dark and one for light, or a single image in Single Mode. Click a preview to choose your own image: a square JPEG or PNG, from 64 to 4096 pixels, up to 8 MB. Hover over a preview and click the **✕** to go back to the factory artwork.
+- **Clear** draws nothing, so the window's see-through backdrop shows where the cover would be.
+- **Window** continues the play area's own background, panel and tint included, under the square.
+- **Symbol** draws a symbol, the app icon's waveform by default, over that same background. Pick the symbol, its size and its color. The menu lists music and audio symbols. For any other symbol, type its name from Apple's SF Symbols app into the **Symbol name** field, for example `guitars`.
+- **Custom color** fills the square with a color you pick.
 
 ## Sharing a theme
 

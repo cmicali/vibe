@@ -10,7 +10,9 @@
 #import "AppSettings+Mac.h"
 #import "SettingsRules.h"
 #import "PlatformColor.h"
+#import "WaveformRendererRegistry.h"
 #import "NSView+DarkMode.h"
+#import "NSImage+Util.h"
 
 NSString *const kVibeThemeIdentifierVibe = @"vibe";
 
@@ -26,12 +28,16 @@ static NSString *const kFieldMode = @"mode";
 static NSString *const kFieldWaveformTheme = @"waveformTheme";
 static NSString *const kFieldWaveformShadeOverlaps = @"waveformShadeOverlaps";
 static NSString *const kFieldWaveformSpectrumPalette = @"waveformSpectrumPalette";
+static NSString *const kFieldWaveformSpectrumColoring = @"waveformSpectrumColoring";
 static NSString *const kFieldWaveformGradient = @"waveformGradient";
 static NSString *const kFieldWaveformCentered = @"waveformCentered";
 static NSString *const kFieldWaveformPlayheadLine = @"waveformPlayheadLine";
 static NSString *const kFieldWaveformBarDensity = @"waveformBarDensity";
 static NSString *const kFieldWaveformBarWidth = @"waveformBarWidth";
 static NSString *const kFieldWindowTint = @"windowTint";
+static NSString *const kFieldDefaultArtwork = @"defaultArtwork";
+static NSString *const kFieldDefaultArtworkGlyph = @"defaultArtworkGlyph";
+static NSString *const kFieldDefaultArtworkGlyphSize = @"defaultArtworkGlyphSize";
 static NSString *const kFieldPlaylistTint = @"playlistTint";
 static NSString *const kFieldWindowBackgroundStyle = @"windowBackgroundStyle";
 static NSString *const kFieldPlaylistBackgroundStyle = @"playlistBackgroundStyle";
@@ -39,9 +45,6 @@ static NSString *const kFieldWindowCornerRadius = @"windowCornerRadius";
 static NSString *const kFieldShowTransportButtons = @"showTransportButtons";
 static NSString *const kFieldVolumeBar = @"volumeBar";
 static NSString *const kFieldVolumeKnob = @"volumeKnob";
-static NSString *const kFieldShowVolumeLabels = @"showVolumeLabels";
-static NSString *const kFieldVolumeLocation = @"volumeLocation";
-static NSString *const kFieldVolumeVisibility = @"volumeVisibility";
 static NSString *const kFieldTitleFontFace = @"titleFontFace";
 static NSString *const kFieldTitleFontSize = @"titleFontSize";
 static NSString *const kFieldArtistFontFace = @"artistFontFace";
@@ -81,6 +84,8 @@ NSString *const kVibeThemeColorWaveformHigh = @"waveformHighColor";
 NSString *const kVibeThemeColorWindowTint = @"windowTintColor";
 NSString *const kVibeThemeColorPlaylistTint = @"playlistTintColor";
 NSString *const kVibeThemeColorWindowBackground = @"windowBackgroundColor";
+NSString *const kVibeThemeColorDefaultArtwork = @"defaultArtworkColor";
+NSString *const kVibeThemeColorDefaultArtworkGlyph = @"defaultArtworkGlyphColor";
 NSString *const kVibeThemeColorTitle = @"titleColor";
 NSString *const kVibeThemeColorArtist = @"artistColor";
 NSString *const kVibeThemeColorInfo = @"infoColor";
@@ -88,6 +93,7 @@ NSString *const kVibeThemeColorTime = @"timeColor";
 NSString *const kVibeThemeColorPlaylistBackground = @"playlistBackgroundColor";
 NSString *const kVibeThemeColorPlaylistPlayingRow = @"playlistPlayingRowColor";
 NSString *const kVibeThemeColorPlaylistSelectedRow = @"playlistSelectedRowColor";
+NSString *const kVibeThemeColorPlaylistEqualizer = @"playlistEqualizerColor";
 NSString *const kVibeThemeColorVolumeBar = @"volumeBarColor";
 NSString *const kVibeThemeColorVolumeKnob = @"volumeKnobColor";
 NSString *const kVibeThemeColorPlaylistButton = @"playlistButtonColor";
@@ -97,6 +103,14 @@ NSString *const kVibeThemeColorPlaylistNumber = @"playlistNumberColor";
 NSString *const kVibeThemeColorPlaylistTitle = @"playlistTitleColor";
 NSString *const kVibeThemeColorPlaylistArtist = @"playlistArtistColor";
 NSString *const kVibeThemeColorPlaylistDuration = @"playlistDurationColor";
+NSString *const kVibeThemeColorPlaylistPlayingRowNumber = @"playlistPlayingRowNumberColor";
+NSString *const kVibeThemeColorPlaylistPlayingRowTitle = @"playlistPlayingRowTitleColor";
+NSString *const kVibeThemeColorPlaylistPlayingRowArtist = @"playlistPlayingRowArtistColor";
+NSString *const kVibeThemeColorPlaylistPlayingRowDuration = @"playlistPlayingRowDurationColor";
+NSString *const kVibeThemeColorPlaylistSelectedRowNumber = @"playlistSelectedRowNumberColor";
+NSString *const kVibeThemeColorPlaylistSelectedRowTitle = @"playlistSelectedRowTitleColor";
+NSString *const kVibeThemeColorPlaylistSelectedRowArtist = @"playlistSelectedRowArtistColor";
+NSString *const kVibeThemeColorPlaylistSelectedRowDuration = @"playlistSelectedRowDurationColor";
 
 // The switch's key beside a switched pair: playlistNumberColorEnabled in
 // the record, numberColorEnabled in the JSON.
@@ -259,8 +273,8 @@ static void AddOpaqueColorPair(NSMutableArray *rows, NSString *base, NSString *g
     }
 }
 
-// A playlist column's switch, then its pair, whose rows carry the label pair
-// it inherits.
+// A playlist text color's switch, then its pair, whose rows carry the label
+// pair it inherits.
 static void AddSwitchedColorPair(NSMutableArray *rows, NSString *base, NSString *group,
                                  NSString *jsonBase, NSString *inheritsBase) {
     [rows addObject:Field(PlaylistColorEnabledKey(base), group,
@@ -299,6 +313,17 @@ NSArray<NSDictionary *> *VibeThemeFieldSpecs(void) {
         [rows addObject:ImageFieldSpec(kVibeThemeImageAppIcon, window, @"app_icon")];
         [rows addObject:Field(kFieldAppIconShape, window, @"appIconShape", @YES, BoolField())];
 
+        [rows addObject:Field(kFieldDefaultArtwork, player, @"defaultArtwork",
+                              SETTINGS_VALUE_DEFAULT_ARTWORK_ARTWORK,
+                              LadderField(VibeNormalizedDefaultArtwork))];
+        AddColorPair(rows, kVibeThemeColorDefaultArtwork, player, @"defaultArtworkColor");
+        [rows addObject:Field(kFieldDefaultArtworkGlyph, player, @"defaultArtworkGlyph",
+                              kVibeThemeDefaultArtworkGlyphDefault, SymbolNameField())];
+        [rows addObject:Field(kFieldDefaultArtworkGlyphSize, player, @"defaultArtworkGlyphSize",
+                              @(kVibeThemeDefaultArtworkGlyphSizeDefault),
+                              NumberField(kVibeThemeDefaultArtworkGlyphSizeMin,
+                                          kVibeThemeDefaultArtworkGlyphSizeMax, NO))];
+        AddColorPair(rows, kVibeThemeColorDefaultArtworkGlyph, player, @"defaultArtworkGlyphColor");
         // front/back rather than dark/light: exported archives carry these.
         [rows addObject:ImageFieldSpec(kVibeThemeImageDefaultArtworkDark, player, @"artwork_default_front")];
         [rows addObject:ImageFieldSpec(kVibeThemeImageDefaultArtworkLight, player, @"artwork_default_back")];
@@ -352,12 +377,6 @@ NSArray<NSDictionary *> *VibeThemeFieldSpecs(void) {
         [rows addObject:Field(kFieldVolumeKnob, volume, @"knob", SETTINGS_VALUE_VOLUME_KNOB_BAR,
                               LadderField(VibeNormalizedVolumeKnob))];
         AddColorPair(rows, kVibeThemeColorVolumeKnob, volume, @"knobColor");
-        [rows addObject:Field(kFieldShowVolumeLabels, volume, @"showLabels", @YES, BoolField())];
-        [rows addObject:Field(kFieldVolumeLocation, volume, @"location", SETTINGS_VALUE_VOLUME_LOCATION_TOP_RIGHT,
-                              LadderField(VibeNormalizedVolumeLocation))];
-        [rows addObject:Field(kFieldVolumeVisibility, volume, @"visibility",
-                              SETTINGS_VALUE_VOLUME_VISIBILITY_HOVER_CLOSE,
-                              LadderField(VibeNormalizedVolumeVisibility))];
 
         [rows addObject:Field(kFieldWaveformStyle, waveform, @"style",
                               SETTINGS_VALUE_WAVEFORM_STYLE_DEFAULT, TextField())];
@@ -377,6 +396,9 @@ NSArray<NSDictionary *> *VibeThemeFieldSpecs(void) {
         [rows addObject:Field(kFieldWaveformSpectrumPalette, waveform, @"spectrumPalette",
                               SETTINGS_VALUE_WAVEFORM_SPECTRUM_PALETTE_RGB,
                               LadderField(VibeNormalizedWaveformSpectrumPalette))];
+        [rows addObject:Field(kFieldWaveformSpectrumColoring, waveform, @"spectrumColoring",
+                              SETTINGS_VALUE_WAVEFORM_SPECTRUM_COLORING_SECTIONS,
+                              LadderField(VibeNormalizedWaveformSpectrumColoring))];
         AddOpaqueColorPair(rows, kVibeThemeColorWaveformLow, waveform, @"lowColor");
         AddOpaqueColorPair(rows, kVibeThemeColorWaveformMid, waveform, @"midColor");
         AddOpaqueColorPair(rows, kVibeThemeColorWaveformHigh, waveform, @"highColor");
@@ -401,7 +423,24 @@ NSArray<NSDictionary *> *VibeThemeFieldSpecs(void) {
         AddSwitchedColorPair(rows, kVibeThemeColorPlaylistArtist, playlist, @"artistColor", kVibeThemeColorArtist);
         AddSwitchedColorPair(rows, kVibeThemeColorPlaylistDuration, playlist, @"durationColor", kVibeThemeColorArtist);
         AddColorPair(rows, kVibeThemeColorPlaylistPlayingRow, playlist, @"playingRowColor");
+        AddSwitchedColorPair(rows, kVibeThemeColorPlaylistPlayingRowNumber, playlist, @"playingRowNumberColor",
+                             kVibeThemeColorArtist);
+        AddSwitchedColorPair(rows, kVibeThemeColorPlaylistPlayingRowTitle, playlist, @"playingRowTitleColor",
+                             kVibeThemeColorTitle);
+        AddSwitchedColorPair(rows, kVibeThemeColorPlaylistPlayingRowArtist, playlist, @"playingRowArtistColor",
+                             kVibeThemeColorArtist);
+        AddSwitchedColorPair(rows, kVibeThemeColorPlaylistPlayingRowDuration, playlist, @"playingRowDurationColor",
+                             kVibeThemeColorArtist);
+        AddColorPair(rows, kVibeThemeColorPlaylistEqualizer, playlist, @"equalizerColor");
         AddColorPair(rows, kVibeThemeColorPlaylistSelectedRow, playlist, @"selectedRowColor");
+        AddSwitchedColorPair(rows, kVibeThemeColorPlaylistSelectedRowNumber, playlist, @"selectedRowNumberColor",
+                             kVibeThemeColorArtist);
+        AddSwitchedColorPair(rows, kVibeThemeColorPlaylistSelectedRowTitle, playlist, @"selectedRowTitleColor",
+                             kVibeThemeColorTitle);
+        AddSwitchedColorPair(rows, kVibeThemeColorPlaylistSelectedRowArtist, playlist, @"selectedRowArtistColor",
+                             kVibeThemeColorArtist);
+        AddSwitchedColorPair(rows, kVibeThemeColorPlaylistSelectedRowDuration, playlist, @"selectedRowDurationColor",
+                             kVibeThemeColorArtist);
         specs = [rows copy];
     });
     return specs;
@@ -480,7 +519,7 @@ static NSString *ColorFieldKey(NSString *base, BOOL isDark) {
     return ColorFieldKeysByBase()[base][isDark ? 0 : 1];
 }
 
-// Column pair → the label pair it inherits; nil for every other base.
+// Switched playlist pair → the label pair it inherits; nil for every other base.
 NSDictionary<NSString *, NSString *> *VibeThemePlaylistColorFallbackBases(void) {
     static NSDictionary<NSString *, NSString *> *bases;
     static dispatch_once_t once;
@@ -550,12 +589,18 @@ static VibeColor *DefaultColorForBase(NSString *base, BOOL isDark) {
         return isDark ? [NSColor colorWithWhite:0.14 alpha:0.40]
                       : [NSColor colorWithWhite:0.88 alpha:0.55];
     }
+    if ([base isEqualToString:kVibeThemeColorDefaultArtwork]) {
+        return isDark ? [NSColor colorWithWhite:0.14 alpha:1] : [NSColor colorWithWhite:0.88 alpha:1];
+    }
     if ([base isEqualToString:kVibeThemeColorPlaylistPlayingRow]
             || [base isEqualToString:kVibeThemeColorPlaylistSelectedRow]) {
         return [(isDark ? NSColor.whiteColor : NSColor.blackColor) colorWithAlphaComponent:0.09];
     }
+    if ([base isEqualToString:kVibeThemeColorPlaylistEqualizer]) {
+        return isDark ? NSColor.whiteColor : NSColor.blackColor;
+    }
     // 0.55 is SymbolButton's resting strength.
-    if (VibeIsArtKeyedColorBase(base)) {
+    if (VibeIsArtKeyedColorBase(base) || [base isEqualToString:kVibeThemeColorDefaultArtworkGlyph]) {
         return [NSColor colorWithWhite:isDark ? 1 : 0 alpha:0.55];
     }
     if ([base isEqualToString:kVibeThemeColorVolumeBar]) {
@@ -569,8 +614,8 @@ static VibeColor *DefaultColorForBase(NSString *base, BOOL isDark) {
                       : [NSColor colorWithRed:0 green:0 blue:0 alpha:0.75];
     }
     if ([base isEqualToString:kVibeThemeColorWaveformPlayhead]) {
-        return isDark ? [NSColor colorWithRed:1 green:1 blue:1 alpha:1]
-                      : [NSColor colorWithRed:0 green:0 blue:0 alpha:1];
+        return isDark ? [NSColor colorWithRed:1 green:1 blue:1 alpha:0.8]
+                      : [NSColor colorWithRed:0 green:0 blue:0 alpha:0.8];
     }
     // Rekord Bin's bands (WaveformTheme).
     if ([base isEqualToString:kVibeThemeColorWaveformLow]) {
@@ -626,7 +671,7 @@ static VibeColor *DefaultColorForBase(NSString *base, BOOL isDark) {
     if (color) {
         return color;
     }
-    // A column's unset side shows the label pair it inherits.
+    // A switched playlist pair's unset side shows the label pair it inherits.
     NSString *inherited = VibeThemePlaylistColorFallbackBases()[base];
     return inherited ? [self displayColorForBase:inherited dark:isDark]
                      : DefaultColorForBase(base, isDark);
@@ -646,7 +691,7 @@ static VibeColor *DefaultColorForBase(NSString *base, BOOL isDark) {
 
 - (VibeColor *)resolvedPlaylistColorForBase:(NSString *)base {
     NSString *inherited = VibeThemePlaylistColorFallbackBases()[base];
-    NSCAssert(inherited, @"not a playlist column pair: %@", base);
+    NSCAssert(inherited, @"not a switched playlist pair: %@", base);
     VibeColor *fallback = [self resolvedColorForBase:inherited];
     if (![self playlistColorEnabledForBase:base]) {
         return fallback;
@@ -849,6 +894,9 @@ static void VibeLoadBuiltInThemes(void) {
 - (NSString *)waveformSpectrumPalette { return [self stringForKey:kFieldWaveformSpectrumPalette]; }
 - (void)setWaveformSpectrumPalette:(NSString *)v { [self storeSanitized:v forKey:kFieldWaveformSpectrumPalette]; }
 
+- (NSString *)waveformSpectrumColoring { return [self stringForKey:kFieldWaveformSpectrumColoring]; }
+- (void)setWaveformSpectrumColoring:(NSString *)v { [self storeSanitized:v forKey:kFieldWaveformSpectrumColoring]; }
+
 - (BOOL)waveformPlayheadLine { return [self boolForKey:kFieldWaveformPlayheadLine]; }
 - (void)setWaveformPlayheadLine:(BOOL)v { [self storeSanitized:@(v) forKey:kFieldWaveformPlayheadLine]; }
 
@@ -859,6 +907,13 @@ static void VibeLoadBuiltInThemes(void) {
 
 - (NSString *)windowTint { return [self stringForKey:kFieldWindowTint]; }
 - (void)setWindowTint:(NSString *)v { [self storeSanitized:v forKey:kFieldWindowTint]; }
+
+- (NSString *)defaultArtwork { return [self stringForKey:kFieldDefaultArtwork]; }
+- (void)setDefaultArtwork:(NSString *)v { [self storeSanitized:v forKey:kFieldDefaultArtwork]; }
+- (NSString *)defaultArtworkGlyph { return [self stringForKey:kFieldDefaultArtworkGlyph]; }
+- (void)setDefaultArtworkGlyph:(NSString *)v { [self storeSanitized:v forKey:kFieldDefaultArtworkGlyph]; }
+- (double)defaultArtworkGlyphSize { return [self floatForKey:kFieldDefaultArtworkGlyphSize]; }
+- (void)setDefaultArtworkGlyphSize:(double)v { [self storeSanitized:@(v) forKey:kFieldDefaultArtworkGlyphSize]; }
 
 - (NSString *)playlistTint { return [self stringForKey:kFieldPlaylistTint]; }
 - (void)setPlaylistTint:(NSString *)v { [self storeSanitized:v forKey:kFieldPlaylistTint]; }
@@ -905,15 +960,6 @@ static void VibeLoadBuiltInThemes(void) {
 
 - (NSString *)volumeKnob { return [self stringForKey:kFieldVolumeKnob]; }
 - (void)setVolumeKnob:(NSString *)v { [self storeSanitized:v forKey:kFieldVolumeKnob]; }
-
-- (BOOL)showVolumeLabels { return [self boolForKey:kFieldShowVolumeLabels]; }
-- (void)setShowVolumeLabels:(BOOL)v { [self storeSanitized:@(v) forKey:kFieldShowVolumeLabels]; }
-
-- (NSString *)volumeLocation { return [self stringForKey:kFieldVolumeLocation]; }
-- (void)setVolumeLocation:(NSString *)v { [self storeSanitized:v forKey:kFieldVolumeLocation]; }
-
-- (NSString *)volumeVisibility { return [self stringForKey:kFieldVolumeVisibility]; }
-- (void)setVolumeVisibility:(NSString *)v { [self storeSanitized:v forKey:kFieldVolumeVisibility]; }
 
 // Exhaustive, no default: an unhandled new slot must fail the build.
 static void FontSlotKeys(VibeFontSlot slot, NSString **faceKey, NSString **sizeKey) {
@@ -983,12 +1029,43 @@ static void FontSlotKeys(VibeFontSlot slot, NSString **faceKey, NSString **sizeK
     return [self customImageForKey:key] ?: [self customImageForKey:PartnerImageKey(key)];
 }
 
+- (NSString *)resolvedDefaultArtworkGlyph {
+    return [NSImage availableSymbolName:self.defaultArtworkGlyph fallback:kVibeThemeDefaultArtworkGlyphDefault];
+}
+
 - (NSImage *)resolvedDefaultArtworkImage {
-    return [AppTheme imageForDefaultArtworkDark:[self imageReferenceForKey:kVibeThemeImageDefaultArtworkDark]
-                                           light:[self imageReferenceForKey:kVibeThemeImageDefaultArtworkLight]];
+    NSString *mode = self.defaultArtwork;
+    if ([mode isEqualToString:SETTINGS_VALUE_DEFAULT_ARTWORK_ARTWORK]) {
+        return [AppTheme imageForDefaultArtworkDark:[self imageReferenceForKey:kVibeThemeImageDefaultArtworkDark]
+                                               light:[self imageReferenceForKey:kVibeThemeImageDefaultArtworkLight]];
+    }
+    BOOL custom = [mode isEqualToString:SETTINGS_VALUE_DEFAULT_ARTWORK_CUSTOM];
+    if (!custom && ![mode isEqualToString:SETTINGS_VALUE_DEFAULT_ARTWORK_GLYPH]) {
+        return [AppTheme clearDefaultArtworkImage];
+    }
+    // Keyed by the stored values, so a well or slider tick is a new image
+    // and an unchanged theme is the same one.
+    NSString *base = custom ? kVibeThemeColorDefaultArtwork : kVibeThemeColorDefaultArtworkGlyph;
+    NSString *key = [NSString stringWithFormat:@"%@|%@|%@|%@|%@", mode, self.defaultArtworkGlyph,
+                     @(self.defaultArtworkGlyphSize),
+                     _fields[[self colorKeyForBase:base dark:YES]] ?: @"",
+                     _fields[[self colorKeyForBase:base dark:NO]] ?: @""];
+    if (![key isEqualToString:_defaultArtworkSquareKey]) {
+        NSColor *dark = [self displayColorForBase:base dark:YES];
+        NSColor *light = [self displayColorForBase:base dark:NO];
+        _defaultArtworkSquareKey = key;
+        _defaultArtworkSquare = custom
+                ? [AppTheme imageForDefaultArtworkColorDark:dark light:light]
+                : [AppTheme imageForDefaultArtworkGlyph:self.resolvedDefaultArtworkGlyph
+                                                   size:self.defaultArtworkGlyphSize dark:dark light:light];
+    }
+    return _defaultArtworkSquare;
 }
 
 - (NSImage *)defaultArtworkImageForAppearance:(NSAppearance *)appearance {
+    if (![self.defaultArtwork isEqualToString:SETTINGS_VALUE_DEFAULT_ARTWORK_ARTWORK]) {
+        return nil;
+    }
     return [AppTheme imageForReference:[self imageReferenceForKey:appearance.isDark ? kVibeThemeImageDefaultArtworkDark
                                                                                      : kVibeThemeImageDefaultArtworkLight]];
 }

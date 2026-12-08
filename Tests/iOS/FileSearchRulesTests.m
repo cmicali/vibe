@@ -1,49 +1,35 @@
 
-#import <XCTest/XCTest.h>
+#import "IOSShellTestCase.h"
 
+#import "FilePaths.h"
 #import "FileSearchIndexInternal.h"
 #import "FileSearchRules.h"
 #import "FolderSessionRules.h"
 
-@interface FileSearchRulesTests : XCTestCase <FileSearchIndexDelegate>
+@interface FileSearchRulesTests : IOSShellTestCase <FileSearchIndexDelegate>
 @property (nonatomic) XCTestExpectation *buildFinished;
-@property (nonatomic) NSMutableArray<NSURL *> *temporaryRoots;
 @end
 
 @implementation FileSearchRulesTests
 
-- (void)setUp {
-    [super setUp];
-    self.temporaryRoots = [NSMutableArray array];
-}
-
-- (void)tearDown {
-    for (NSURL *root in self.temporaryRoots) {
-        [NSFileManager.defaultManager removeItemAtURL:root error:NULL];
-    }
-    [super tearDown];
-}
-
+// An index over the harness's root, holding these files.
 - (FileSearchIndex *)indexWithRelativeFilePaths:(NSArray<NSString *> *)paths {
-    NSURL *root = [NSURL fileURLWithPath:[NSTemporaryDirectory()
-            stringByAppendingPathComponent:NSUUID.UUID.UUIDString] isDirectory:YES];
-    [self.temporaryRoots addObject:root];
-    XCTAssertTrue([NSFileManager.defaultManager createDirectoryAtURL:root
-                                         withIntermediateDirectories:YES
-                                                          attributes:nil
-                                                               error:NULL]);
+    return [self indexWithRelativeFilePaths:paths cap:0];
+}
+
+// The same, capped at `cap` files unless it is 0.
+- (FileSearchIndex *)indexWithRelativeFilePaths:(NSArray<NSString *> *)paths cap:(NSUInteger)cap {
     for (NSString *path in paths) {
-        NSURL *file = [root URLByAppendingPathComponent:path];
-        XCTAssertTrue([NSFileManager.defaultManager
-                createDirectoryAtURL:file.URLByDeletingLastPathComponent
-          withIntermediateDirectories:YES attributes:nil error:NULL]);
-        XCTAssertTrue([[NSData data] writeToURL:file atomically:YES]);
+        [self file:path];
     }
 
     FileSearchIndex *index = [[FileSearchIndex alloc] init];
+    if (cap > 0) {
+        index.maxIndexedFilesForTesting = cap;
+    }
     index.delegate = self;
     self.buildFinished = [self expectationWithDescription:@"index built"];
-    [index setRoots:@[root]];
+    [index setRoots:@[self.root]];
     [index beginBuildIfNeeded];
     [self waitForExpectations:@[self.buildFinished] timeout:VIBE_TEST_HANG_TIMEOUT];
     index.delegate = nil;
@@ -56,6 +42,17 @@
 
 - (void)fileSearchIndexDidFinishBuilding:(FileSearchIndex *)index {
     [self.buildFinished fulfill];
+}
+
+- (NSArray<FileSearchHit *> *)hitsOf:(FileSearchIndex *)index matching:(NSString *)query {
+    XCTestExpectation *delivered = [self expectationWithDescription:@"hits delivered"];
+    __block NSArray<FileSearchHit *> *answer = @[];
+    [index requestHitsMatchingQuery:query excluding:nil limit:100 completion:^(NSArray<FileSearchHit *> *hits) {
+        answer = hits;
+        [delivered fulfill];
+    }];
+    [self waitForExpectations:@[delivered] timeout:VIBE_TEST_HANG_TIMEOUT];
+    return answer;
 }
 
 #pragma mark - Text
@@ -115,41 +112,41 @@
 #pragma mark - Root coverage
 
 - (void)testARootCoversItself {
-    XCTAssertTrue(VibeSearchRootCoversPath(@"/Data/Music", @"/Data/Music"));
+    XCTAssertTrue(VibeLocationRootCoversPath(@"/Data/Music", @"/Data/Music"));
 }
 
 - (void)testARootCoversWhatIsInsideIt {
-    XCTAssertTrue(VibeSearchRootCoversPath(@"/Data/Music", @"/Data/Music/Albums/Kid A"));
+    XCTAssertTrue(VibeLocationRootCoversPath(@"/Data/Music", @"/Data/Music/Albums/Kid A"));
 }
 
 - (void)testARootDoesNotCoverItsOwnParent {
-    XCTAssertFalse(VibeSearchRootCoversPath(@"/Data/Music/Albums", @"/Data/Music"));
+    XCTAssertFalse(VibeLocationRootCoversPath(@"/Data/Music/Albums", @"/Data/Music"));
 }
 
 // On a bare prefix test "/Music" would swallow "/Music Videos".
 - (void)testARootDoesNotCoverASiblingSharingItsPrefix {
-    XCTAssertFalse(VibeSearchRootCoversPath(@"/Data/Music", @"/Data/Music Videos"));
-    XCTAssertFalse(VibeSearchRootCoversPath(@"/Data/Music", @"/Data/Musical"));
+    XCTAssertFalse(VibeLocationRootCoversPath(@"/Data/Music", @"/Data/Music Videos"));
+    XCTAssertFalse(VibeLocationRootCoversPath(@"/Data/Music", @"/Data/Musical"));
 }
 
 - (void)testATrailingSeparatorOnEitherSideChangesNothing {
-    XCTAssertTrue(VibeSearchRootCoversPath(@"/Data/Music/", @"/Data/Music/track.mp3"));
-    XCTAssertTrue(VibeSearchRootCoversPath(@"/Data/Music", @"/Data/Music/"));
-    XCTAssertTrue(VibeSearchRootCoversPath(@"/Data/Music/", @"/Data/Music"));
+    XCTAssertTrue(VibeLocationRootCoversPath(@"/Data/Music/", @"/Data/Music/track.mp3"));
+    XCTAssertTrue(VibeLocationRootCoversPath(@"/Data/Music", @"/Data/Music/"));
+    XCTAssertTrue(VibeLocationRootCoversPath(@"/Data/Music/", @"/Data/Music"));
 }
 
 - (void)testAnEmptyPathCoversNothingAndIsCoveredByNothing {
-    XCTAssertFalse(VibeSearchRootCoversPath(@"", @"/Data/Music"));
-    XCTAssertFalse(VibeSearchRootCoversPath(@"/Data/Music", @""));
+    XCTAssertFalse(VibeLocationRootCoversPath(@"", @"/Data/Music"));
+    XCTAssertFalse(VibeLocationRootCoversPath(@"/Data/Music", @""));
 }
 
 #pragma mark - Persistent-root merging
 
 - (void)testExistingAncestorAbsorbsARestoredOrLiveChild {
     NSArray<NSString *> *roots = @[@"/Data/Music", @"/Provider/Dropbox"];
-    XCTAssertEqual(VibeSearchFolderCoveringRootIndex(
+    XCTAssertEqual(VibeLocationCoveringRootIndex(
             roots, @"/Data/Music/Albums/Kid A"), 0u);
-    XCTAssertEqual(VibeSearchFolderIndexesCoveredByRoot(
+    XCTAssertEqual(VibeLocationIndexesCoveredByRoot(
             roots, @"/Data/Music/Albums/Kid A").count, 0u);
 }
 
@@ -159,31 +156,31 @@
         @"/Provider/Dropbox",
         @"/Data/Music/Singles"
     ];
-    XCTAssertEqual(VibeSearchFolderCoveringRootIndex(roots, @"/Data/Music"), NSNotFound);
+    XCTAssertEqual(VibeLocationCoveringRootIndex(roots, @"/Data/Music"), NSNotFound);
     NSMutableIndexSet *expected = [NSMutableIndexSet indexSetWithIndex:0];
     [expected addIndex:2];
-    XCTAssertEqualObjects(VibeSearchFolderIndexesCoveredByRoot(roots, @"/Data/Music"),
+    XCTAssertEqualObjects(VibeLocationIndexesCoveredByRoot(roots, @"/Data/Music"),
                           expected);
 }
 
 - (void)testExactDuplicateTakesTheAbsorbPathOnly {
     NSArray<NSString *> *roots = @[@"/Data/Music"];
-    XCTAssertEqual(VibeSearchFolderCoveringRootIndex(roots, @"/Data/Music"), 0u);
+    XCTAssertEqual(VibeLocationCoveringRootIndex(roots, @"/Data/Music"), 0u);
 }
 
 - (void)testRemovedParentSuppressesOnlyItsPendingSubtree {
     NSArray<NSString *> *removedRoots = @[@"/Data/Music"];
-    XCTAssertTrue(VibeSearchPendingRestoreShouldBeSuppressed(
+    XCTAssertTrue(VibeLocationRestoreIsSuppressed(
             removedRoots, @[], @"/Data/Music/Albums/Kid A"));
-    XCTAssertFalse(VibeSearchPendingRestoreShouldBeSuppressed(
+    XCTAssertFalse(VibeLocationRestoreIsSuppressed(
             removedRoots, @[], @"/Provider/Dropbox"));
 }
 
 - (void)testExplicitReAddSupersedesAnOlderParentRemoval {
-    XCTAssertFalse(VibeSearchPendingRestoreShouldBeSuppressed(
+    XCTAssertFalse(VibeLocationRestoreIsSuppressed(
             @[@"/Data/Music"], @[@"/Data/Music/Albums"],
             @"/Data/Music/Albums/Kid A"));
-    XCTAssertTrue(VibeSearchPendingRestoreShouldBeSuppressed(
+    XCTAssertTrue(VibeLocationRestoreIsSuppressed(
             @[@"/Data/Music"], @[@"/Provider/Dropbox"],
             @"/Data/Music/Albums/Kid A"));
 }
@@ -229,6 +226,13 @@ static NSArray<NSString *> *PrunedPaths(NSArray<NSString *> *paths) {
     XCTAssertEqual(pruned.count, 2u);
 }
 
+// iOS spells a picked folder under /private/var and the app's container under
+// /var. Spelling alone must see one tree.
+- (void)testAPrivateSpellingIsCoveredByItsAlias {
+    XCTAssertEqualObjects(PrunedPaths(@[@"/private/var/mobile/Documents/Music", @"/var/mobile/Documents"]),
+                          @[@"/var/mobile/Documents"]);
+}
+
 - (void)testDeepNestingCollapsesToTheOutermostRoot {
     XCTAssertEqualObjects(PrunedPaths(@[@"/a/b/c/d", @"/a/b/c", @"/a"]), @[@"/a"]);
 }
@@ -259,10 +263,13 @@ static NSArray<NSString *> *PrunedPaths(NSArray<NSString *> *paths) {
         return;
     }
 
+    // The walk resolves its root, so a hit is spelled under /private. The
+    // playlist's paths are the alias-free spelling.
+    XCTAssertTrue([excludedPath hasPrefix:@"/private/"], @"%@", excludedPath);
     XCTestExpectation *delivered = [self expectationWithDescription:@"hits delivered"];
     __block BOOL requestReturned = NO;
     [index requestHitsMatchingQuery:@"kid a"
-                          excluding:[NSSet setWithObject:excludedPath]
+                          excluding:[NSSet setWithObject:VibeComparablePath(excludedPath)]
                               limit:1
                          completion:^(NSArray<FileSearchHit *> *hits) {
         XCTAssertTrue(requestReturned);
@@ -273,6 +280,27 @@ static NSArray<NSString *> *PrunedPaths(NSArray<NSString *> *paths) {
     }];
     requestReturned = YES;
     [self waitForExpectations:@[delivered] timeout:VIBE_TEST_HANG_TIMEOUT];
+}
+
+// The walk lists a CUE sheet as a file. Only audio is a hit.
+- (void)testTheIndexDropsACueSheet {
+    FileSearchIndex *index = [self indexWithRelativeFilePaths:@[
+        @"Music/Kid A/01.flac",
+        @"Music/Kid A/Kid A.cue"
+    ]];
+    NSArray<FileSearchHit *> *hits = [self hitsOf:index matching:@"kid a"];
+    XCTAssertEqualObjects([hits valueForKey:@"fileName"], @[@"01.flac"]);
+}
+
+// The cap stops the index and cancels the walk's token, so a large library
+// is not listed to its end.
+- (void)testTheFileCapCancelsTheWalk {
+    FileSearchIndex *index = [self indexWithRelativeFilePaths:@[
+        @"Music/A/1.mp3", @"Music/A/2.mp3", @"Music/A/3.mp3", @"Music/B/4.mp3"
+    ] cap:2];
+    XCTAssertTrue(index.buildProgressForTesting.isCancelled);
+    XCTAssertFalse(index.isBuilding);
+    XCTAssertEqual([self hitsOf:index matching:@"mp3"].count, 2u);
 }
 
 - (void)testFileMatchesItsFolderName {
@@ -408,6 +436,70 @@ static NSArray<NSString *> *PrunedPaths(NSArray<NSString *> *paths) {
     XCTAssertEqual(VibeFolderSessionCarriedOpenIntentGeneration(3, 4), (uint64_t)4);
     XCTAssertEqual(VibeFolderSessionCarriedOpenIntentGeneration(0, 4), (uint64_t)0,
                    @"zero stays zero, so an Add is still promoted");
+}
+
+#pragma mark - The screen's sections
+
+- (void)testTheScopeBarFollowsTheDrawnOrderAndTheAccount {
+    XCTAssertEqualObjects(VibeSearchScopeSections(NO),
+                          (@[@(VibeSearchSectionCount), @(VibeSearchSectionPlaylist), @(VibeSearchSectionFiles)]));
+    XCTAssertEqualObjects(VibeSearchScopeSections(YES).lastObject, @(VibeSearchSectionDropbox));
+    XCTAssertTrue(VibeSearchScopeIncludes(VibeSearchSectionCount, VibeSearchSectionDropbox), @"All");
+    XCTAssertTrue(VibeSearchScopeIncludes(VibeSearchSectionFiles, VibeSearchSectionFiles));
+    XCTAssertFalse(VibeSearchScopeIncludes(VibeSearchSectionFiles, VibeSearchSectionPlaylist));
+}
+
+- (void)testTheFilesSectionShowsHitsOrARunningWalkInScope {
+    XCTAssertTrue(VibeSearchShowsFilesSection(YES, VibeSearchSectionCount, 2, NO));
+    XCTAssertTrue(VibeSearchShowsFilesSection(YES, VibeSearchSectionFiles, 0, YES), @"Searching files…");
+    XCTAssertFalse(VibeSearchShowsFilesSection(YES, VibeSearchSectionCount, 0, NO));
+    XCTAssertFalse(VibeSearchShowsFilesSection(NO, VibeSearchSectionCount, 2, YES), @"the empty query lists no files");
+    XCTAssertFalse(VibeSearchShowsFilesSection(YES, VibeSearchSectionPlaylist, 2, YES));
+}
+
+- (void)testTheDropboxSectionShowsWhileAskingAndAfterAFailure {
+    XCTAssertTrue(VibeSearchShowsDropboxSection(YES, YES, VibeSearchSectionCount, 0, YES, NO));
+    XCTAssertTrue(VibeSearchShowsDropboxSection(YES, YES, VibeSearchSectionDropbox, 0, NO, YES));
+    XCTAssertTrue(VibeSearchShowsDropboxSection(YES, YES, VibeSearchSectionCount, 3, NO, NO));
+    XCTAssertFalse(VibeSearchShowsDropboxSection(YES, YES, VibeSearchSectionCount, 0, NO, NO));
+    XCTAssertFalse(VibeSearchShowsDropboxSection(NO, YES, VibeSearchSectionCount, 3, YES, YES), @"unlinked");
+    XCTAssertFalse(VibeSearchShowsDropboxSection(YES, NO, VibeSearchSectionCount, 3, NO, NO));
+    XCTAssertFalse(VibeSearchShowsDropboxSection(YES, YES, VibeSearchSectionFiles, 3, NO, NO));
+}
+
+- (void)testNoResultsWaitsForEveryHalfInScope {
+    XCTAssertTrue(VibeSearchSettledEmpty(YES, 0, NO, NO, NO));
+    XCTAssertFalse(VibeSearchSettledEmpty(NO, 0, NO, NO, NO), @"the empty query is the browse list");
+    XCTAssertFalse(VibeSearchSettledEmpty(YES, 1, NO, NO, NO));
+    XCTAssertFalse(VibeSearchSettledEmpty(YES, 0, YES, NO, NO), @"files still matching");
+    XCTAssertFalse(VibeSearchSettledEmpty(YES, 0, NO, YES, NO), @"a walk still running");
+    XCTAssertFalse(VibeSearchSettledEmpty(YES, 0, NO, NO, YES), @"Dropbox asking or failed");
+}
+
+#pragma mark - The remembered track
+
+- (void)testAnExactKeyOutranksAFilenameAnywhere {
+    NSArray *keys = @[@"/old/01.wav", @"/b/02.wav", @"/a/01.wav"];
+    XCTAssertEqual(VibeFolderSessionRememberedIndex(keys, @"/a/01.wav"), 2u);
+}
+
+- (void)testTheFirstFilenameHitIsTheFallback {
+    NSArray *keys = @[@"/x/02.wav", @"/moved/01.wav", @"/other/01.wav"];
+    XCTAssertEqual(VibeFolderSessionRememberedIndex(keys, @"/container-uuid/01.wav"), 1u);
+    XCTAssertEqual(VibeFolderSessionRememberedIndex(keys, @"01.wav"), 1u, @"an older build's bare filename");
+}
+
+- (void)testACueRowsWindowRidesOnBothTiers {
+    NSArray *keys = @[@"/a/image.flac#0-100", @"/a/image.flac#100-200"];
+    XCTAssertEqual(VibeFolderSessionRememberedIndex(keys, @"/a/image.flac#100-200"), 1u);
+    XCTAssertEqual(VibeFolderSessionRememberedIndex(keys, @"/moved/image.flac#100-200"), 1u);
+}
+
+- (void)testNothingRememberedOrMatchedParksNowhere {
+    NSArray *keys = @[@"/a/01.wav", @""];
+    XCTAssertEqual(VibeFolderSessionRememberedIndex(keys, nil), (NSUInteger)NSNotFound);
+    XCTAssertEqual(VibeFolderSessionRememberedIndex(keys, @""), (NSUInteger)NSNotFound);
+    XCTAssertEqual(VibeFolderSessionRememberedIndex(keys, @"/a/02.wav"), (NSUInteger)NSNotFound);
 }
 
 @end

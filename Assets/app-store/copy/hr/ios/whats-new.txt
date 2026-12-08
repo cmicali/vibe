@@ -1,23 +1,3 @@
-* Novo: Vibeov vlastiti preglednik datoteka uz sistemski birač Datoteke, s ugrađenim Dropboxom: prijavite se za pregledavanje, pretraživanje i reprodukciju svog Dropboxa, a reprodukcija počinje dok se pjesma preuzima
-* Novo: nasumična reprodukcija, ponavljanje svega i ponavljanje jedne pjesme, s tipkama pokraj kontrola reprodukcije (sakrijte ih u Postavke > Izgled)
-* Novo: reprodukcija CUE listova, iz .cue datoteke ili iz CUE lista ugrađenog u FLAC, te M3U popisi za reprodukciju u pregledniku datoteka
-* Novo: reprodukcija formata Ogg Opus, CAF, W64, M4B, M4R i ADTS
-* Novo: klizač za crossfade, od isključenog do 3 sekunde u desetinkama sekunde
-* Novo: stil valnog oblika 3 pojasa
-* Novo: opcija za centriranje (ili ne) valnih oblika
-* Novo: opcija linije glave reprodukcije, uz cijeli valni oblik u punoj boji
-* Novo: kompaktni rasporedi zaslona reprodukcije za niske iPad prozore
-* Poboljšano: premotavanje u FLAC datotekama gotovo je trenutačno čak i u dugima, uz manje opterećenje CPU-a i memorije te bolju kompatibilnost
-* Poboljšano: dekodiranje WAV i AIFF datoteka brže je, uz bolju kompatibilnost
-* Poboljšano: reprodukcija troši manje CPU-a i energije, a oznake i omoti skeniraju se brže
-* Poboljšano: otvaranje mapa više ne zastaje na sporim oblačnim mapama
-* Poboljšano: premotavanje i listanje među pjesmama ostaju glatki dok se valni oblik učitava
-* Ispravljeno: crossfade nije radio kad bi jedna pjesma prelazila u sljedeću; radio je samo pri ručnoj promjeni pjesme
-* Ispravljeno: zumiranje valnog oblika štipanjem moglo je vratiti reprodukciju unatrag
-* Ispravljeno: listanje natrag na pjesmu prikazivalo je njezin stari položaj prije skoka na početak
-* Ispravljeno: FX pad se nakon nekoliko promjena pjesme ponekad otvarao veličine samo svog kruga
-* Ispravljeno: 24-bitne i 32-bitne little-endian AIFF-C datoteke reproducirale su se s pogrešnom duljinom
-* Ispravljeno: premotavanje u MP3 datotekama MPEG-2 niske brzine prijenosa završavalo je malo pokraj cilja
-* Ispravljeno: FLAC datoteke koje ne bilježe svoju duljinu nisu prikazivale trajanje
-* Ispravljeno: Vibe se mogao srušiti pri čitanju oznaka iz određenih neispravnih M4A i MP3 datoteka
-* Ispravljeno: Vibe je upisivao dijagnostičke zapise u sistemski dnevnik
+* Promijenjeno: MP3, FLAC, WAV, AIFF i Ogg Vorbis datoteke uvijek se reproduciraju Vibeovim vlastitim dekoderima
+* Poboljšano: reprodukcija Ogg Vorbis datoteka koje sadrže i video ili Skeleton tok
+* Ispravljeno: MP3 datoteke od 320 kbps sporo su se otvarale

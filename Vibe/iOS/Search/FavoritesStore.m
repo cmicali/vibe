@@ -3,10 +3,11 @@
 //  Vibe (iOS)
 //
 
-#import "FavoritesStore.h"
+#import "FavoritesStoreInternal.h"
 
+#import "FilePaths.h"
 #import "FileSearchRules.h"
-#import "LocationStore.h"
+#import "VibeLocationStore.h"
 
 NSNotificationName const VibeFavoritesDidChangeNotification =
         @"VibeFavoritesDidChangeNotification";
@@ -25,8 +26,8 @@ static const NSInteger kMaximumConcurrentScopeResolutions = 3;
 // Set once prepareSearchScope resolves the row; its scope is held until the
 // row goes.
 @property (nonatomic) NSURL *resolvedURL;
-// Standardized off main: coverage is tested per URL of every open, and a moved
-// folder's hits live under here, not under path.
+// Where the bookmark resolved, as a comparable path. Coverage is tested per
+// URL of every open, and a moved folder's hits live under here, not under path.
 @property (nonatomic) NSString *resolvedPath;
 @property (nonatomic) BOOL scopeStarted;
 // resolvedURL lands late, so it cannot be the already-asked test: every
@@ -38,10 +39,6 @@ static const NSInteger kMaximumConcurrentScopeResolutions = 3;
                     bookmark:(NSData *)bookmark;
 - (NSDictionary *)persistentRepresentation;
 + (nullable FavoriteFolder *)folderFromPersistentRepresentation:(id)value;
-@end
-
-@interface FavoritesStore ()
-- (instancetype)initPrivate;
 @end
 
 @implementation FavoriteFolder
@@ -138,7 +135,7 @@ static const NSInteger kMaximumConcurrentScopeResolutions = 3;
 }
 
 - (BOOL)containsFolderURL:(NSURL *)url {
-    return [self indexOfPath:url.URLByStandardizingPath.path] != NSNotFound;
+    return [self indexOfPath:VibeComparablePath(url.path)] != NSNotFound;
 }
 
 - (NSUInteger)indexOfPath:(NSString *)path {
@@ -154,15 +151,15 @@ static const NSInteger kMaximumConcurrentScopeResolutions = 3;
 #pragma mark - Adding and removing
 
 - (void)addFolderURL:(NSURL *)url bookmark:(NSData *)bookmark {
-    NSString *path = url.URLByStandardizingPath.path;
+    NSString *path = VibeComparablePath(url.path);
     if (path.length == 0 || !bookmark || [self indexOfPath:path] != NSNotFound) {
         return;
     }
-    NSString *name = [LocationStore displayNameForFolderURL:url];
-    NSURL *parent = url.URLByStandardizingPath.URLByDeletingLastPathComponent;
+    NSString *name = [VibeLocationStore displayNameForFolderURL:url];
+    NSString *parent = path.stringByDeletingLastPathComponent;
     // Empty rather than "/": the row drops its second line.
-    NSString *location = parent.path.length > 1
-            ? [LocationStore displayNameForFolderURL:parent]
+    NSString *location = parent.length > 1
+            ? [VibeLocationStore displayNameForFolderURL:[NSURL fileURLWithPath:parent isDirectory:YES]]
             : @"";
     FavoriteFolder *favorite = [[FavoriteFolder alloc] initWithName:name location:location
                                                                path:path bookmark:bookmark];
@@ -174,7 +171,7 @@ static const NSInteger kMaximumConcurrentScopeResolutions = 3;
 }
 
 - (void)removeFolderURL:(NSURL *)url {
-    NSUInteger index = [self indexOfPath:url.URLByStandardizingPath.path];
+    NSUInteger index = [self indexOfPath:VibeComparablePath(url.path)];
     if (index != NSNotFound) {
         [self removeFavoriteAtIndex:index];
     }
@@ -258,11 +255,11 @@ static const NSInteger kMaximumConcurrentScopeResolutions = 3;
 }
 
 - (NSURL *)resolvedRootCoveringURL:(NSURL *)url {
-    NSString *path = url.URLByStandardizingPath.path;
+    NSString *path = VibeComparablePath(url.path);
     FavoriteFolder *best = nil;
     for (FavoriteFolder *favorite in _favorites) {
         // Longest match: nesting is legitimate here.
-        if (VibeSearchRootCoversPath(favorite.resolvedPath, path)
+        if (VibeLocationRootCoversPath(favorite.resolvedPath, path)
                 && favorite.resolvedPath.length > best.resolvedPath.length) {
             best = favorite;
         }
@@ -293,7 +290,7 @@ static const NSInteger kMaximumConcurrentScopeResolutions = 3;
                                                  error:NULL];
         // NO is not failure: the app's own container is not security-scoped.
         BOOL scoped = url ? [url startAccessingSecurityScopedResource] : NO;
-        NSString *resolvedPath = url.URLByStandardizingPath.path;
+        NSString *resolvedPath = VibeComparablePath(url.path);
         run_on_main_thread({
             favorite.scopeResolveInFlight = NO;
             if (!url) {
@@ -314,7 +311,7 @@ static const NSInteger kMaximumConcurrentScopeResolutions = 3;
     }];
 }
 
-// No refcounted grant, unlike LocationStore: FolderSession always takes a
+// No refcounted grant, unlike VibeLocationStore: FolderSession always takes a
 // hold of its OWN, so dropping this scope cannot strand a playlist.
 - (void)releaseScopeForFavorite:(FavoriteFolder *)favorite {
     // A resolve in flight checks membership and releases its own hold.

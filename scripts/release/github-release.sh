@@ -29,7 +29,7 @@
 #   --prerelease   publish a beta: not marked Latest, and neither the web page
 #                  nor the Homebrew tap is repointed, so neither hands out a
 #                  test build. Its feed items carry the beta channel, which
-#                  only a build with Settings > General > Beta updates on
+#                  only a build with Settings > General > Include beta versions on
 #                  accepts.
 set -euo pipefail
 
@@ -45,7 +45,7 @@ ARM64_ZIP="$BUILD_DIR/arm64/Vibe.zip"
 NOTES="Assets/app-store/copy/en/macos/whats-new.txt"
 UNIVERSAL_FEED="Assets/Web/appcast.xml"
 ARM64_FEED="Assets/Web/appcast-arm64.xml"
-SPARKLE_BIN="Vibe/ThirdParty/Sparkle/bin"
+SPARKLE_BIN="vibe-libs/third_party/Sparkle/bin"
 
 # shellcheck source=scripts/appstore/asc-build-lib.sh
 source scripts/appstore/asc-build-lib.sh
@@ -119,6 +119,7 @@ verify_release_variant() (
     zip_tmp="$(mktemp -d)"
     trap 'hdiutil detach "$mount" -quiet -force 2>/dev/null || true; rm -rf "$mount" "$zip_tmp"' EXIT
 
+    vibe_assert_stock_bundle "$app" || exit 1
     xcrun stapler validate "$app" >/dev/null || {
         echo "error: $label exported app is not stapled — re-run 'make release'" >&2
         exit 1
@@ -136,6 +137,7 @@ verify_release_variant() (
         echo "error: $dmg holds no Vibe.app — re-run 'make release'" >&2
         exit 1
     }
+    vibe_assert_stock_bundle "$mounted_app" || exit 1
     [[ -L "$mount/Applications" ]] || {
         echo "error: $dmg holds no /Applications alias — re-run 'make release'" >&2
         exit 1
@@ -149,6 +151,7 @@ verify_release_variant() (
 
     ditto -x -k "$zip" "$zip_tmp"
     zipped_app="$zip_tmp/Vibe.app"
+    vibe_assert_stock_bundle "$zipped_app" || exit 1
     xcrun stapler validate "$zipped_app" >/dev/null || {
         echo "error: the app inside $zip is not stapled — re-run 'make release'" >&2
         exit 1

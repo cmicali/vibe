@@ -1,25 +1,7 @@
-* Nytt: blanda, upprepa alla och upprepa en i menyn Uppspelning (⌥⌘S, ⌘R), med sina ikoner på filinformationsraden
-* Nytt: uppspelning av CUE-filer, från en .cue-fil eller en som är inbäddad i en FLAC
-* Nytt: uppspelning av Ogg Opus, Ogg Vorbis, CAF, W64, M4B, M4R och ADTS
-* Nytt: en panel Kortkommandon i Inställningar där du kan ändra vilket kortkommando som helst
-* Nytt: ett crossfade-reglage, från av upp till 3 sekunder i tiondels sekunder
-* Nytt: anpassningsbar vågformsstil 3-band och två teman som använder den
-* Nytt: alternativ för att centrera vågformer (eller inte)
-* Nytt: ett alternativ för Linje för uppspelningshuvud, med hela vågformen i full färg
-* Ändrat: fönstret Inställningar har fått en ny ordning, med sökning
-* Förbättrat: spolning i FLAC går nästan direkt även i långa filer, med lägre CPU- och minnesanvändning och bättre kompatibilitet
-* Förbättrat: WAV- och AIFF-avkodning är 1,4x–3,2x snabbare, med bättre kompatibilitet
-* Förbättrat: uppspelningen använder 20–30 % mindre CPU och 15–25 % mindre energi
-* Förbättrat: taggar och omslagsbilder skannas 2x snabbare, och biblioteksskanningar använder 20 % mindre CPU
-* Förbättrat: snabbare start, stora M3U-spellistor och redigering av mycket stora spellistor
-* Förbättrat: ”Ange Vibe som standard” tar även över CUE- och M3U-filer och fortsätter när du avböjer en filtyp
-* Åtgärdat: crossfade gjorde ingenting när ett spår spelades vidare till nästa; det fungerade bara när du bytte spår för hand
-* Åtgärdat: kortkommandon med en enda tangent fungerade inte på AZERTY, grekiska, kyrilliska och andra tangentbordslayouter utanför USA
-* Åtgärdat: vågformens staplar böljade medan fönstret ändrade storlek
-* Åtgärdat: 24- och 32-bitars little-endian-AIFF-C-filer spelades upp med fel längd
-* Åtgärdat: spolningar i MP3-filer med MPEG-2 och låg bithastighet hamnade något fel
-* Åtgärdat: FLAC-filer som inte anger sin längd visade ingen speltid
-* Åtgärdat: Vibe kunde krascha när taggar lästes från vissa felaktiga M4A- och MP3-filer
-* Åtgärdat: ”Konvertera till FLAC” lade till ett klick vid varje topp i full skala i en flyttalsfil
-* Åtgärdat: att öppna en CUE-fil eller M3U-spellista där alla filer saknas gjorde ingenting; nu säger Vibe att den inte kunde öppna dem
-* Åtgärdat: Vibe skrev diagnostikloggar till systemloggen
+* Nytt: ändra volymen genom att rulla med mus eller styrplatta och med uppåt- och nedåtpilarna (när det är aktiverat)
+* Nytt: ”Kopiera” och ”Klistra in” för färger och typsnitt i temaredigerarens högerklicksmeny
+* Nytt: varje temas färgprov i menyn ”Visa > Tema”
+* Ändrat: MP3-, FLAC-, WAV-, AIFF- och Ogg Vorbis-filer spelas alltid upp med Vibes egna avkodare
+* Ändrat: inställningarna för volymreglagets utseende och beteende har flyttats från teman till ”Inställningar > Utseende”
+* Förbättrat: uppspelning av Ogg Vorbis-filer som också innehåller video eller en Skeleton-ström
+* Åtgärdat: MP3-filer på 320 kbit/s öppnades långsamt

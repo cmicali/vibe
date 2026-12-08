@@ -15,8 +15,10 @@ run it over a fixed corpus, and compare two refs.
 
 REF is any git ref, or bin:<path> for a VibeBenchComponents built some other way (a
 build-setting experiment); HEAD defaults to the working tree, uncommitted edits
-included. A ref older than the harness gets the working tree's Tests/BenchComponents and
-VibeBenchComponents target grafted on, so every ref runs the same suite.
+included. A bare branch name that origin also has means origin's, fetched
+first (bench.resolve). A ref older than the harness gets the working tree's
+Tests/BenchComponents and VibeBenchComponents target grafted on, so every ref
+runs the same suite.
 
 compare alternates the two binaries ROUNDS times (default 3), REPS repetitions
 each (default 3), so drift in the machine's load lands on both sides; the table
@@ -57,6 +59,13 @@ EXTRAS = {
     'alac-16-44.m4a': ['-c:a', 'alac', '-sample_fmt', 's16p'],
     'opus.opus': ['-c:a', 'libopus', '-b:a', '160k'],
     'vorbis.ogg': ['-c:a', 'vorbis', '-strict', 'experimental', '-q:a', '6'],
+    'caf-16-44.caf': ['-c:a', 'pcm_s16le'],
+    'w64-16-44.w64': ['-c:a', 'pcm_s16le', '-f', 'w64'],
+    'rf64-16-44.wav': ['-c:a', 'pcm_s16le', '-rf64', 'always'],
+    'wav-f32-44.wav': ['-c:a', 'pcm_f32le'],
+    'wav-5.1-44.wav': ['-c:a', 'pcm_s16le', '-ac', '6'],
+    'aac-adts.aac': ['-c:a', 'aac', '-b:a', '256k', '-f', 'adts'],
+    'mp2-320.mp2': ['-c:a', 'mp2', '-b:a', '320k'],
 }
 
 
@@ -77,12 +86,20 @@ def corpus():
 def features(src):
     """VibeBenchComponentsFeatures.h for a checkout: what its sources have, as VibeBenchComponents.h
     lists the questions. Every grafted checkout gets one, whatever its age."""
+    # A moved header answers from vibe-libs, or its benchmark loses the feature.
+    # An older ref keeps the waveform engine in Packages/WaveformCore.
     def find(name):
-        return next((src / 'Vibe').rglob(name), None)
+        roots = [src / 'Vibe', src / 'Packages', src / 'vibe-libs']
+        return next((path for root in roots if root.is_dir() for path in root.rglob(name)), None)
     handle, loader, levels = find('AudioFileHandle.h'), find('AudioWaveformLoader.h'), find('AudioLevelAnalyzer.h')
     waveform, three_band = find('AudioWaveform.h'), find('ThreeBandWaveformRenderer.h')
     resampler = find('AudioResampler.h')
-    metadata = list((src / 'Vibe').rglob('AudioTrackMetadata*.h'))
+    registry = find('WaveformRendererRegistry.h')
+    playlist = find('VibePlaylist.h') or find('Playlist.h')
+    renderer = find('WaveformRenderer.h') or find('AudioWaveformRenderer.h')
+    summary, raster = find('WaveformSummary.hpp'), find('WaveformRaster.hpp')
+    metadata = [path for root in (src / 'Vibe', src / 'vibe-libs') if root.is_dir()
+                for path in root.rglob('AudioTrackMetadata*.h')]
     flags = {
         'VIBE_BENCH_COMPONENTS_FILE_HANDLE': handle is not None,
         'VIBE_BENCH_COMPONENTS_FILE_HANDLE_COMMON_FORMAT': handle is not None and re.search(
@@ -92,9 +109,26 @@ def features(src):
         'VIBE_BENCH_COMPONENTS_ANALYSIS_VALUE': loader is not None and 'VibeWaveformAnalysis analysis;' in loader.read_text(),
         'VIBE_BENCH_COMPONENTS_METADATA_DISPLAY_ART': any('displayArtData' in h.read_text() for h in metadata),
         'VIBE_BENCH_COMPONENTS_LEVELS_SUMMARIZE': levels is not None and 'VibeAudioLevelAnalyzerSummarize' in levels.read_text(),
-        'VIBE_BENCH_COMPONENTS_WAVEFORM_BANDS': waveform is not None and 'AudioWaveformBandSplit' in waveform.read_text(),
+        'VIBE_BENCH_COMPONENTS_WAVEFORM_BANDS': summary is not None or
+            (waveform is not None and 'AudioWaveformBandSplit' in waveform.read_text()),
+        'VIBE_BENCH_COMPONENTS_WAVEFORM_SUMMARY': summary is not None,
+        'VIBE_BENCH_COMPONENTS_WAVEFORM_COMPLETE': summary is not None or
+            (waveform is not None and 'markComplete' in waveform.read_text()),
+        'VIBE_BENCH_COMPONENTS_WAVEFORM_RASTER': raster is not None,
+        'VIBE_BENCH_COMPONENTS_WAVEFORM_MIX_ONLY': summary is not None and 'kMaxChannels' not in summary.read_text(),
         'VIBE_BENCH_COMPONENTS_WAVEFORM_SPECTRUM': three_band is not None and 'SpectrumWaveformRenderer' in three_band.read_text(),
         'VIBE_BENCH_COMPONENTS_VIBE_RESAMPLER': resampler is not None and 'VibeResamplerCreate' in resampler.read_text(),
+        'VIBE_BENCH_COMPONENTS_WAVEFORM_DRAW': registry is not None and
+            'rendererForResolvedIdentifier:' in registry.read_text(),
+        'VIBE_BENCH_COMPONENTS_WAVEFORM_BAKE': renderer is not None and
+            'supportsEnvelopeBake' in renderer.read_text(),
+        'VIBE_BENCH_COMPONENTS_APPLE_MPEG': handle is not None and 'appleMPEGDecoder' in handle.read_text(),
+        'VIBE_BENCH_COMPONENTS_WAVEFORM_WINDOW': loader is not None and 'NSUInteger cueStart' in loader.read_text(),
+        'VIBE_BENCH_COMPONENTS_SPECTRUM_SECTIONS': three_band is not None and 'VibeSpectrumSections' in three_band.read_text(),
+        'VIBE_BENCH_COMPONENTS_WAVEFORM_OBSERVERS': find('AudioAnalysisObservers.h') is not None,
+        'VIBE_BENCH_COMPONENTS_PLAYLIST_KEYS': playlist is not None and 'initWithURLKey:' in playlist.read_text(),
+        'VIBE_BENCH_COMPONENTS_RANKED_TEMPOS': find('AudioAnalysisObservers.h') is not None and
+            'temposInResults:' in find('AudioAnalysisObservers.h').read_text(),
     }
     lines = ['// Written by perf.py from this checkout\'s sources; see VibeBenchComponents.h.']
     lines += [f'#define {name} {int(value)}' for name, value in flags.items()]
@@ -144,9 +178,24 @@ def tool_spec(src, dumped):
     settings.setdefault('base', {}).update({
         'PRODUCT_NAME': 'VibeBenchComponents', 'PRODUCT_BUNDLE_IDENTIFIER': 'com.commonwealthrecordings.VibeBenchComponents',
         'ARCHS': 'arm64', 'ONLY_ACTIVE_ARCH': 'YES', 'CODE_SIGN_IDENTITY': '-',
-        'ENABLE_APP_SANDBOX': 'NO', 'ENABLE_HARDENED_RUNTIME': 'NO', 'GCC_TREAT_WARNINGS_AS_ERRORS': 'NO'})
+        'ENABLE_APP_SANDBOX': 'NO', 'ENABLE_HARDENED_RUNTIME': 'NO', 'GCC_TREAT_WARNINGS_AS_ERRORS': 'NO',
+        'VIBE_DIRECT_DISTRIBUTION': '0'})
     tool = {'type': 'tool', 'platform': 'macOS', 'sources': sources, 'settings': settings,
             'dependencies': [d for d in app.get('dependencies', []) if 'sdk' in d]}
+    # vibe-libs' pieces reach the app as templates. The dump keeps the templates
+    # with their paths rewritten from the root, so the tool takes them as they
+    # are, and the include they came from goes: it resolves against the spec's
+    # own folder, and the dumped spec is written elsewhere.
+    #
+    # The updater is the only piece left out. Its template links and embeds
+    # Sparkle, and a tool has no Frameworks folder to load it from. The App
+    # Store channel above compiles every call to the updater out.
+    for key in ('templates', 'templateAttributes'):
+        if key in app:
+            tool[key] = app[key]
+    if 'templates' in tool:
+        tool['templates'] = [t for t in tool['templates'] if t not in ('VibeLibsUpdates', 'VibeLibsSparkle')]
+    spec.pop('include', None)
     if app.get('preBuildScripts'):
         tool['preBuildScripts'] = app['preBuildScripts']
     spec['name'] = 'VibeBenchComponents'
@@ -194,6 +243,10 @@ def build(ref=None):
         if not src.exists():
             sh('git', '-C', str(ROOT), 'worktree', 'prune')
             sh('git', '-C', str(ROOT), 'worktree', 'add', '--detach', str(src), sha, stdout=subprocess.DEVNULL)
+        # A ref from before vibe-libs has no submodule. One from after needs it
+        # checked out, or its pieces drop out of the build.
+        if (src / '.gitmodules').exists():
+            sh('git', '-C', str(src), 'submodule', 'update', '--init', '--recursive', stdout=subprocess.DEVNULL)
         graft(src)
         derived = PERF / 'dd' / sha
     else:
@@ -284,9 +337,9 @@ def compare(args):
             print(f'round {r + 1}/{rounds}: {side}', flush=True)
             got = run_binary(binary, filter_re, reps, PERF / f'{side}.json', quiet=True)
             for name, bench in got.items():
-                entry = samples[side].setdefault(name, {k: [] for k in ('wall_ms', 'cpu_ms', 'instructions', 'cycles')})
+                entry = samples[side].setdefault(name, {k: [] for k in ('wall_ms', 'cpu_ms', 'instructions', 'cycles', 'syscalls')})
                 entry['unit'], entry['units'] = bench['unit'], bench['units']
-                for key in ('wall_ms', 'cpu_ms', 'instructions', 'cycles'):
+                for key in ('wall_ms', 'cpu_ms', 'instructions', 'cycles', 'syscalls'):
                     entry[key] += bench[key]
     lines = [f'VibeBenchComponents: {base_ref} → {head_label}, {rounds} rounds × {reps} reps, medians', '',
              '| benchmark | Minstr base | Minstr head | Δ instr | CPU ms base | CPU ms head | Δ CPU | wall ms base | wall ms head | Δ wall |',
@@ -296,7 +349,7 @@ def compare(args):
         bi, hi, bc, hc, bw, hw = b['minstr'], h['minstr'], b['cpu_ms'], h['cpu_ms'], b['wall_ms'], h['wall_ms']
         lines.append(f'| {name} | {bi:.1f} | {hi:.1f} | {pct(bi, hi):+.1f}% | {bc:.1f} | {hc:.1f} | {pct(bc, hc):+.1f}% '
                      f'| {bw:.1f} | {hw:.1f} | {pct(bw, hw):+.1f}% |')
-    # No result: built, but skipped for a missing corpus file or FAILED on a timed-out wait.
+    # A built benchmark can skip an unavailable fixture or feature.
     missing = [name for name in sorted(names['base'] | names['head'])
                if name not in samples['base'] or name not in samples['head']]
     if missing:
@@ -348,11 +401,11 @@ PAGE_CHARTS = [
         ('pitch.-8', 'cpu_per_minute', '−8%'),
         ('pitch.+4', 'cpu_per_minute', '+4%'),
         ('pitch.+16', 'cpu_per_minute', '+16%')], 0),
-    ('components-metadata', 'Reading a file\'s tags and cover art', 'ms per file', [
-        ('metadata.mp3-320', 'wall_per_unit', 'MP3, 1000 px cover'),
-        ('metadata.flac-16-44', 'wall_per_unit', 'FLAC, 1000 px cover'),
-        ('metadata.aac-256', 'wall_per_unit', 'AAC, 1000 px cover'),
-        ('metadata.library-mp3', 'wall_per_unit', 'Library MP3, 600 px')], 2),
+    ('components-metadata', 'Reading tags and a 1000 px cover', 'ms per file', [
+        ('metadata.mp3-320', 'wall_per_unit', 'MP3 320k'),
+        ('metadata.aac-256', 'wall_per_unit', 'AAC 256k'),
+        ('metadata.flac-16-44', 'wall_per_unit', 'FLAC 16/44.1'),
+        ('metadata.library-mp3', 'wall_per_unit', 'Library MP3, 600 px cover')], 2),
     ('components-disk-cache', 'The metadata and waveform disk cache', 'µs per entry', [
         ('pincache.hit-300', 'us_per_unit', 'Hit'),
         ('pincache.write-300', 'us_per_unit', 'Write'),
@@ -363,6 +416,32 @@ PAGE_CHARTS = [
         ('m3u.resolve-10k', 'wall_s', 'M3U, 10,000 entries'),
         ('walk.10k-name', 'wall_s', 'Folder, 10,000 files'),
         ('playlist-edit.100k-head', 'wall_s', '20 edits, 100,000 rows')], 2),
+    # The styles keep one order across the drawing charts, so each keeps its color.
+    ('components-draw-simple', 'Redrawing while playing, simple styles', 'ms per frame', [
+        ('ui-waveform-draw.basic', 'cpu_per_unit', 'Bars'),
+        ('ui-waveform-draw.cupertino_basic', 'cpu_per_unit', 'Progress'),
+        ('ui-waveform-draw.cupertino', 'cpu_per_unit', 'Cupertino'),
+        ('ui-waveform-draw.wiggle_centered', 'cpu_per_unit', 'Wiggle')], 2),
+    ('components-draw-rich', 'Redrawing while playing, rich styles', 'ms per frame', [
+        ('ui-waveform-draw.oversampling_detailed_x4', 'cpu_per_unit', 'Detailed 4x'),
+        ('ui-waveform-draw.sonic_cirrus', 'cpu_per_unit', 'Sonic Cirrus'),
+        ('ui-waveform-draw.three_band', 'cpu_per_unit', '3-Band'),
+        ('ui-waveform-draw.spectrum', 'cpu_per_unit', 'Spectrum')], 2),
+    ('components-resize-simple', 'Resizing the window, simple styles', 'ms per frame', [
+        ('ui-waveform-resize-draw.basic', 'cpu_per_unit', 'Bars'),
+        ('ui-waveform-resize-draw.cupertino_basic', 'cpu_per_unit', 'Progress'),
+        ('ui-waveform-resize-draw.cupertino', 'cpu_per_unit', 'Cupertino'),
+        ('ui-waveform-resize-draw.wiggle_centered', 'cpu_per_unit', 'Wiggle')], 2),
+    ('components-resize-rich', 'Resizing the window, rich styles', 'ms per frame', [
+        ('ui-waveform-resize-draw.oversampling_detailed_x4', 'cpu_per_unit', 'Detailed 4x'),
+        ('ui-waveform-resize-draw.sonic_cirrus', 'cpu_per_unit', 'Sonic Cirrus'),
+        ('ui-waveform-resize-draw.three_band', 'cpu_per_unit', '3-Band'),
+        ('ui-waveform-resize-draw.spectrum', 'cpu_per_unit', 'Spectrum')], 2),
+    ('components-zoom', 'Scrolling and pinching the iOS scrubber', 'ms per frame', [
+        ('ui-waveform-zoom.detailed-scroll', 'cpu_per_unit', 'Detailed, scroll'),
+        ('ui-waveform-zoom.detailed-deep-scroll', 'cpu_per_unit', 'Detailed, scroll at full zoom'),
+        ('ui-waveform-zoom.detailed-pinch', 'cpu_per_unit', 'Detailed, pinch'),
+        ('ui-waveform-zoom.three-band-scroll', 'cpu_per_unit', '3-Band, scroll')], 2),
 ]
 
 

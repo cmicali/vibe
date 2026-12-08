@@ -8,7 +8,8 @@
 #import "DrawnControls.h"
 #import "NSTextField+Label.h"
 #import "WaveformTheme.h"
-#import "Fonts.h"
+#import "WaveformTheme+Settings.h"
+#import "Fonts+Theme.h"
 #import "Formatters.h"
 #import "AppSettings.h"
 #import "AppSettings+Mac.h"
@@ -42,8 +43,7 @@ static CGFloat LabelCellWidth(NSTextField *label, NSString *string, NSTextAlignm
 
 + (BOOL)atTopRight {
     AppSettings *settings = AppSettings.sharedInstance;
-    return settings.volumeControl && [settings.currentTheme.volumeLocation
-            isEqualToString:SETTINGS_VALUE_VOLUME_LOCATION_TOP_RIGHT];
+    return settings.volumeControl && [settings.volumeLocation isEqualToString:SETTINGS_VALUE_VOLUME_LOCATION_TOP_RIGHT];
 }
 
 - (instancetype)initWithFrame:(NSRect)frame target:(id)target {
@@ -58,6 +58,9 @@ static CGFloat LabelCellWidth(NSTextField *label, NSString *string, NSTextAlignm
         _slider = [[VibeSlider alloc] initWithFrame:NSZeroRect];
         _slider.doubleValue = AppSettings.sharedInstance.volume;
         _slider.accessibilityLabel = STR_A11Y_VOLUME;
+        _slider.accessibilityValueFormatter = ^NSString *(double value) {
+            return [Formatters.sharedInstance percentString:value];
+        };
         _slider.target = target;
         _slider.action = @selector(volumeChanged:);
         [self addSubview:_slider];
@@ -80,7 +83,7 @@ static CGFloat LabelCellWidth(NSTextField *label, NSString *string, NSTextAlignm
 // Both side columns are the wider of "Vol" and "100%" in the current face, so
 // neither clips and the slider sits at the control's center.
 - (void)layoutColumns {
-    BOOL labels = AppSettings.sharedInstance.currentTheme.showVolumeLabels;
+    BOOL labels = AppSettings.sharedInstance.showVolumeLabels;
     CGFloat side = 0, gap = 0;
     [self applyPercentStyle];
     if (labels) {

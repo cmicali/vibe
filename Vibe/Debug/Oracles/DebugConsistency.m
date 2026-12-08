@@ -131,7 +131,7 @@ NSUInteger VibeDebugCheckShared(NSMutableArray<NSDictionary *> *v,
     // so a gapless promotion can be one valid transient ahead of the playlist;
     // the re-check clears it. Loading has cleared currentTrack.
     checked++;
-    AudioTrack *playerTrack = player.currentTrack;
+    AudioTrack *playerTrack = (AudioTrack *)player.currentTrack;
     if (playerTrack && playerTrack != current) {
         VibeDebugViolation(v, @"player.current_track_matches_playlist",
                 @"player has %@ (%p), playlist has %@ (%p)",
@@ -197,11 +197,12 @@ NSUInteger VibeDebugCheckShared(NSMutableArray<NSDictionary *> *v,
 
         checked++;
         float taggedBPM = metadata.bpm;
-        float expectedBPM = taggedBPM > 0 ? taggedBPM : current.detectedBPM;
+        float chosenBPM = current.chosenBPM;
+        float expectedBPM = chosenBPM > 0 ? chosenBPM : taggedBPM > 0 ? taggedBPM : current.detectedBPM;
         if (fabsf(current.bpm - expectedBPM) > 0.001f) {
             VibeDebugViolation(v, @"track.bpm_precedence",
-                    @"bpm %.3f, tagged %.3f, detected %.3f",
-                    current.bpm, taggedBPM, current.detectedBPM);
+                    @"bpm %.3f, chosen %.3f, tagged %.3f, detected %.3f",
+                    current.bpm, chosenBPM, taggedBPM, current.detectedBPM);
         }
 
         checked++;
