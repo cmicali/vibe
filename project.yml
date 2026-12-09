@@ -1044,6 +1044,11 @@ targets:
       - path: vibe-libs/audio/Listening/VibeListeningStage.m
         compilerFlags: *render-path-flags
       - path: vibe-libs/audio/Listening/VibeListeningSettings.m
+      # The master bus's loudness compensation and dither.
+      - path: vibe-libs/audio/LoudnessCompensation/VibeLoudnessCompensation.m
+        compilerFlags: *render-path-flags
+      - path: vibe-libs/audio/Dither/VibeDither.m
+        compilerFlags: *render-path-flags
       # The tag parse and its art, over the real TagLib. VibeTests compiles
       # neither (Tests/AGENTS.md). The parse's tests are vibe-libs',
       # compiled here over the generated fixtures, so Ogg's cases run.
