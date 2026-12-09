@@ -81,7 +81,7 @@ static void VibeBenchComponentsRegisterColumns(void) {
             }, [file, pass]() {
                 AudioWaveformLoader *loader = VibeBenchComponentsWaveformLoader(NO);
                 loader.analysis = (VibeWaveformAnalysis){.observers = VibeBenchComponentsColumnObservers()};
-                loader.observersOnly = pass == 1;
+                loader.resultsOnly = pass == 1;
                 CodableAudioWaveform *result = [loader load:file->path];
                 VibeBenchComponentsRequire(result != nil && loader.isComplete
                                            && [result.unfiledResults[@"bench.columns.bands"] unsignedIntegerValue] > 0,
