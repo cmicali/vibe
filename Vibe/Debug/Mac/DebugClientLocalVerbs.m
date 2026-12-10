@@ -16,18 +16,26 @@
 #import "DebugCommonVerbs.h"
 #import "DebugWireFormat.h"
 
-// scan_bpm, scan_key, clear_disk_caches, and set_analysis. Answers the exit
-// code, or -1 for any other verb.
+// scan_bpm, scan_key, scan_grid, clear_disk_caches, and set_analysis.
+// Answers the exit code, or -1 for any other verb.
 static int VibeDebugClientLocalVerb(NSArray<NSString *> *args, BOOL inScript, void (^print)(NSString *json)) {
     // The stdin form stages the bytes in this process's own container
     // tmp: a shell cp into ~/Library/Containers/<id>/ trips macOS 14+
     // app-data protection, while inherited fds cross the sandbox freely.
     // The staged file has no extension; CoreAudio identifies the format
     // by content.
-    BOOL isScanBPM = [args.firstObject isEqualToString:@"scan_bpm"];
-    if (isScanBPM || [args.firstObject isEqualToString:@"scan_key"]) {
+    NSString *(*scan)(NSString *) = NULL;
+    if ([args.firstObject isEqualToString:@"scan_bpm"]) {
+        scan = VibeDebugBPMScanJSON;
+    }
+    else if ([args.firstObject isEqualToString:@"scan_key"]) {
+        scan = VibeDebugKeyScanJSON;
+    }
+    else if ([args.firstObject isEqualToString:@"scan_grid"]) {
+        scan = VibeDebugGridScanJSON;
+    }
+    if (scan) {
         const char *verb = args.firstObject.UTF8String;
-        NSString *(*scan)(NSString *) = isScanBPM ? VibeDebugBPMScanJSON : VibeDebugKeyScanJSON;
         NSString *json = nil;
         if (args.count == 2 && [args[1] isEqualToString:@"-"]) {
             if (inScript) {

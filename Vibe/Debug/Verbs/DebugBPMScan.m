@@ -22,47 +22,60 @@ static NSString *VibeScanErrorJSON(NSError *error) {
     return VibeScanJSONForDictionary(@{@"error": error.localizedDescription ?: @"unknown"});
 }
 
-NSString *VibeDebugBPMScanJSON(NSString *rawPath) {
+// Decodes the file through one observer and answers the reply the block
+// builds from its result and sink, with "ok" and the timing added, or the
+// error.
+static NSString *VibeScanFile(NSString *rawPath, AudioWaveformObserver *observer,
+                              NSDictionary *(^reply)(id result, id<AudioWaveformSink> sink)) {
     @autoreleasepool {
         NSURL *url = [NSURL fileURLWithPath:rawPath.stringByExpandingTildeInPath];
         id result = nil;
         id<AudioWaveformSink> sink = nil;
         NSDictionary *timing = nil;
         NSError *error = nil;
-        if (!VibeAnalyzeFileWindow(url, 0, 0, AudioBPMAnalyzer.waveformObserver, &result, &sink, &timing, &error)) {
+        if (!VibeAnalyzeFileWindow(url, 0, 0, observer, &result, &sink, &timing, &error)) {
             return VibeScanErrorJSON(error);
         }
-        NSArray<NSNumber *> *tempos = [AudioBPMAnalyzer temposInResults:@{AudioBPMAnalyzer.waveformObserver.identifier: result ?: @[]}];
-        return VibeScanJSONForDictionary(@{
-            @"ok": @YES,
-            @"bpm": tempos.firstObject ?: @0,
-            @"tempos": tempos,
-            @"candidates": ((AudioBPMAnalyzer *)sink).weighedCandidates,
-            @"timing": timing,
-        });
+        NSMutableDictionary *json = [reply(result, sink) mutableCopy];
+        json[@"ok"] = @YES;
+        json[@"timing"] = timing;
+        return VibeScanJSONForDictionary(json);
     }
 }
 
+NSString *VibeDebugBPMScanJSON(NSString *rawPath) {
+    AudioWaveformObserver *observer = AudioBPMAnalyzer.waveformObserver;
+    return VibeScanFile(rawPath, observer, ^NSDictionary *(id result, id<AudioWaveformSink> sink) {
+        NSArray<NSNumber *> *tempos = [AudioBPMAnalyzer temposInResults:@{observer.identifier: result ?: @[]}];
+        return @{
+            @"bpm": tempos.firstObject ?: @0,
+            @"tempos": tempos,
+            @"candidates": ((AudioBPMAnalyzer *)sink).weighedCandidates,
+        };
+    });
+}
+
 NSString *VibeDebugKeyScanJSON(NSString *rawPath) {
-    @autoreleasepool {
-        NSURL *url = [NSURL fileURLWithPath:rawPath.stringByExpandingTildeInPath];
-        id result = nil;
-        id<AudioWaveformSink> sink = nil;
-        NSDictionary *timing = nil;
-        NSError *error = nil;
-        if (!VibeAnalyzeFileWindow(url, 0, 0, AudioKeyAnalyzer.waveformObserver, &result, &sink, &timing, &error)) {
-            return VibeScanErrorJSON(error);
-        }
-        VibeMusicalKey key = [AudioKeyAnalyzer keyInResults:@{AudioKeyAnalyzer.waveformObserver.identifier: result ?: @(-1)}];
-        return VibeScanJSONForDictionary(@{
-            @"ok": @YES,
+    AudioWaveformObserver *observer = AudioKeyAnalyzer.waveformObserver;
+    return VibeScanFile(rawPath, observer, ^NSDictionary *(id result, id<AudioWaveformSink> sink) {
+        VibeMusicalKey key = [AudioKeyAnalyzer keyInResults:@{observer.identifier: result ?: @(-1)}];
+        return @{
             @"key": VibeMusicalKeyMusicalName(key),
             @"camelot": VibeMusicalKeyCamelotName(key),
             @"index": @(key),
             @"tuningCents": @(((AudioKeyAnalyzer *)sink).tuningCents),
-            @"timing": timing,
-        });
-    }
+        };
+    });
+}
+
+NSString *VibeDebugGridScanJSON(NSString *rawPath) {
+    return VibeScanFile(rawPath, AudioBeatGridAnalyzer.waveformObserver,
+                        ^NSDictionary *(id result, id<AudioWaveformSink> sink) {
+        return @{
+            @"bpm": @(((AudioBeatGridAnalyzer *)sink).tempo),
+            @"grids": result ?: @[],
+        };
+    });
 }
 
 #endif

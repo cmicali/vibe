@@ -2,9 +2,9 @@
 //  AudioAnalysisObserversTests.m
 //  VibeTests
 //
-//  How Vibe reads its tempo and key from a decode's results. A bad value
-//  degrades to unknown. The entry files it as it came, which vibe-libs'
-//  CodableAudioWaveformTests checks.
+//  How Vibe reads its tempo, key, and beat grids from a decode's results. A
+//  bad value degrades to unknown. The entry files it as it came, which
+//  vibe-libs' CodableAudioWaveformTests checks.
 //
 
 #import <XCTest/XCTest.h>
@@ -83,6 +83,32 @@ static NSURL *VibeWriteClickTrack(double seconds) {
 
     XCTAssertFalse(VibeAnalyzeFileWindow(url, 0, 0, AudioBPMAnalyzer.waveformObserver, &result, NULL, NULL, &error));
     XCTAssertNotNil(error);
+}
+
+// The grid's result reads back as three grids, at the tempo, half, and
+// double, with the beats on the clicks.
+- (void)testFileAnalysisFindsTheGridOnTheClicks {
+    NSURL *url = VibeWriteClickTrack(12);
+    id result = nil;
+    NSError *error = nil;
+    XCTAssertTrue(VibeAnalyzeFileWindow(url, 0, 0, AudioBeatGridAnalyzer.waveformObserver, &result, NULL, NULL,
+                                        &error), @"%@", error);
+    [NSFileManager.defaultManager removeItemAtURL:url error:NULL];
+    NSArray<AudioBeatGrid *> *grids =
+        [AudioBeatGridAnalyzer gridsInResults:@{AudioBeatGridAnalyzer.waveformObserver.identifier: result}];
+    XCTAssertEqual(grids.count, 3u);
+    XCTAssertEqualWithAccuracy(grids[0].finalTempo, 120, 0.01);
+    XCTAssertEqualWithAccuracy(grids[1].finalTempo, 60, 0.01);
+    XCTAssertEqualWithAccuracy(grids[2].finalTempo, 240, 0.02);
+    double offset = fmod([grids[0] timeOfBeat:0], 0.5);
+    XCTAssertLessThan(MIN(offset, 0.5 - offset), 0.002, @"%@", grids[0]);
+}
+
+- (void)testAMalformedGridMakesTheListEmpty {
+    NSString *grids = AudioBeatGridAnalyzer.waveformObserver.identifier;
+    XCTAssertEqualObjects([AudioBeatGridAnalyzer gridsInResults:@{}], @[]);
+    XCTAssertEqualObjects([AudioBeatGridAnalyzer gridsInResults:@{grids: @{}}], @[]);
+    XCTAssertEqualObjects([AudioBeatGridAnalyzer gridsInResults:@{grids: @[@{@"version": @1}]}], @[]);
 }
 
 @end

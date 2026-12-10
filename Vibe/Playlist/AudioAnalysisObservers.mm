@@ -74,6 +74,46 @@
 
 @end
 
+@implementation AudioBeatGridAnalyzer (WaveformObserver)
+
++ (AudioWaveformObserver *)waveformObserver {
+    static AudioWaveformObserver *observer;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        observer = [[AudioWaveformObserver alloc] initWithIdentifier:@"beatGrids"
+                sinkFactory:^id<AudioWaveformSink>(double sampleRate, NSRange window) {
+            return [[AudioBeatGridAnalyzer alloc] initWithSampleRate:sampleRate];
+        }];
+    });
+    return observer;
+}
+
+- (id)waveformResult {
+    NSMutableArray *grids = [NSMutableArray array];
+    for (AudioBeatGrid *grid in [self finish]) {
+        [grids addObject:grid.propertyList];
+    }
+    return grids;
+}
+
++ (NSArray<AudioBeatGrid *> *)gridsInResults:(NSDictionary<NSString *, id> *)results {
+    id lists = results[AudioBeatGridAnalyzer.waveformObserver.identifier];
+    if (![lists isKindOfClass:NSArray.class]) {
+        return @[];
+    }
+    NSMutableArray<AudioBeatGrid *> *grids = [NSMutableArray array];
+    for (id list in lists) {
+        AudioBeatGrid *grid = [[AudioBeatGrid alloc] initWithPropertyList:list];
+        if (!grid) {
+            return @[];
+        }
+        [grids addObject:grid];
+    }
+    return grids;
+}
+
+@end
+
 static NSError *VibeAnalyzeFileError(NSString *description, NSError *underlying) {
     NSMutableDictionary *info = [NSMutableDictionary dictionaryWithObject:description forKey:NSLocalizedDescriptionKey];
     info[NSUnderlyingErrorKey] = underlying;
