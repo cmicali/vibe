@@ -24,8 +24,15 @@ What it prints for each corpus:
                  own median offset, in ms: how tight the grid is
   Drift          per file, how far the offset moves from the first quarter of
                  the marked beats to the last, in ms
-  Bar            on the files on the beat with four beats to the bar, the
-                 share where the grid's first beat of a bar is a marked one
+  Bar            on the files on the beat, by the marked bar's length, the
+                 share where most of the marked bars start on the grid's.
+                 A bar counts only where the beat is right. A grid's bar is
+                 also scored apart where its barConfidence is 0.5 or more,
+                 the line a screen shows it from
+
+--halves prints each summary again for two halves of the corpus, fixed by a
+hash of each file's name: "fit", where a constant may be fitted, and "score",
+where it is scored. A change that fits a constant on the corpora reports both.
 
 A tapped beat is good to about 10 to 20 ms, so the bias, the spread, and the
 drift are coarse on the tapped corpora. Groove's beats come from the click its
@@ -48,6 +55,7 @@ import argparse
 import bisect
 import concurrent.futures
 import csv
+import hashlib
 import json
 import os
 import random
@@ -76,7 +84,13 @@ def parse_args():
     p.add_argument("--jobs", type=int, default=4, help="parallel scans (default: %(default)s)")
     p.add_argument("--csv", type=Path, default=None, help="write per-file results here")
     p.add_argument("--per-file", action="store_true", help="print a row per file")
+    p.add_argument("--halves", action="store_true", help="print the summary for the fit and score halves too")
     return p.parse_args()
+
+
+def half_of(name: str) -> str:
+    """The file's half, fixed by its name, so every run splits a corpus alike."""
+    return "fit" if hashlib.md5(name.encode()).digest()[0] % 2 == 0 else "score"
 
 
 # MARK: - The corpora. Each item is (audio, beats, group), and beats is a list
@@ -189,6 +203,7 @@ class Grid:
         self.anchors = sorted(plist["anchors"], key=lambda a: a["beat"])
         self.tempo = plist["finalTempo"]
         self.confidence = plist["confidence"]
+        self.bar_confidence = plist["barConfidence"]
 
     def period_from(self, i):
         if i + 1 >= len(self.anchors):
@@ -293,11 +308,13 @@ def score(beats, reply):
         row["spread_ms"] = statistics.median(abs(o - row["offset_ms"]) for o in offsets)
         q = max(1, len(offsets) // 4)
         row["drift_ms"] = statistics.median(offsets[-q:]) - statistics.median(offsets[:q])
-        places = [p for _, p in beats]
-        if max(places) == 4:
-            downbeats = [t for t, p in beats if p == 1]
+        meter = max(p for _, p in beats)
+        downbeats = [t for t, p in beats if p == 1]
+        if meter > 1 and downbeats:
             right = sum(1 for t in downbeats if grid.bar_beat(round(grid.beat_at(t))) == 0)
+            row["meter"] = meter
             row["bar_right"] = right / len(downbeats) > 0.5
+            row["bar_confidence"] = grid.bar_confidence
     return row
 
 
@@ -314,7 +331,7 @@ def pct(n, d):
     return f"{n:>4}/{d}  {n / d:6.1%}" if d else "   -"
 
 
-def summarize(rows, kind):
+def summarize(rows, kind, by_group=True):
     scored = [r for r in rows if not r.get("error")]
     n = len(scored)
     if not n:
@@ -337,9 +354,15 @@ def summarize(rows, kind):
         print(f"  Within 10 ms of the bias   {pct(within(10), len(on))}")
         print(f"  Spread, median             {statistics.median(r['spread_ms'] for r in on):.1f} ms")
         print(f"  Drift, median |drift|      {statistics.median(abs(r['drift_ms']) for r in on):.1f} ms")
-        barred = [r for r in on if "bar_right" in r]
-        if barred:
-            print(f"  Bar's first beat right     {pct(sum(r['bar_right'] for r in barred), len(barred))}")
+        for meter in sorted({r["meter"] for r in on if "meter" in r}):
+            barred = [r for r in on if r.get("meter") == meter]
+            print(f"  Bar right, {meter} beats a bar   {pct(sum(r['bar_right'] for r in barred), len(barred))}")
+            sure = [r for r in barred if r["bar_confidence"] >= 0.5]
+            if sure:
+                print(f"    shown, confidence 0.5+   {pct(sum(r['bar_right'] for r in sure), len(sure))}"
+                      f"  of {len(sure) / len(barred):.0%} of them")
+    if not by_group:
+        return
     groups = {}
     for r in scored:
         groups.setdefault(r["group"], []).append(r)
@@ -390,12 +413,16 @@ def main():
                   f"{r['phase']:>9}{r.get('f', 0):>7.3f}{r.get('offset_ms', float('nan')):>9.1f}")
         print()
     summarize(rows, kind)
+    if args.halves:
+        for half in ("fit", "score"):
+            print()
+            summarize([r for r in rows if half_of(r["file"]) == half], f"The {half} half", by_group=False)
     failed = [r for r in rows if r.get("error")]
     if failed:
         print(f"\n{len(failed)} file(s) failed; first: {failed[0]['file']} — {failed[0]['error'][:100]}")
     if args.csv:
         fields = ["file", "group", "marked_bpm", "bpm", "grid_bpm", "confidence", "phase", "f", "offset_ms",
-                  "spread_ms", "drift_ms", "bar_right", "error"]
+                  "spread_ms", "drift_ms", "meter", "bar_right", "bar_confidence", "error"]
         with args.csv.open("w", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
             writer.writeheader()
