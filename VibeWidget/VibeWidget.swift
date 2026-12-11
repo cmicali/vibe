@@ -20,6 +20,8 @@ private let kTailEntries = 8
 // Pixels; the blurred background's longest side. See blurred(_:).
 private let kBlurSide: CGFloat = 96
 
+// TRAP: another app's widget copies this timeline. A fix here must be made
+// there too.
 struct VibeProvider: TimelineProvider {
     // Reuse the Metal context across timelines in this memory-limited process.
     private static let blurContext = CIContext()
