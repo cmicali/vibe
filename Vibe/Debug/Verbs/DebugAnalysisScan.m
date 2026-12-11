@@ -1,5 +1,5 @@
 //
-//  DebugBPMScan.m
+//  DebugAnalysisScan.m
 //  Vibe
 //
 
@@ -69,10 +69,10 @@ NSString *VibeDebugKeyScanJSON(NSString *rawPath) {
 }
 
 NSString *VibeDebugGridScanJSON(NSString *rawPath) {
-    return VibeScanFile(rawPath, AudioBeatGridAnalyzer.waveformObserver,
+    return VibeScanFile(rawPath, VibeBeatGridAnalyzer.waveformObserver,
                         ^NSDictionary *(id result, id<AudioWaveformSink> sink) {
         return @{
-            @"bpm": @(((AudioBeatGridAnalyzer *)sink).tempo),
+            @"bpm": @(((VibeBeatGridAnalyzer *)sink).tempo),
             @"grids": result ?: @[],
         };
     });

@@ -10,7 +10,7 @@
 
 #import "VibeBenchComponents.h"
 
-#if __has_include("AudioBeatGridAnalyzer.h") && VIBE_BENCH_COMPONENTS_WAVEFORM_OBSERVERS
+#if __has_include("VibeBeatGridAnalyzer.h") && VIBE_BENCH_COMPONENTS_WAVEFORM_OBSERVERS
 
 #import "AudioAnalysisObservers.h"
 #import "AudioWaveform.h"
@@ -29,11 +29,11 @@ static void VibeBenchComponentsRegisterBeatGrid(void) {
             AudioWaveformLoader *loader = VibeBenchComponentsWaveformLoader(YES);
             loader.analysis = (VibeWaveformAnalysis){.observers = @[
                 AudioBPMAnalyzer.waveformObserver, AudioKeyAnalyzer.waveformObserver,
-                AudioBeatGridAnalyzer.waveformObserver
+                VibeBeatGridAnalyzer.waveformObserver
             ]};
             CodableAudioWaveform *result = [loader load:file->path];
             VibeBenchComponentsRequire(result != nil && loader.isComplete, "waveform load failed");
-            VibeBenchComponentsRequire(result.results[AudioBeatGridAnalyzer.waveformObserver.identifier] != nil,
+            VibeBenchComponentsRequire(result.results[VibeBeatGridAnalyzer.waveformObserver.identifier] != nil,
                                        "the grid did not run");
         });
     }
@@ -42,7 +42,7 @@ static void VibeBenchComponentsRegisterBeatGrid(void) {
     for (NSString *name in @[@"flac-16-44", @"flac-24-96"]) {
         VibeBenchComponentsAdd("grid", name.UTF8String, "audio s", VibeBenchComponentsPCMPrepare(name), [name]() {
             VibeBenchComponentsPCM *pcm = VibeBenchComponentsDecoded(name);
-            AudioBeatGridAnalyzer *analyzer = [[AudioBeatGridAnalyzer alloc] initWithSampleRate:pcm->rate];
+            VibeBeatGridAnalyzer *analyzer = [[VibeBeatGridAnalyzer alloc] initWithSampleRate:pcm->rate];
             for (NSUInteger at = 0; at < pcm->frames; at += 65536) {
                 [analyzer appendMonoSamples:pcm->mono.data() + at frameCount:MIN((NSUInteger)65536, pcm->frames - at)];
             }

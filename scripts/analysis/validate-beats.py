@@ -196,7 +196,7 @@ def scan(binary: Path, audio: Path):
         return {"error": "unparseable reply: " + proc.stdout.decode(errors="replace")[:120]}
 
 
-# MARK: - A grid, read as AudioBeatGrid reads its property list
+# MARK: - A grid, read as VibeBeatGrid reads its property list
 
 class Grid:
     def __init__(self, plist):

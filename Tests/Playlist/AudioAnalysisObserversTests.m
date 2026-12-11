@@ -91,11 +91,11 @@ static NSURL *VibeWriteClickTrack(double seconds) {
     NSURL *url = VibeWriteClickTrack(12);
     id result = nil;
     NSError *error = nil;
-    XCTAssertTrue(VibeAnalyzeFileWindow(url, 0, 0, AudioBeatGridAnalyzer.waveformObserver, &result, NULL, NULL,
+    XCTAssertTrue(VibeAnalyzeFileWindow(url, 0, 0, VibeBeatGridAnalyzer.waveformObserver, &result, NULL, NULL,
                                         &error), @"%@", error);
     [NSFileManager.defaultManager removeItemAtURL:url error:NULL];
-    NSArray<AudioBeatGrid *> *grids =
-        [AudioBeatGridAnalyzer gridsInResults:@{AudioBeatGridAnalyzer.waveformObserver.identifier: result}];
+    NSArray<VibeBeatGrid *> *grids =
+        [VibeBeatGridAnalyzer gridsInResults:@{VibeBeatGridAnalyzer.waveformObserver.identifier: result}];
     XCTAssertEqual(grids.count, 3u);
     XCTAssertEqualWithAccuracy(grids[0].finalTempo, 120, 0.01);
     XCTAssertEqualWithAccuracy(grids[1].finalTempo, 60, 0.01);
@@ -105,10 +105,10 @@ static NSURL *VibeWriteClickTrack(double seconds) {
 }
 
 - (void)testAMalformedGridMakesTheListEmpty {
-    NSString *grids = AudioBeatGridAnalyzer.waveformObserver.identifier;
-    XCTAssertEqualObjects([AudioBeatGridAnalyzer gridsInResults:@{}], @[]);
-    XCTAssertEqualObjects([AudioBeatGridAnalyzer gridsInResults:@{grids: @{}}], @[]);
-    XCTAssertEqualObjects([AudioBeatGridAnalyzer gridsInResults:@{grids: @[@{@"version": @1}]}], @[]);
+    NSString *grids = VibeBeatGridAnalyzer.waveformObserver.identifier;
+    XCTAssertEqualObjects([VibeBeatGridAnalyzer gridsInResults:@{}], @[]);
+    XCTAssertEqualObjects([VibeBeatGridAnalyzer gridsInResults:@{grids: @{}}], @[]);
+    XCTAssertEqualObjects([VibeBeatGridAnalyzer gridsInResults:@{grids: @[@{@"version": @1}]}], @[]);
 }
 
 @end
