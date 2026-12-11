@@ -7,7 +7,7 @@
 //  settings ask for. Neither analyzer nor the loader imports the other.
 //
 
-#import "AudioBeatGridAnalyzer.h"
+#import "VibeBeatGridAnalyzer.h"
 #import "AudioBPMAnalyzer.h"
 #import "AudioKeyAnalyzer.h"
 #import "AudioWaveformObserver.h"
@@ -39,7 +39,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 // The beat grid is off in Vibe: only the scan_grid debug verb and the
 // component benchmarks attach this observer. No shell does.
-@interface AudioBeatGridAnalyzer (WaveformObserver) <AudioWaveformSink>
+@interface VibeBeatGridAnalyzer (WaveformObserver) <AudioWaveformSink>
 
 // Identified as "beatGrids". Its result is an array of grid property lists:
 // at the tempo, at half of it, and at double it.
@@ -47,7 +47,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 // The grids in a decode's results, in the result's order. Empty when they
 // are absent or unreadable.
-+ (NSArray<AudioBeatGrid *> *)gridsInResults:(NSDictionary<NSString *, id> *)results;
++ (NSArray<VibeBeatGrid *> *)gridsInResults:(NSDictionary<NSString *, id> *)results;
 
 @end
 

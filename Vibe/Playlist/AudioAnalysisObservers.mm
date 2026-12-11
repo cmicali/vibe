@@ -74,7 +74,7 @@
 
 @end
 
-@implementation AudioBeatGridAnalyzer (WaveformObserver)
+@implementation VibeBeatGridAnalyzer (WaveformObserver)
 
 + (AudioWaveformObserver *)waveformObserver {
     static AudioWaveformObserver *observer;
@@ -82,7 +82,7 @@
     dispatch_once(&once, ^{
         observer = [[AudioWaveformObserver alloc] initWithIdentifier:@"beatGrids"
                 sinkFactory:^id<AudioWaveformSink>(double sampleRate, NSRange window) {
-            return [[AudioBeatGridAnalyzer alloc] initWithSampleRate:sampleRate];
+            return [[VibeBeatGridAnalyzer alloc] initWithSampleRate:sampleRate];
         }];
     });
     return observer;
@@ -90,20 +90,20 @@
 
 - (id)waveformResult {
     NSMutableArray *grids = [NSMutableArray array];
-    for (AudioBeatGrid *grid in [self finish]) {
+    for (VibeBeatGrid *grid in [self finish]) {
         [grids addObject:grid.propertyList];
     }
     return grids;
 }
 
-+ (NSArray<AudioBeatGrid *> *)gridsInResults:(NSDictionary<NSString *, id> *)results {
-    id lists = results[AudioBeatGridAnalyzer.waveformObserver.identifier];
++ (NSArray<VibeBeatGrid *> *)gridsInResults:(NSDictionary<NSString *, id> *)results {
+    id lists = results[VibeBeatGridAnalyzer.waveformObserver.identifier];
     if (![lists isKindOfClass:NSArray.class]) {
         return @[];
     }
-    NSMutableArray<AudioBeatGrid *> *grids = [NSMutableArray array];
+    NSMutableArray<VibeBeatGrid *> *grids = [NSMutableArray array];
     for (id list in lists) {
-        AudioBeatGrid *grid = [[AudioBeatGrid alloc] initWithPropertyList:list];
+        VibeBeatGrid *grid = [[VibeBeatGrid alloc] initWithPropertyList:list];
         if (!grid) {
             return @[];
         }

@@ -36,14 +36,14 @@ NSArray<NSDictionary *> *VibeDebugLoadingVerbs(void); // DebugLoadingVerbs.m
 // its own "player" fields.
 NSMutableDictionary *VibeDebugCommonStateDictionary(id<VibeDebugPlayerSurface> surface);
 
-// The cores of `scan_bpm`, `scan_key`, and `scan_grid`, in DebugBPMScan.m.
+// The cores of `scan_bpm`, `scan_key`, and `scan_grid`, in DebugAnalysisScan.m.
 // Each decodes the file and runs its analyzer in the calling process. Each
 // returns one JSON object with a timing split. A tempo reply is {"ok","bpm",
 // "tempos","candidates"}, where bpm 0 means no confident tempo. The
 // candidates are the analyzer's weighedCandidates, which fit-tempo-picker.py
 // reads. A key reply is {"ok","key","camelot","index"}, where empty names and
 // index -1 mean no confident key. A grid reply is {"ok","bpm","grids"}, the
-// grids as AudioBeatGrid's property lists, at the tempo, half, and double,
+// grids as VibeBeatGrid's property lists, at the tempo, half, and double,
 // which validate-beats.py reads. No grids means no tempo. A failure is
 // {"error"}.
 //
