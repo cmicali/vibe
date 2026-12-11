@@ -64,6 +64,8 @@ enum VibeSmallLayout {
     case artworkTile, waveform, waveformPlay, fullBleed
 }
 
+// TRAP: another app's widget copies this view. A fix here must be made there
+// too.
 struct VibeWidgetView: View {
     @Environment(\.widgetFamily) private var widgetFamily
     @Environment(\.widgetRenderingMode) private var renderingMode

@@ -10,7 +10,8 @@
 
 #import <Foundation/Foundation.h>
 #import "AudioError.h"
-#import "LinkStore.h"
+#import "LinkClient.h"
+#import "LinkRules.h"
 #import "VibeStrings.h"
 #import "WaveformRendererRegistry.h"
 
