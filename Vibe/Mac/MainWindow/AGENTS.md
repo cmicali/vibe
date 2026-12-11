@@ -1,28 +1,16 @@
 # Main window (macOS)
 
-This directory holds the main window and its controller, `MainPlayerController`, with its categories. It also holds the window's body, the track and artwork display controllers, and the volume control.
-
-**Layout geometry, the Liquid Glass chrome, the art-tint pipeline and the codec line are `LAYOUT.md`. Read it before changing any of those.** `MainPlayerContentView` is the window's body. `MainPlayerContentView.m` keeps the appearance pass, the artist line's edge and the hover reveal. Its `+Construction` category builds the subviews and holds the theme passes that restyle them. The two share `MainPlayerContentViewInternal.h`: the layout block, the ivars and the methods each calls on the other. The volume control inside it is its own view, `VolumeControlView`. This file is behavior: the controller, display states, the playlist edits the shell owns, and the window's resize and drop rules. `Transport/` (bare keys, skips, FX toggles) and `Convert/` (the FLAC swap and its undo) have their own `AGENTS.md`.
+**Layout geometry, the Liquid Glass chrome, the art-tint pipeline and the codec line are `LAYOUT.md`. Read it before changing any of those.** This file is behavior: the controller, display states, the playlist edits the shell owns, and the window's resize and drop rules. `Transport/` (bare keys, skips, FX toggles) and `Convert/` (the FLAC swap and its undo) have their own `AGENTS.md`.
 
 ## The controller
 
-`MainPlayerController` (`NSWindowController`) is the coordinator. `MainPlayerController.m` keeps the `updateUI` funnel, display-state resolution and the open entry points. Each `MainPlayerController+*.h` preamble states what its category owns:
-
-- `+Playlist`: Close, Save Playlist, the last playlist, and removing and moving rows with their undo.
-- `+Transport` (`Transport/`): the skips and the FX toggles. Also shuffle, repeat, On track end and the successor prefetch. Also the pitch fader and its range, the volume slider and the waveform's seek.
-- `+PlayerEvents`: every `AudioPlayerDelegate` callback.
-- `+Delivery`: the metadata, waveform, tempo and key deliveries. Also the grant, folder-art and thumbnail notifications.
-- `+Window`: the content build, the resize, lock and occlusion rules, the window chrome and the waveform theme.
-- `+Menus`: menu validation and the View > Theme submenu.
-- `+Settings`: the live effects, the shortcut write path, the theme's fonts and the waveform view's pushed settings (`applyWaveformSettings`).
-- `+NowPlaying`: the system's Now Playing info and remote commands.
-- `+Convert` (`Convert/`): Convert to FLAC's swap and its undo.
+`MainPlayerController` (`NSWindowController`) is the coordinator. `MainPlayerController.m` keeps the `updateUI` funnel, display-state resolution and the open entry points. Each `MainPlayerController+*.h` preamble states what its category owns.
 
 **Every controller is built through `initWithWindow:audioPlayer:metadataCache:metadataScheduler:`** (`MainPlayerControllerInternal.h`). It stores what it is handed and builds nothing. The scheduler runs the deferred metadata load's fallback. The app's `init` is in the `+Construction` category. It passes `dispatch_after` on main and a nil player and cache, then builds the window, the collaborators and the OS publishers. The host-less suite does not compile `+Construction`. `MainPlayerControllerTests` passes fakes and calls `buildPlaylistController`, so it runs the playlist's handlers as shipped. It also builds the content and the pitch panel through `+Window`, on a test window, and reads back what the panel and the chrome took. `+Construction` has no header. It overrides only inherited methods, and its other methods are called only from its own file.
 
 **A method a category implements is declared in that category's header.** It is never declared in `MainPlayerController.h` or in `MainPlayerControllerInternal.h` (the shared class extension: outlets, collaborators, the ivars a category touches), or the compiler cannot check either side. `+Debug` is declared under `Vibe/Debug/Mac/Seams/`.
 
-**`+PlayerEvents` and `+Delivery` carry the root doc's staleness guarantee.** Track callbacks can be stale. Waveforms match the current source window. Tempo and key stamp all matching windows in the playlist. Playback callbacks check the current track. The player also guards play settlement by submission identity. The decisions are tested seams: `PlaybackShellRules.h` (seek settlement, the deferred-metadata gate, and Previous) and `AudioErrorRules.h` (benign and wrong-URL errors).
+**`+PlayerEvents` and `+Delivery` carry the root doc's two guarantees on async deliveries and play settlement.** The decisions are tested seams: `PlaybackShellRules.h` (seek settlement, the deferred-metadata gate, and Previous) and `AudioErrorRules.h` (benign and wrong-URL errors).
 
 **TRAP: a device-change callback may arrive after a later switch is queued or bound.** The callback persists the settled device and applies its dependent effects with `updatingOutputModes:NO`. Sending its modes back would overwrite the later device's own preferences. An explicit settings edit uses the same effect mapping with output modes on. The player then asks for the current UID's modes through the controller's read-only `outputModesForDeviceUID` delegate method, which reads only thread-safe settings getters.
 
@@ -72,7 +60,7 @@ Listening statistics follow `audioPlayer:didChangeOutputAudioActive:`, as the eq
 - `restoreLastPlaylist` lands **parked**, through `loadTracks:selectingIndex:startPaused:YES`. Every row comes back, readable or not, and a cue row keeps its window and names. The mirror is read through `VibePlaylistFile.entriesInM3UData:`, not the open funnel. Nothing is stat'd, not even a cue row's sheet, and no grant panel is raised.
 - When the restore finds nothing, `loadWelcomeTrack` parks the bundled `vibe-theme.mp3` until the user has played or opened something. `spendWelcomeTrack` sets `AppSettings.welcomeTrackSpent` from every open's token minting (`AppDelegate.beginOpenRequestAppending:fromURLs:`, files and Open URL… alike) and from the first start or resume that sounds, never from the park or the restore. Reopen is off by default, so a user who updates before doing either finds the track again after the relaunch. Only Factory reset clears it.
 
-`AppDelegate` calls these only after grants restore, and only when no launch-time open drained (`Mac/App/AGENTS.md`). Every quit must reach `applicationWillTerminate:` for the write, so the app does not opt into sudden termination.
+`AppDelegate` calls these only after grants restore, and only when no launch-time open drained (`Mac/App/AGENTS.md`). The write happens in `applicationWillTerminate:`, which is why the app does not opt into sudden termination (`Mac/App/AGENTS.md`, Quitting).
 
 ## Removing playlist rows
 

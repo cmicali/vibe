@@ -1,10 +1,10 @@
 # Common
 
-**What every other directory is written in terms of, and nothing else. If you can name the feature it belongs to, it belongs there instead.** The featureless helpers are `Vibe/Util/`. **Nothing in `Common/` may import from a feature directory.** `Mac/Theme/AppTheme` uses the featureless `NSData.sha1Hex`, from vibe-libs' `core/Common`. It also uses `NSAppearance.isDark` and `NSImage (Util)`'s symbol helpers, from vibe-libs' `core/Graphics`. It lives under `Common/Mac/` because it is macOS-only. `Mac/AGENTS.md` owns the theme store, and `Mac/Theme/AGENTS.md` the record.
+**What every other directory is written in terms of, and nothing else. If you can name the feature it belongs to, it belongs there instead.** The featureless helpers are `Vibe/Util/`. **Nothing in `Common/` may import from a feature directory.** It may import vibe-libs' featureless pieces, as `Mac/Theme/AppTheme` uses `core/Common` and `core/Graphics`. `Mac/AGENTS.md` owns the theme store, and `Mac/Theme/AGENTS.md` the record.
 
 ## The settings store
 
-`AppSettings` is every persisted preference, as properties over `NSUserDefaults`. `AppStats` is every persisted counter. **Every reader imports `AppSettings.h` explicitly and uses `sharedInstance`**, so a file's import list exposes the dependency. That is why `Vibe-Prefix.pch` carries only `VibeNotLocalized`, `HelperMacros.h` and `VibeMacros.h`, and no feature API. vibe-libs' `core/Common/VibeMacros.h` holds the log macros, the realtime-effects brackets and the signposts. A file that must build without the prefix header imports it explicitly, as the varispeed does. A feature API there would recompile the world and hide a dependency from the file that has it.
+`AppSettings` is every persisted preference, as properties over `NSUserDefaults`. `AppStats` is every persisted counter. **Every reader imports `AppSettings.h` explicitly and uses `sharedInstance`**, so a file's import list exposes the dependency. That is why `Vibe-Prefix.pch` carries only the system frameworks, `VibeNotLocalized`, `HelperMacros.h`, and `VibeMacros.h`, and no feature API. A feature API there would recompile the world and hide a dependency from the file that has it.
 
 The macOS half is two categories. `(Mac)` in `Mac/AppSettings+Mac` is every mac-only preference. `(Themes)` in `Mac/Theme/AppSettings+Themes` is the theme store. A mac reader imports `AppSettings+Mac.h` explicitly beside `AppSettings.h`, and that header brings the theme store's. `AppSettingsInternal.h` is the seam between the halves (`Mac/AGENTS.md`). The value ladders a stored setting is snapped to on read are `SettingsRules.h`, so a rule about a setting is testable without a defaults store. `StringRules.h` is the one place a library's code or identifier becomes a `STR_*` string: the play failure's status line, the link failure's message, and the waveform styles' names. The engine, the link store and the renderers read no strings. `WaveformTheme+Settings` maps the mac's theme record and the iOS settings onto the waveform's palette, as `AppSettings+Themes` holds the theme store, so `WaveformTheme` reads no store.
 
@@ -53,6 +53,6 @@ The views are vibe-libs' `waveform/WaveformView`, and the theme's own rules are 
 
 **Each shell labels its view (`STR_A11Y_WAVEFORM`) where it builds it**, so the views read no strings.
 
-## Platform aliases and the two free-function headers
+## Platform aliases
 
-The platform aliases `VibeImage` and `VibeColor`, the bounded image decode (`PlatformImage.h`), and the hex and blend colors (`PlatformColor.h`) live in vibe-libs' `core/Graphics`. Its `AGENTS.md` describes them. In Vibe, `VibeDominantColorOfImage` is behind the mac window tint and the `album_art` waveform theme.
+The platform aliases `VibeImage` and `VibeColor`, `PlatformImage.h`, and `PlatformColor.h` are vibe-libs' `core/Graphics`. In Vibe, `VibeDominantColorOfImage` is behind the mac window tint and the `album_art` waveform theme.

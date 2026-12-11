@@ -1,6 +1,6 @@
 # Settings window (macOS)
 
-Vibe > Settings… (⌘,) is `SettingsWindowController`, Vibe's subclass of `SettingsPanesWindowController`. The generic window is vibe-libs' `ui/SettingsWindow`: the split controller, the sidebar and its search, the back and forward history, the size funnel, the pane-title chain, undo routing to the selected pane, the pane base, and the form views. **Its `AGENTS.md` describes them and their traps. Read it before changing a pane or the window.** The subclass supplies the nine panes over the player, the Themes pane's toolbar items, `themesPane`, `audioPane`, `showThemeEditor`, and the Close retitle. It pushes the six strings in (Back, Forward, Undo, Redo, the search placeholder, and the no-results line). The store is `AppSettings` (`Vibe/Common/`), and this directory is only Vibe's panes and the subclass. `DefaultAppRegistration` lives here as the Launch Services half of `Common/DocumentTypes`. The Themes pane (the theme list and editor) is `Themes/`, with its own `AGENTS.md`.
+Vibe > Settings… (⌘,) is `SettingsWindowController`, Vibe's subclass of `SettingsPanesWindowController`. The generic window, with its pane base and form views, is vibe-libs' `ui/SettingsWindow`. **Its `AGENTS.md` describes them and their traps. Read it before changing a pane or the window.** The subclass supplies the nine panes over the player, the Themes pane's toolbar items, `themesPane`, `audioPane`, `showThemeEditor`, and the Close retitle. It pushes the six strings in (Back, Forward, Undo, Redo, the search placeholder, and the no-results line). The store is `AppSettings` (`Vibe/Common/`), and this directory is only Vibe's panes and the subclass. `DefaultAppRegistration` lives here as the Launch Services half of `Common/DocumentTypes`. The Themes pane (the theme list and editor) is `Themes/`, with its own `AGENTS.md`.
 
 **A write that must change the running app has one path**: store the value, then request the exact `VibeSettingsLiveEffect` through the pane base's `applyLiveEffects:`. The base hands the bits to the effects sink the window gave it at construction, which is `MainPlayerController+Settings`'s `applySettingsLiveEffects:`. The base itself names nothing of Vibe's. The mapping runs synchronously on main and applies stored state. An effect can close the pitch panel and save its geometry. A setting read at the next gesture requests nothing. The pane notes below name the effect each row must request. **A missing request silently breaks the setting.**
 
@@ -14,7 +14,7 @@ Vibe > Settings… (⌘,) is `SettingsWindowController`, Vibe's subclass of `Set
 
 ## Vibe's panes on the pane base
 
-Each pane is its own class, named after the pane, and subclasses vibe-libs' `SettingsPaneViewController`.
+Each pane subclasses vibe-libs' `SettingsPaneViewController`.
 
 - Every pane takes the effects sink at construction. Audio Output and Advanced also take `MainPlayerController`, since their device list, cache readouts and Restore Defaults are the player's own. Keyboard Shortcuts reaches the player's shortcut writes through blocks (`ShortcutsPane`). The other six reach the player only through the sink.
 - The theme editor builds every color well as a `SettingsColorRow` (`Themes/AGENTS.md`). The switches are `VibeSwitch`es through `switchWithAction:`, and the sliders with a detent are `VibeDetentSlider`s.

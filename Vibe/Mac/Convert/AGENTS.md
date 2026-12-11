@@ -51,8 +51,6 @@ Placement gets one final positive validation before success reaches the controll
 
 `progressHandler` reports the encode on main at about one-percent steps, with the converting track. It drives the waveform's sweep (vibe-libs' `waveform/WaveformStyles/AGENTS.md`, The convert sweep).
 
-`AudioFileConverter+Disposal` holds the source's trash, undo and redo, and the trash, restore and verify primitives under them. It shares its ivars with the core through `AudioFileConverterInternal.h`.
-
 `trashSourceIfEnabled:convertedTo:` acts on Convert > Move Original to Trash After Conversion (also Settings > Files), off by default and **snapshotted when the conversion is accepted**. It trashes rather than unlinks, so it is undoable. It refuses when the output resolves to the source. A failure is logged and otherwise ignored. Its completion carries a `VibeTrashOutcome` apart from the optional Trash URL: a move with no returned location is still moved. **Who calls it, and when, is the controller's**, since the player holds the source open until the swap.
 
 `trashItemAtURL:completion:` and `restoreTrashedItemAtURL:toURL:completion:` also serve the playlist's Move to Trash (`Mac/MainWindow/AGENTS.md`). The dispose queue runs at user-initiated QoS, because the user waits on every move.

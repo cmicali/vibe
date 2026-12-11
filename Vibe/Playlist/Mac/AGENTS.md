@@ -48,7 +48,7 @@ Model, cursor and index rules are `../AGENTS.md`'s. The shell's removal and reor
 
 ## Wiring, the row menu and the keyboard
 
-**`setTableView:` wires the delegate, data source, double-click, drag masks and the row menu.** The row menu is Play, then Show in Finder, then Copy Name and Copy File, then Remove from Playlist and Move to Trash. Play is the double-click's action (`playClickedTrack:`). Remove uses `minus.circle`, not `trash`, because the files stay on disk. Convert to FLAC is not a row action. It acts on the *current* track from `MainPlayerController`.
+**`setTableView:` wires the delegate, data source, double-click, drag masks and the row menu.** The row menu is Play, then Show in Finder, then Copy Name, Copy File, and the Tempo submenu (`../AGENTS.md`), then Remove from Playlist and Move to Trash. Play is the double-click's action (`playClickedTrack:`). Remove uses `minus.circle`, not `trash`, because the files stay on disk. Convert to FLAC is not a row action. It acts on the *current* track from `MainPlayerController`.
 
 **A click inside the selection acts on the whole selection. A click outside it acts on that row alone** (`clickedTargetTracks`). The three content commands read their targets at action time. Removal is structural and captures them instead:
 

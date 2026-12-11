@@ -1,11 +1,6 @@
 # The Files tab (iOS)
 
-The Files tab's browser and the Locations store (`VibeLocationStore`) are vibe-libs' `ui/FilesBrowser`. Its `AGENTS.md` is the authority for them and their traps.
-This directory holds Vibe's side: its host over the playback (`PlaybackBrowserHost`), which also makes the Files tab's root and the add sheet's (`rootWithPlayback:appending:`), Vibe's groups below Locations (`FilesTabRows`, with the paste row and the Open URL sheet, `OpenURLSheetController`), its Dropbox source (`DropboxBrowserSource`), the Locations' keys and root names (`VibeLocationStore+Vibe`), and the tab's own rules (`FilesTabRules.h`).
-It holds `RecentsViewController` and the list it shows (`RecentsStore`).
-It holds `CueFolderGrantPrompt`, the folder picker a CUE sheet's open asks for (`../AGENTS.md`, FolderSession).
-
-The shell, `PlaybackController` and `FolderSession` are `../AGENTS.md`.
+The Files tab's browser and the Locations store (`VibeLocationStore`) are vibe-libs' `ui/FilesBrowser`. Its `AGENTS.md` is the authority for them and their traps. This directory is Vibe's side, with Recents. The shell, `PlaybackController` and `FolderSession` are `../AGENTS.md`.
 
 ## The browser
 
