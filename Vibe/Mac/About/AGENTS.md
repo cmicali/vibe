@@ -1,7 +1,5 @@
 # About window (macOS)
 
-This directory holds the About window (`AboutWindowController`). It also holds `VectorBallsView`, which is drawn in it. The window's links are `VibeLinkLabel`s, from vibe-libs' `ui/Controls`.
-
 Vibe > About Vibe is a fixed 460×340 window with no nib, built in `init`. **`AppDelegate` is the only implementer of `showAboutWindow:`.** The app menu's item targets it directly. Settings > About's app-icon button is nil-targeted and reaches the same method up the responder chain. `AppDelegate` owns the single instance and keeps it alive across closes. `applyAuxiliaryWindowLevels` runs before each open, so a floating player cannot bury the window (`Mac/App/AGENTS.md`).
 
 ## VectorBallsView
@@ -12,6 +10,6 @@ Vibe > About Vibe is a fixed 460×340 window with no nib, built in `init`. **`Ap
 
 ## VibeLinkLabel
 
-The window's link lines are `VibeLinkLabel`s. vibe-libs' `ui/Controls/AGENTS.md` describes the label, and its tests live there. These labels span the window's full width while their text is short and centered. So only the link's glyphs take the click, and the window's background drag still works around them.
+The window's link lines are `VibeLinkLabel`s, from vibe-libs' `ui/Controls`. These labels span the window's full width while their text is short and centered. So only the link's glyphs take the click, and the window's background drag still works around them.
 
 **TRAP: this window is reused (`releasedWhenClosed = NO`), so first responder survives a close.** A focused link would come back with its ring drawn on a window the user just opened. `windowWillClose:` clears it with `makeFirstResponder:nil`, beside the Metal teardown.

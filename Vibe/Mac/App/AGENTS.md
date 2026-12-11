@@ -2,7 +2,7 @@
 
 The application object and the app-wide services it owns. The test for this directory is ownership: **`AppDelegate` creates it, or the OS hands it to `AppDelegate`.** A service several features use but none owns lives here. A service one feature owns lives with that feature.
 
-`main.m` creates the `AppDelegate` and holds it in a global, because `NSApplication.delegate` is weak. `applicationWillFinishLaunching:` first sets the play-path error domain and, in a Debug build, applies the launch flags (`VibeDebugApplyLaunchFlags`). The player reads both when it is made. It then installs the Links backend, before the menu, the restore and any open, so a restored link row is a streaming placeholder from the start (`Loading/Net/AGENTS.md`). Next it installs `FolderWalk`'s four handler blocks: the playlist-grant handler and the three folder-art harvest handlers. The walked-file handler ranks each file by folder art's cover rank. That is how the walk in `Vibe/Playlist/` reports what it saw without reaching into an app singleton. Last it creates `MainPlayerController` and the menu bar (`Mac/Menu/AGENTS.md`).
+`main.m` creates the `AppDelegate` and holds it in a global, because `NSApplication.delegate` is weak. `applicationWillFinishLaunching:` first sets the play-path error domain and, in a Debug build, applies the launch flags (`VibeDebugApplyLaunchFlags`). The player reads both when it is made. It then installs the Links backend, before the menu, the restore and any open, so a restored link row is a streaming placeholder from the start (`Loading/Net/AGENTS.md`). Next it installs `FolderWalk`'s four handler blocks: the playlist-grant handler and the three folder-art harvest handlers. The walked-file handler ranks each file by folder art's cover rank. That is how the walk, vibe-libs' `media/FolderScan`, reports what it saw without reaching into an app singleton. Last it creates `MainPlayerController` and the menu bar (`Mac/Menu/AGENTS.md`).
 
 **Launch work the first window does not need runs half a second after the window is up** (`VibeAfterLaunch`). The menu's key equivalents and the link prune run there. A main-queue block queued during launch can still run before the window, so `dispatch_async` is not enough.
 
@@ -43,7 +43,7 @@ The walk is `FolderWalk` (vibe-libs' `media/FolderScan`) on a four-wide queue. A
 
 ## Sandbox grants
 
-The folder grants' store is vibe-libs' `files/SandboxAccess` (`FolderAccessManager`). Its doc holds the store's rules and traps: launch resolution never mounts a volume, an unresolved bookmark is not authority, coverage's two spellings, the on-disk home, the two-second deadlines, and the restore lanes. This section is Vibe's side.
+The folder grants' store is vibe-libs' `files/SandboxAccess` (`FolderAccessManager`). Its doc holds the store's rules and traps. This section is Vibe's side.
 
 **The app delegate makes the one store at init** (`folderAccessManager`), over the standard defaults and the key `VibeGrantedFolders`. It names ~/Music as the one entitled folder, since both entitlements files hold the music read-write entitlement. It spells it from the store's `realHomeDirectory`, since the sandbox's home is the container. **TRAP: that key is shipped.** Another spelling forgets every grant. The Files pane and the debug info report read the store from the app delegate. The launch providers capture it.
 
