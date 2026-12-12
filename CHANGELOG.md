@@ -4,6 +4,8 @@
 * Improved tempo detection across genres, most of all for music below 100 BPM
 * Improved tempo detection for hip-hop, R&B, drum and bass, and house, using the file's genre
 * Improved caches to keep each song's tags, art and waveform when its drive is renamed or the file moves
+* Improved how quickly MP3s that don't state their length start playing from a network share
+* Improved how quickly you can skip ahead in MP3s on a network share or still downloading
 * Fixed MP3s with a damaged stretch stopping early and showing no waveform
 * Fixed a cloud file's tags and waveform showing an older version after it downloads
 * mac: Added a Tempo menu to the playlist's right-click menu and the BPM readout, to pick half-time, double-time, or another detected tempo
