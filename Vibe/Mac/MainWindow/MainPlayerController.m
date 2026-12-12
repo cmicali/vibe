@@ -381,9 +381,9 @@
     VibeMusicalKey key = shown && settings.showKey ? shown.key : VibeMusicalKeyNone;
     NSString *keyText = @"";
     if (VibeMusicalKeyIsValid(key)) {
-        keyText = [settings.keyNotation isEqualToString:SETTINGS_VALUE_KEY_NOTATION_MUSICAL]
-                ? VibeMusicalKeyMusicalName(key)
-                : VibeMusicalKeyCamelotName(key);
+        VibeKeyNotation notation = [settings.keyNotation isEqualToString:SETTINGS_VALUE_KEY_NOTATION_MUSICAL]
+                ? VibeKeyNotationMusical : VibeKeyNotationCamelot;
+        keyText = VibeMusicalKeyName(key, notation);
     }
     float labelBPM = shown && settings.showBPM ? scaledBPM : 0;
     [self.trackDisplay renderBPM:labelBPM
