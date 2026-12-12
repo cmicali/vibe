@@ -149,7 +149,7 @@ static NSString *const kWaveformTempoBackfillKey = @"VibeiOSWaveformTempoBackfil
     if (!AppSettings.sharedInstance.showFileInfo) {
         return nil;
     }
-    return [Formatters.sharedInstance tempoLineWithBPM:item.bpm keyText:VibeMusicalKeyCamelotName(item.key)];
+    return [Formatters.sharedInstance tempoLineWithBPM:item.bpm keyText:VibeMusicalKeyName(item.key, VibeKeyNotationCamelot)];
 }
 
 - (NSString *)playerCardInfoLineFromFields:(NSArray<NSString *> *)fields {
