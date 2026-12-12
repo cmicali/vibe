@@ -1143,6 +1143,7 @@ targetTemplates:
       - path: vibe-libs/audio/OutputDevices/Mac/CoreAudioUtil+BitPerfect.m
       - path: vibe-libs/audio/OutputDevices/Mac/CoreAudioUtil+Diagnostics.m
       - path: vibe-libs/core/Common/FilePaths.m
+      - path: vibe-libs/core/Common/VibeTextDecoding.m   # VibePlaylistFile's text decoding
       - path: vibe-libs/files/FileLoading/PlaceholderFiles.m
       - path: vibe-libs/files/FileLoading/PlaceholderFiles+Debug.m   # its dataless test asks the probe first
       - path: vibe-libs/media/FolderScan/FolderWalk.m
