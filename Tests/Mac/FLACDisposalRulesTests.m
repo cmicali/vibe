@@ -3,20 +3,10 @@
 
 #import "FLACDisposalRules.h"
 #import "AudioFileConverterInternal.h"
-#import "FLACTagCopier.h"
+#import "AudioTrack.h"
 #import "VibeStrings.h"
 #import "AudioFileHandle.h"
 #import "AudioFixtures.h"
-
-// The dormant encoder path must never escape into TagLib from these tests.
-VibeUncompressedContainer VibeSniffUncompressedContainer(NSString *path) {
-    [NSException raise:NSInternalInconsistencyException format:@"Unexpected TagLib read: %@", path];
-    return VibeUncompressedContainerUnknown;
-}
-BOOL VibeCopyTagsToFLAC(NSString *source, NSString *output, VibeUncompressedContainer container) {
-    [NSException raise:NSInternalInconsistencyException format:@"Unexpected TagLib copy: %@", source];
-    return NO;
-}
 
 @interface FLACDisposalRulesTests : XCTestCase
 @property AudioFileConverter *converter;
@@ -310,7 +300,6 @@ BOOL VibeCopyTagsToFLAC(NSString *source, NSString *output, VibeUncompressedCont
 
 @implementation FLACEncodeRoundTripTests {
     NSURL *_directory;
-    NSURL *_outputURL;
     AudioFileConverter *_converter;
 }
 
@@ -318,7 +307,6 @@ BOOL VibeCopyTagsToFLAC(NSString *source, NSString *output, VibeUncompressedCont
     [super setUp];
     _directory = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString] isDirectory:YES];
     [NSFileManager.defaultManager createDirectoryAtURL:_directory withIntermediateDirectories:YES attributes:nil error:nil];
-    _outputURL = [_directory URLByAppendingPathComponent:@"encoded.flac"];
     _converter = [[AudioFileConverter alloc] initWithRestore:nil verify:nil trash:nil];
 }
 
@@ -326,6 +314,37 @@ BOOL VibeCopyTagsToFLAC(NSString *source, NSString *output, VibeUncompressedCont
     [NSFileManager.defaultManager removeItemAtURL:_directory error:nil];
     _converter = nil;
     [super tearDown];
+}
+
+- (void)testSweepRemovesOnlyConversionTemps {
+    NSFileManager *files = NSFileManager.defaultManager;
+    NSString *uuid = NSUUID.UUID.UUIDString;
+    NSString *folder = [@".convert-" stringByAppendingString:uuid];
+    NSString *output = [NSString stringWithFormat:@"vibe-convert-%@.flac", uuid];
+    NSURL *stage = [_directory URLByAppendingPathComponent:folder];
+    XCTAssertTrue([files createDirectoryAtURL:stage withIntermediateDirectories:NO attributes:nil error:nil]);
+    XCTAssertTrue([NSData.data writeToURL:[stage URLByAppendingPathComponent:@"audio.flac"] atomically:NO]);
+    for (NSString *name in @[output, @".convert-other", @"vibe-convert-other.flac"]) {
+        XCTAssertTrue([NSData.data writeToURL:[_directory URLByAppendingPathComponent:name] atomically:NO]);
+    }
+    [AudioFileConverter sweepStaleTempFilesIn:_directory.path];
+    NSArray *left = [files contentsOfDirectoryAtPath:_directory.path error:nil];
+    XCTAssertEqualObjects([NSSet setWithArray:left], ([NSSet setWithObjects:@".convert-other", @"vibe-convert-other.flac", nil]));
+}
+
+- (NSURL *)convert:(NSURL *)source error:(NSError **)error {
+    XCTestExpectation *done = [self expectationWithDescription:@"conversion settled"];
+    __block NSURL *result;
+    __block NSError *failure;
+    [_converter convertTrackToFLAC:[AudioTrack withURL:source] presentingWindow:nil completion:^(NSURL *url, NSError *issue) {
+        XCTAssertTrue(NSThread.isMainThread);
+        result = url;
+        failure = issue;
+        [done fulfill];
+    }];
+    [self waitForExpectations:@[done] timeout:VIBE_TEST_HANG_TIMEOUT];
+    *error = failure;
+    return result;
 }
 
 // sample (n, c) at `bits`: full-scale noise with the limits in the first frames.
@@ -405,11 +424,20 @@ static int32_t VibeEncodeSample(uint32_t frame, uint32_t channel, int bits) {
 }
 
 - (void)testSixteenBitSourceRoundTripsExactlyAsASixteenBitFLAC {
-    const uint32_t frames = 4608 * 3 + 777; // three packets and a partial one
+    const uint32_t frames = 4608 * 17 + 777; // multiple buffers and a partial packet
     NSURL *source = [self writeSourceNamed:@"s16.wav" frames:frames channels:2 bits:16];
     NSError *error = nil;
     __block double last = 0;
-    NSURL *flac = [_converter encodeSource:source toURL:_outputURL progress:^(double fraction) { last = fraction; } error:&error];
+    __block BOOL intermediate = NO;
+    _converter.progressHandler = ^(AudioTrack *track, double fraction) {
+        XCTAssertTrue(NSThread.isMainThread);
+        XCTAssertEqualObjects(track.url, source);
+        XCTAssertGreaterThanOrEqual(fraction, last);
+        if (fraction > 0 && fraction < 1) intermediate = YES;
+        last = fraction;
+    };
+    NSURL *flac = [self convert:source error:&error];
+    XCTAssertTrue(intermediate);
     XCTAssertNotNil(flac, @"%@", error);
     XCTAssertEqual(last, 1.0);
     AVAudioPCMBuffer *buffer = [self decode:flac expecting:frames depth:kAppleLosslessFormatFlag_16BitSourceData];
@@ -427,10 +455,10 @@ static int32_t VibeEncodeSample(uint32_t frame, uint32_t channel, int bits) {
 // for 16-bit and 1.5 times as long.
 - (void)testTwentyFourBitSourceRoundTripsExactlyAsATwentyFourBitFLAC {
     const uint32_t frames = 4608 + 1;
-    for (NSString *name in @[@"s24.wav", @"s24.aif"]) {
+    for (NSString *name in @[@"s24.wav", @"sowt.aif"]) {
         NSURL *source = [self writeSourceNamed:name frames:frames channels:2 bits:24];
         NSError *error = nil;
-        NSURL *flac = [_converter encodeSource:source toURL:_outputURL progress:nil error:&error];
+        NSURL *flac = [self convert:source error:&error];
         XCTAssertNotNil(flac, @"%@: %@", name, error);
         AVAudioPCMBuffer *buffer = [self decode:flac expecting:frames depth:kAppleLosslessFormatFlag_24BitSourceData];
         for (uint32_t sample = 0; sample < buffer.frameLength * 2; sample++) {
@@ -444,7 +472,7 @@ static int32_t VibeEncodeSample(uint32_t frame, uint32_t channel, int bits) {
     }
 }
 
-// Float is the one lossy case: a 24-bit FLAC, every sample within one
+// Float becomes a 24-bit FLAC with every sample within one
 // 24-bit step of the source, +1.0 included, which the encoder wraps to -1.0
 // when fed Int32 buffers. (A FLAC shorter than one 4608-frame packet
 // cannot be reopened by CoreAudio's reader, whichever writer made it, so
@@ -453,7 +481,7 @@ static int32_t VibeEncodeSample(uint32_t frame, uint32_t channel, int bits) {
     const uint32_t frames = 4608 * 2 + 100;
     NSURL *source = [self writeSourceNamed:@"f32.wav" frames:frames channels:2 bits:32];
     NSError *error = nil;
-    NSURL *flac = [_converter encodeSource:source toURL:_outputURL progress:nil error:&error];
+    NSURL *flac = [self convert:source error:&error];
     XCTAssertNotNil(flac, @"%@", error);
     AVAudioPCMBuffer *buffer = [self decode:flac expecting:frames depth:kAppleLosslessFormatFlag_24BitSourceData];
     for (uint32_t frame = 0; frame < frames; frame++) {
@@ -467,29 +495,31 @@ static int32_t VibeEncodeSample(uint32_t frame, uint32_t channel, int bits) {
     }
 }
 
-// A PCM header that over-declares is clamped by the reader, so the source
-// that ends early is a compressed one: a FLAC cut off after its header
-// still declares its full length.
-- (void)testASourceThatEndsEarlyIsRefusedAndLeavesNoTemp {
-    NSURL *whole = [self writeSourceNamed:@"whole.wav" frames:4608 * 4 channels:2 bits:16];
-    NSError *error = nil;
-    NSURL *encoded = [_converter encodeSource:whole toURL:_outputURL progress:nil error:&error];
-    XCTAssertNotNil(encoded, @"%@", error);
-    NSData *bytes = [NSData dataWithContentsOfURL:encoded];
-    [NSFileManager.defaultManager removeItemAtURL:encoded error:nil];
-    NSURL *source = [_directory URLByAppendingPathComponent:@"short.flac"];
-    XCTAssertTrue([[bytes subdataWithRange:NSMakeRange(0, bytes.length / 2)] writeToURL:source atomically:YES]);
-    NSURL *flac = [_converter encodeSource:source toURL:_outputURL progress:nil error:&error];
-    XCTAssertNil(flac);
-    XCTAssertEqual(error.code, VibeConvertErrorEncodeFailed);
-    XCTAssertFalse([NSFileManager.defaultManager fileExistsAtPath:_outputURL.path]);
+- (void)testASourceThatEndsEarlyIsRefused {
+    NSURL *source = [self writeSourceNamed:@"short.wav" frames:4608 * 4 channels:2 bits:16];
+    Method method = class_getInstanceMethod(AudioFileHandle.class, @selector(readIntoBuffer:error:));
+    IMP replacement = imp_implementationWithBlock(^BOOL(AudioFileHandle *file, AVAudioPCMBuffer *buffer, NSError **error) {
+        buffer.frameLength = 0;
+        return YES;
+    });
+    IMP original = method_setImplementation(method, replacement);
+    @try {
+        NSError *error = nil;
+        XCTAssertNil([self convert:source error:&error]);
+        XCTAssertEqual(error.code, NSFileReadCorruptFileError);
+        XCTAssertEqualObjects([NSFileManager.defaultManager contentsOfDirectoryAtPath:_directory.path error:nil], (@[@"short.wav"]));
+    }
+    @finally {
+        method_setImplementation(method, original);
+        imp_removeBlock(replacement);
+    }
 }
 
 - (void)testASourceWithNoFramesIsNotConvertible {
     NSURL *source = [self writeSourceNamed:@"none.wav" frames:0 channels:2 bits:16];
     NSError *error = nil;
-    XCTAssertNil([_converter encodeSource:source toURL:_outputURL progress:nil error:&error]);
-    XCTAssertEqual(error.code, VibeConvertErrorNotConvertible);
+    XCTAssertNil([self convert:source error:&error]);
+    XCTAssertNotNil(error);
 }
 
 @end

@@ -7,8 +7,6 @@
 #import "AudioFileConverter+Sandbox.h"
 
 #import <AppKit/AppKit.h>
-#import <AVFAudio/AVFAudio.h>
-#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <stdatomic.h>
 
 #import "AudioTrack.h"
@@ -16,15 +14,10 @@
 #import "AppSettings.h"
 #import "AppSettings+Mac.h"
 #import "FLACConvertRules.h"
-#import "FLACTagCopier.h"
-#import "AudioFileHandle.h"
+#import "VibeFLACEncoder.h"
 #import "VibeStrings.h"
 
 NSString *const kVibeConvertErrorDomain = @"com.commonwealthrecordings.Vibe.convert";
-
-// Frames per read-write pass: about 0.7 seconds at 44.1kHz, enough to
-// amortize the per-buffer overhead against the encode.
-static const AVAudioFrameCount kConvertBufferFrames = 32768;
 
 // The encode's temp name in NSTemporaryDirectory(); the launch sweep matches
 // it to remove what a crash or a kill left behind.
@@ -75,7 +68,7 @@ static void VibeConverterPerformOnMain(dispatch_block_t block) {
 
 - (instancetype)init {
     self = [self initWithRestore:nil verify:nil trash:nil];
-    if (self) dispatch_async(_queue, ^{ [self sweepStaleTempFiles]; });
+    if (self) dispatch_async(_queue, ^{ [AudioFileConverter sweepStaleTempFilesIn:NSTemporaryDirectory()]; });
     return self;
 }
 
@@ -100,13 +93,20 @@ static void VibeConverterPerformOnMain(dispatch_block_t block) {
 
 // Converter queue. Every completed path removes its own temp; this catches
 // what a crash or a kill left behind.
-- (void)sweepStaleTempFiles {
++ (void)sweepStaleTempFilesIn:(NSString *)tmpDir {
     NSFileManager *fileManager = NSFileManager.defaultManager;
-    NSString *tmpDir = NSTemporaryDirectory();
     NSUInteger removed = 0;
     for (NSString *name in [fileManager contentsOfDirectoryAtPath:tmpDir error:nil]) {
-        if ([name hasPrefix:kConvertTempPrefix] && [name.pathExtension isEqualToString:@"flac"]
-                && [fileManager removeItemAtPath:[tmpDir stringByAppendingPathComponent:name] error:nil]) {
+        NSString *identifier;
+        if ([name hasPrefix:kConvertTempPrefix] && [name.pathExtension isEqualToString:@"flac"]) {
+            identifier = [name.stringByDeletingPathExtension substringFromIndex:kConvertTempPrefix.length];
+        } else if ([name hasPrefix:VibeFLACTemporaryPrefix]) {
+            identifier = [name substringFromIndex:VibeFLACTemporaryPrefix.length];
+        } else {
+            continue;
+        }
+        if (identifier.length == 36 && [[NSUUID alloc] initWithUUIDString:identifier] &&
+                [fileManager removeItemAtPath:[tmpDir stringByAppendingPathComponent:name] error:nil]) {
             removed++;
         }
     }
@@ -236,35 +236,16 @@ static void VibeConverterPerformOnMain(dispatch_block_t block) {
                                completion:completion];
             return;
         }
-        VibeUncompressedContainer sourceContainer =
-                VibeSniffUncompressedContainer(sourceURL.path);
-        if (sourceContainer == VibeUncompressedContainerUnknown) {
-            [self finishConversionWithURL:nil
-                                    error:[self errorWithCode:VibeConvertErrorNotConvertible
-                                                  description:@"The source is not a readable WAV or AIFF file."]
-                          tempURLToRemove:nil
-                               completion:completion];
-            return;
-        }
         NSError *error = nil;
         NSURL *tempURL = [NSURL fileURLWithPath:
                 [NSTemporaryDirectory() stringByAppendingPathComponent:
                         [NSString stringWithFormat:@"%@%@.flac", kConvertTempPrefix, NSUUID.UUID.UUIDString]]];
-        if (![self encodeSource:sourceURL toURL:tempURL progress:progress error:&error]) {
-            // encodeSource: removed its own temp on failure.
+        if (!VibeEncodePCMToFLAC(sourceURL, tempURL, ^BOOL{
+            return atomic_load(&self->_cancelRequested);
+        }, progress, &error)) {
             [self finishConversionWithURL:nil
                                     error:error
                           tempURLToRemove:nil
-                               completion:completion];
-            return;
-        }
-        // Metadata is part of conversion success. The copier revalidates the
-        // header against the preflight result before choosing its tag reader.
-        if (!VibeCopyTagsToFLAC(sourceURL.path, tempURL.path, sourceContainer)) {
-            [self finishConversionWithURL:nil
-                                    error:[self errorWithCode:VibeConvertErrorTagCopyFailed
-                                                  description:@"The audio converted, but its tags could not be copied safely."]
-                          tempURLToRemove:tempURL
                                completion:completion];
             return;
         }
@@ -386,140 +367,6 @@ static void VibeConverterPerformOnMain(dispatch_block_t block) {
         }
         [_cancelWaiters addObject:completion];
     }
-}
-
-#pragma mark - Encode
-
-// Encodes into the supplied temp URL. progress runs on the converter queue
-// at about one-percent steps, plus a final 1.0.
-- (nullable NSURL *)encodeSource:(NSURL *)sourceURL
-                           toURL:(NSURL *)tempURL
-                        progress:(void (^)(double fraction))progress
-                           error:(NSError **)error {
-    AudioFileHandle *source = [[AudioFileHandle alloc] initForReading:sourceURL error:error];
-    if (!source) {
-        return nil;
-    }
-    if (source.length <= 0) {
-        // Zero frames would skip the loop and "succeed", swapping a playable
-        // row for a FLAC nothing can play.
-        if (error) {
-            *error = [self errorWithCode:VibeConvertErrorNotConvertible description:@"That file contains no audio."];
-        }
-        return nil;
-    }
-
-    // The FLAC's declared source depth, the file format's flag: 16 bits for
-    // an integer source of at most 16, else 24. The
-    // encoder rounds the float32 read to it without dither, so integer
-    // sources up to 24 bits are exact. TRAP: fed Int32 buffers, the encoder
-    // wraps a positive full-scale sample to negative full scale.
-    const AudioStreamBasicDescription *asbd = source.fileFormat.streamDescription;
-    BOOL sixteen = !(asbd->mFormatFlags & kAudioFormatFlagIsFloat) && asbd->mBitsPerChannel <= 16;
-
-    AudioStreamBasicDescription flac = {0};
-    flac.mFormatID = kAudioFormatFLAC;
-    flac.mSampleRate = source.fileFormat.sampleRate;
-    flac.mChannelsPerFrame = source.fileFormat.channelCount;
-    flac.mFormatFlags = sixteen ? kAppleLosslessFormatFlag_16BitSourceData : kAppleLosslessFormatFlag_24BitSourceData;
-    AudioFileHandle *destination = [[AudioFileHandle alloc]
-            initForWriting:tempURL fileType:kAudioFileFLACType
-                fileFormat:[[AVAudioFormat alloc] initWithStreamDescription:&flac]
-          processingFormat:source.processingFormat error:error];
-    if (!destination) {
-        // The create can fail after making the file at tempURL.
-        [NSFileManager.defaultManager removeItemAtURL:tempURL error:nil];
-        return nil;
-    }
-
-    AVAudioPCMBuffer *buffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:source.processingFormat
-                                                            frameCapacity:kConvertBufferFrames];
-    if (!buffer) {
-        // initForWriting: already created the file at tempURL.
-        [NSFileManager.defaultManager removeItemAtURL:tempURL error:nil];
-        if (error) {
-            *error = [self errorWithCode:VibeConvertErrorNotConvertible
-                             description:@"Could not allocate an audio buffer for that format."];
-        }
-        return nil;
-    }
-    AVAudioFramePosition expectedFrameCount = source.length;
-    BOOL ok = YES;
-    double lastReported = 0;
-    // The strong local carries a step's error out of its pool; writing the
-    // autoreleasing out-param inside would leave it dangling after the drain.
-    NSError *streamError = nil;
-    while (source.framePosition < expectedFrameCount) {
-        // Drained per pass: an hour-long file runs thousands of passes before
-        // the queue block's own pool would.
-        @autoreleasepool {
-            if (atomic_load(&self->_cancelRequested)) {
-                LogInfo(@"Conversion of %@ cancelled at frame %lld of %lld",
-                        sourceURL.lastPathComponent,
-                        (long long)source.framePosition, (long long)expectedFrameCount);
-                streamError = [NSError errorWithDomain:NSCocoaErrorDomain
-                                                  code:NSUserCancelledError
-                                              userInfo:nil];
-                ok = NO;
-                break;
-            }
-            NSError *stepError = nil;
-            if (![source readIntoBuffer:buffer error:&stepError]) {
-                streamError = stepError;
-                ok = NO;
-                break;
-            }
-            if (buffer.frameLength == 0) {
-                if (source.framePosition < expectedFrameCount) {
-                    streamError = [self errorWithCode:VibeConvertErrorEncodeFailed
-                                          description:[NSString stringWithFormat:
-                            @"The source ended early at frame %lld of %lld.",
-                            (long long)source.framePosition, (long long)expectedFrameCount]];
-                    ok = NO;
-                }
-                break;
-            }
-            if (![destination writeFromBuffer:buffer error:&stepError]) {
-                streamError = stepError;
-                ok = NO;
-                break;
-            }
-            double fraction = (double)source.framePosition / (double)expectedFrameCount;
-            if (progress && fraction - lastReported >= 0.01) {
-                lastReported = fraction;
-                progress(fraction);
-            }
-        }
-    }
-    // Flushes the final partial FLAC packet; must precede the validation and
-    // TagLib's open, and its own failure fails the conversion.
-    if (ok && ![destination closeWithError:&streamError]) {
-        ok = NO;
-    }
-    if (!ok) {
-        if (error) {
-            *error = streamError;
-        }
-        [NSFileManager.defaultManager removeItemAtURL:tempURL error:nil];
-        return nil;
-    }
-
-    NSError *validationError = nil;
-    AudioFileHandle *encoded = [[AudioFileHandle alloc] initForReading:tempURL error:&validationError];
-    if (!encoded || encoded.length != expectedFrameCount) {
-        [NSFileManager.defaultManager removeItemAtURL:tempURL error:nil];
-        if (error) {
-            *error = validationError ?: [self errorWithCode:VibeConvertErrorEncodeFailed
-                                                 description:[NSString stringWithFormat:
-                    @"The encoded FLAC contains %lld of %lld expected frames.",
-                    (long long)encoded.length, (long long)expectedFrameCount]];
-        }
-        return nil;
-    }
-    if (progress) {
-        progress(1.0); // the last sub-percent span still gets its sweep
-    }
-    return tempURL;
 }
 
 #pragma mark - Errors

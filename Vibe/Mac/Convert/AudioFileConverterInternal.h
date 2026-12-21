@@ -60,18 +60,13 @@ typedef NSURL *_Nullable (^VibeSourceTrashResultingURLFilter)(
 - (instancetype)initWithRestore:(void (^_Nullable)(NSURL *, NSURL *, void (^)(BOOL, NSError * _Nullable)))restore
                          verify:(void (^_Nullable)(NSURL *, void (^)(BOOL, NSError * _Nullable)))verify
                           trash:(void (^_Nullable)(NSURL *, void (^)(VibeTrashOutcome, NSURL * _Nullable, NSError * _Nullable)))trash;
++ (void)sweepStaleTempFilesIn:(NSString *)tmpDir;
 // Accepted request state, shared by the public entry and cancellation tests.
 - (void)beginConversionDeletingOriginal:(BOOL)deleteOriginal;
 // The request terminus is shared by every encoder/placement outcome.
 - (void)settleConversionWithURL:(nullable NSURL *)url error:(nullable NSError *)error
                      completion:(void (^)(NSURL * _Nullable, NSError * _Nullable))completion;
 
-// Encodes into a caller-owned temp URL, removed on failure. Round-trip tests
-// put it inside their fixture directory.
-- (nullable NSURL *)encodeSource:(NSURL *)sourceURL
-                           toURL:(NSURL *)tempURL
-                        progress:(void (^_Nullable)(double fraction))progress
-                           error:(NSError **)error;
 - (NSError *)errorWithCode:(VibeConvertErrorCode)code description:(NSString *)description;
 @end
 

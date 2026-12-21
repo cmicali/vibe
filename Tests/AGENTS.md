@@ -45,7 +45,7 @@ Anything that needs the app running belongs in the `vibe-debug` skill's command 
 
 - `AudioFileMaterializationCoordinator`: a gated dataless probe, hand-completed provider operations, and a clock the test sets. Its tests are vibe-libs' (`files/FileLoading/AGENTS.md`). vibe-libs' `AudioFileHandleOpenTests` checks that the coordinator delivers the real handle, through the player's opener.
 - `NowPlayingController` (vibe-libs' `NowPlayingRulesTests`, and `AudioTrackTests` for the values the row pushes): an injected clock and OS sinks, with the real dirty checks and artwork construction.
-- `AudioFileConverter`: held file-operation callbacks and the real `NSUndoManager` for undo and redo. Its dormant TagLib functions are fail-loud decoys in `FLACDisposalRulesTests`. Its injected constructor skips the launch-time temp sweep.
+- `AudioFileConverter`: held file-operation callbacks and the real `NSUndoManager` for undo and redo. `VibeAudioTests` runs the converter tests against the shared encoder and TagLib. Its injected constructor skips the launch-time temp sweep.
 - `ArtworkDisplayController` (`AudioTrackTests`): the real single-render, latest-request scheduler with held renderer completions and a publication sink that keeps views and the Dock out.
 - vibe-libs' `OpenBurstCoalescerTests` (`system/AppOpening`) runs launch priority through the production launch method. `VibePlaylistFileSessionTests` round-trips the private session with temp files and isolated defaults.
 - `AudioDeviceManager`: injected enumeration and retry scheduling, with no HAL registration. Its tests are vibe-libs' (`audio/OutputDevices/AGENTS.md`).
