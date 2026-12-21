@@ -810,6 +810,7 @@ targets:
           - "**/*.md"
           - "BenchComponents/**"              # the component benchmarks, perf.py's tool
           - "AudioRender/**"                  # VibeAudioTests' suite
+          - "Mac/FLACDisposalRulesTests.m"    # VibeAudioTests uses the real encoder
           - "Playlist/AudioTrackTagTests.mm"  # VibeAudioTests': TagLib
           - "iOSSim/**"                       # VibeiOSTests' suite: UIKit, on a simulator
           - "iOSWidget/**"                    # VibeWidgetTests' suite: SwiftUI, on a simulator
@@ -821,11 +822,7 @@ targets:
       - path: vibe-libs/files/DiskCache/PINCache+VibeAudioCache.m
       - path: vibe-libs/files/DiskCache/VibeCacheStore.m   # the waveform cache's store
       - path: vibe-libs/waveform/WaveformLoading/VibeWaveformStore.mm
-      - path: vibe-libs/core/Common/NSURL+FileIdentity.m   # AudioFileConverter+Sandbox's same-file test
       - path: vibe-libs/waveform/WaveformLoading/AudioWaveformLoader+Debug.m   # the decode timings the loader records
-      - path: Vibe/Mac/Convert/AudioFileConverter.m
-      - path: Vibe/Mac/Convert/AudioFileConverter+Sandbox.m
-      - path: Vibe/Mac/Convert/AudioFileConverter+Disposal.m
       - path: vibe-libs/system/NowPlaying/NowPlayingController.m
       - path: Vibe/Mac/MainWindow/ArtworkDisplayController.m
       - path: vibe-libs/ui/Controls/Mac/CrossfadingImageView.m
@@ -1056,6 +1053,12 @@ targets:
       - path: vibe-libs/Tests/media/Metadata/AudioTrackMetadataFuzzTests.mm
       - path: Tests/Playlist/AudioTrackTagTests.mm   # the row over the real parse
       - path: vibe-libs/media/Metadata/AudioTrackMetadata.mm
+      - path: vibe-libs/media/Metadata/VibeFLACEncoder.mm
+      - path: Tests/Mac/FLACDisposalRulesTests.m
+      - path: vibe-libs/core/Common/NSURL+FileIdentity.m   # AudioFileConverter+Sandbox's same-file test
+      - path: Vibe/Mac/Convert/AudioFileConverter.m
+      - path: Vibe/Mac/Convert/AudioFileConverter+Sandbox.m
+      - path: Vibe/Mac/Convert/AudioFileConverter+Disposal.m
       - path: vibe-libs/media/Tags/TagLibAudioFile.mm
       - path: vibe-libs/media/Tags/NSString+CPPStrings.mm
       - path: vibe-libs/media/Tags/VibeTagFields.m

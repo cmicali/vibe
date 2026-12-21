@@ -2,11 +2,7 @@
 
 Convert > Convert to FLAC and the window body's right-click item re-encode the **current track** as FLAC beside it. This is the app's audio-file conversion path. Current-track-only is deliberate: a background row's conversion has no progress surface, and its swap has no playback state to preserve. The controller half, the playlist swap and undo UI settlement, is `Mac/MainWindow/Convert/AGENTS.md`.
 
-**The encoder is CoreAudio's** (`AudioFileHandle`'s writing side, an ExtAudioFile created as `kAudioFileFLACType`), so there is no new dependency. The app is sandboxed and ships in the App Store, so ffmpeg is not an option.
-
-`FLACConvertRules.h` holds the eligibility and naming rules. The tests also compile the converter itself, replacing only its file-operation boundaries and keeping TagLib out. Eligibility is WAV and AIFF only. The sniffed `metadata.fileType` decides once it exists, and the extension keeps the menu available before the scan reaches a freshly dropped row. Acceptance always sniffs the RIFF/FORM header on the converter queue.
-
-**The FLAC's declared source bit depth is the file format's flag** (`kAppleLosslessFormatFlag_16BitSourceData` or the 24-bit one). It is 16 for a non-float source of ≤16 bits and 24 otherwise. Otherwise a 16-bit recording is written as a bit-exact but larger 24-bit file that misdescribes itself. **The source is read once, as float32, and the encoder quantizes it to that depth.** Float32 holds every integer up to 24 bits exactly, and the encoder rounds to the nearest step without dither, so those sources round-trip bit for bit (`testSixteenBitSourceRoundTripsExactlyAsASixteenBitFLAC`, `testTwentyFourBitSourceRoundTripsExactlyAsATwentyFourBitFLAC`). The 24-bit test has a little-endian (sowt) AIFF-C twin. Only dr_wav reads it right (`VibeWAVDescription`, vibe-libs' `audio/Decode/AudioFileHandle+Stream.m`). Float and 32-bit integer sources are the lossy cases: rounded to 24 bits, within one step, and saturated at full scale. **TRAP: fed Int32 buffers, the encoder wraps a positive full-scale sample to negative full scale.** That hits the top 128 codes of a 32-bit integer, and a float's +1.0 and overs through Apple's Int32 read (`testFloatSourceBecomesATwentyFourBitFLACWithinAQuantum`).
+`FLACConvertRules.h` holds the eligibility and naming rules. Only WAV and AIFF are eligible. The menu uses the extension until the scan supplies `metadata.fileType`. The converter calls `VibeEncodePCMToFLAC` in vibe-libs’ `media/Metadata`. It accepts floating-point and wide PCM as well as 16-bit and 24-bit sources. It decodes A-law, µ-law, and ADPCM to 16-bit samples before encoding. `FLACEncodeRoundTripTests` exercises the converter through placement in `VibeAudioTests`.
 
 ## Getting the output past the sandbox
 
@@ -30,7 +26,7 @@ That rung also needs the flac extension declared in `CFBundleDocumentTypes` with
 
 ## Cancelling, Quit and the temp sweep
 
-`cancelConversionWithCompletion:` sets a flag the encode loop polls once per buffer. The temp is removed and the request completes with `NSUserCancelledError`, the same decision-not-failure a dismissed save panel reports, so the controller neither beeps nor logs. A conversion past its encode (copying tags, placing the file, or a save panel waiting) runs to its own completion, and the cancel parks until then. It has two callers:
+`cancelConversionWithCompletion:` sets a flag the encoder checks during encoding and verification. Cancellation removes the temp and returns `NSUserCancelledError`. The controller treats this like dismissing the save panel. Once placement starts, cancellation waits for placement to finish. Two callers can cancel.
 
 - `AppDelegate.applicationShouldTerminate:`. A Quit mid-encode answers `NSTerminateLater`, cancels, and replies from the converter's completion, so the temp file is gone before the process exits.
 - Convert > Cancel Conversion. It is the Convert to FLAC item itself, retitled and re-aimed at `MainPlayerController.cancelConversion:` by menu validation while `isConverting` (`Mac/Menu/AGENTS.md`). A click after the conversion settled reaches a no-op.
@@ -39,17 +35,15 @@ That rung also needs the flac extension declared in `CFBundleDocumentTypes` with
 
 Settlement detaches the request's cancel waiters **before** calling its completion, then delivers them. A completion may accept another conversion and add its own waiter, which the old request must never consume.
 
-A crash or kill can leave `vibe-convert-<uuid>.flac` in the container's tmp. `init` sweeps it on the converter queue, which the encode also runs on, so the sweep is done before the first conversion creates a temp.
+A crash can leave `vibe-convert-<uuid>.flac` or the encoder’s `.convert-<uuid>/` folder in the container’s tmp. At launch the converter sweeps both on its queue before the first conversion.
 
 ## Tags, progress and disposal
 
-`FLACTagCopier` copies TagLib's supported scalar properties to Vorbis comments and copies one picture. It prefers the front cover and otherwise keeps the first nonempty picture. Unsupported tag fields are omitted. It opens the header-sniffed container rather than trusting the extension or cached metadata. A failure is fatal to the conversion: the temp is removed and the original stays, so the Trash move can never turn a tag-copy failure into metadata loss.
-
-The encode must reach the source's declared frame count, and the finished FLAC must reopen with that count, before tags or placement. A zero-frame read before the declared end is truncation, not EOF. The temp is removed and the source is untouched.
+The shared encoder copies portable tags and embedded pictures. It verifies the audio, tags, and pictures before it publishes the temp file. A failure stops placement and leaves the original alone. See vibe-libs’ `media/Metadata/AGENTS.md`.
 
 Placement gets one final positive validation before success reaches the controller. It runs off main on the disposal queue (`playableFileAtURL:`): one `AudioFileHandle` open that decodes at least one frame. If the placed FLAC becomes unavailable in that gap, the source and playlist stay untouched. The placed path is kept and logged in full. A save-panel placement may have replaced a user file, so provenance is not authority to delete what is there now.
 
-`progressHandler` reports the encode on main at about one-percent steps, with the converting track. It drives the waveform's sweep (vibe-libs' `waveform/WaveformStyles/AGENTS.md`, The convert sweep).
+`progressHandler` reports progress for encoding and verification on main. It drives the waveform's sweep (vibe-libs' `waveform/WaveformStyles/AGENTS.md`, The convert sweep).
 
 `trashSourceIfEnabled:convertedTo:` acts on Convert > Move Original to Trash After Conversion (also Settings > Files), off by default and **snapshotted when the conversion is accepted**. It trashes rather than unlinks, so it is undoable. It refuses when the output resolves to the source. A failure is logged and otherwise ignored. Its completion carries a `VibeTrashOutcome` apart from the optional Trash URL: a move with no returned location is still moved. **Who calls it, and when, is the controller's**, since the player holds the source open until the swap.
 

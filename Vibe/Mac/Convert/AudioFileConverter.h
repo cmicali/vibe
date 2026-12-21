@@ -23,8 +23,6 @@ typedef NS_ENUM(NSInteger, VibeConvertErrorCode) {
     VibeConvertErrorNotConvertible,
     VibeConvertErrorDestinationExists,
     VibeConvertErrorRestoreFailed,
-    VibeConvertErrorEncodeFailed,
-    VibeConvertErrorTagCopyFailed,
     VibeConvertErrorTrashFailed,
     VibeConvertErrorReplacementUnavailable,
     VibeConvertErrorDestinationMatchesSource,
@@ -69,14 +67,9 @@ typedef NS_ENUM(NSInteger, VibeConvertErrorCode) {
           presentingWindow:(nullable NSWindow *)window
                 completion:(void (^)(NSURL *_Nullable outputURL, NSError *_Nullable error))completion;
 
-// Stops the running conversion at its next buffer: the temporary FLAC is
-// removed and the request completes with NSUserCancelledError, the same
-// decision-not-failure a dismissed save panel reports. A conversion already
-// past its encode — copying tags, placing the file, or waiting on the panel —
-// runs to its own completion instead. Main thread. completion runs on the
-// main thread once that request has completed, or asynchronously at once when
-// none is running; Quit parks its reply here so the temp file is gone before
-// the process exits.
+// The encoder checks for cancellation during encoding and verification.
+// Placement runs to completion. Quit waits for the request to settle and
+// remove its temp. The completion always runs asynchronously on main.
 - (void)cancelConversionWithCompletion:(nullable void (^)(void))completion;
 
 // The FLAC that would sit beside sourceURL; the conversion and the menu rule
