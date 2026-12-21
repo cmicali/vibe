@@ -263,7 +263,7 @@ static NSDictionary<NSString *, id> *VibeAudioPathOutputUnitFormat(NSArray<NSDic
 - (NSString *)audioPathTextForStage:(NSDictionary<NSString *, id> *)stage inPath:(NSArray<NSDictionary<NSString *, id> *> *)path {
     Formatters *formatters = Formatters.sharedInstance;
     NSString *name = stage[@"stage"];
-    NSString *layout = [stage[@"speakerLayout"] isEqual:@"surround51"] ? STR_SETTINGS_AUDIO_PATH_SURROUND : nil;
+    NSString *layout = [stage[@"speakerLayout"] isEqual:kVibeSpeakerLayoutSurround51] ? STR_SETTINGS_AUDIO_PATH_SURROUND : nil;
     BOOL present = [stage[@"present"] boolValue];
     NSString *rate = [formatters sampleRateString:[stage[@"sampleRate"] doubleValue]];
     NSDictionary *unitFormat = VibeAudioPathOutputUnitFormat(path);
