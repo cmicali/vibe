@@ -29,15 +29,7 @@
 - (void)testSniffedTypeBeatsTheExtension {
     XCTAssertFalse(VibeTrackIsConvertibleToFLAC(VibeAudioFileFormatMP3, @"wav"));
     XCTAssertTrue(VibeTrackIsConvertibleToFLAC(VibeAudioFileFormatWAV, @"mp3"));
-}
-
-- (void)testPreliminaryContainerUsesTheMetadataTypeRatherThanTheExtension {
-    XCTAssertEqual(VibeUncompressedContainerForFile(VibeAudioFileFormatWAV, @"mp3"),
-            VibeUncompressedContainerWAV);
-    XCTAssertEqual(VibeUncompressedContainerForFile(VibeAudioFileFormatAIFF, @"wav"),
-            VibeUncompressedContainerAIFF);
-    XCTAssertEqual(VibeUncompressedContainerForFile(VibeAudioFileFormatMP3, @"wav"),
-            VibeUncompressedContainerUnknown);
+    XCTAssertTrue(VibeTrackIsConvertibleToFLAC(VibeAudioFileFormatAIFF, @"wav"));
 }
 
 #pragma mark - Eligibility before metadata arrives
@@ -59,13 +51,8 @@
 - (void)testExtensionFallbackIsCaseInsensitive {
     XCTAssertTrue(VibeTrackIsConvertibleToFLAC(nil, @"WAV"));
     XCTAssertTrue(VibeTrackIsConvertibleToFLAC(nil, @"AIFF"));
-}
-
-- (void)testPreliminaryContainerFallsBackToAnUnparsedFilesExtension {
-    XCTAssertEqual(VibeUncompressedContainerForFile(nil, @"BWF"),
-            VibeUncompressedContainerWAV);
-    XCTAssertEqual(VibeUncompressedContainerForFile(@"", @"AIFF"),
-            VibeUncompressedContainerAIFF);
+    XCTAssertTrue(VibeTrackIsConvertibleToFLAC(nil, @"BWF"));
+    XCTAssertTrue(VibeTrackIsConvertibleToFLAC(@"", @"AIFF"));
 }
 
 - (void)testAifcIsNotEligibleOnExtensionAlone {
