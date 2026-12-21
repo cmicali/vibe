@@ -215,7 +215,12 @@
                                  exclusiveOutput:settings.exclusiveOutput
                                         enableFX:settings.audioFXEnabled allowAnyDevice:settings.allowBitPerfectOnAnyDevice];
         }
-        [self updateFXIndicators];
+        if (settings.audioFXAllowed) {
+            [self updateFXIndicators];
+        }
+        else {
+            [self turnOffFX];
+        }
         [MainMenuBuilder applyFXMenuVisibility];
     }
 }

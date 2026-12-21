@@ -12,6 +12,7 @@
 #import "ShellTestFakes.h"
 #import "PlaylistRowTestSupport.h"
 #import "AppSettings.h"
+#import "AudioFX.h"
 #import "AppSettings+Mac.h"
 #import "Formatters.h"
 #import "MainPlayerController+NowPlaying.h"
@@ -546,6 +547,34 @@ static CGFloat BackdropRadius(NSView *backdrop) {
     XCTAssertEqual(window.contentView.layer.cornerRadius, 11);
     XCTAssertEqual(BackdropRadius(controller.windowBackdropView), 11);
     XCTAssertEqual(controller.windowBackgroundOverlayView.layer.cornerRadius, 11);
+}
+
+#pragma mark - Effects
+
+// Surround and bit-perfect output turn the effects off, and going back to
+// stereo does not bring them back.
+- (void)testAnOutputWithoutEffectsTurnsThemOffForGood {
+    AppSettings *settings = AppSettings.sharedInstance;
+    BOOL enabled = settings.audioFXEnabled;
+    settings.audioFXEnabled = YES;
+    [self addTeardownBlock:^{
+        settings.stereoToolsUnavailable = NO;
+        settings.audioFXEnabled = enabled;
+    }];
+    AudioFX *fx = [[AudioFX alloc] initWithQueue:dispatch_queue_create("test.fx", DISPATCH_QUEUE_SERIAL)
+                                       scheduler:^(NSTimeInterval seconds, dispatch_block_t block) {}
+                               afterRenderLeaves:^(dispatch_block_t work) { work(); }];
+    _player.fx = fx;
+    NSArray<NSString *> *states = @[@"lowKillActive", @"lowKillBoostActive", @"reverbSendActive",
+                                    @"delaySendActive", @"shortDelaySendActive"];
+    for (NSString *state in states) [_controller setValue:@YES forKey:state];
+    [_controller applySettingsLiveEffects:VibeSettingsLiveEffectFXControls updatingOutputModes:NO];
+    for (NSString *state in states) XCTAssertEqualObjects([_controller valueForKey:state], @YES, @"%@, still stereo", state);
+    for (NSNumber *surround in @[@YES, @NO]) {
+        settings.stereoToolsUnavailable = surround.boolValue;
+        [_controller applySettingsLiveEffects:VibeSettingsLiveEffectFXControls updatingOutputModes:NO];
+        for (NSString *state in states) XCTAssertEqualObjects([_controller valueForKey:state], @NO, @"%@", state);
+    }
 }
 
 @end

@@ -18,6 +18,7 @@
 #import "AudioTrack.h"
 #import "PlaylistController.h"
 #import "TrackDisplayController.h"
+#import "TransportKeyMonitor.h"
 #import "TransportMath.h"
 #import "DrawnControls.h"
 #import "MainPlayerContentView.h"
@@ -158,6 +159,16 @@
 
 - (void)setShortDelaySendActive:(BOOL)active {
     self.audioPlayer.fx.shortDelaySendEnabled = active;
+    [self updateFXIndicators];
+}
+
+- (void)turnOffFX {
+    [_keyMonitor forgetHeldEffectKeys];
+    AudioFX *fx = self.audioPlayer.fx;
+    fx.lowKillEnabled = NO; // clears the boost too
+    fx.reverbSendEnabled = NO;
+    fx.delaySendEnabled = NO;
+    fx.shortDelaySendEnabled = NO;
     [self updateFXIndicators];
 }
 

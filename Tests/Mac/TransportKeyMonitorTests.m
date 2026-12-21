@@ -167,6 +167,24 @@ static const NSEventModifierFlags kCmd = NSEventModifierFlagCommand;
     }
 }
 
+// An output change turned the effects off mid-hold (turnOffFX).
+- (void)testAForgottenHoldReleasesToOff {
+    BOOL enabled = AppSettings.sharedInstance.audioFXEnabled;
+    AppSettings.sharedInstance.audioFXEnabled = YES;
+    self.hasFXGraph = YES;
+    TransportKeyMonitor *monitor = [[TransportKeyMonitor alloc] initWithController:(id)self];
+    @try {
+        self.reverbSendActive = YES;
+        [monitor handleKeyEvent:[self down:kKeyE] inWindow:self.window];
+        [monitor forgetHeldEffectKeys];
+        XCTAssertNil([monitor handleKeyEvent:[self key:kKeyE characters:@"e" type:NSEventTypeKeyUp time:11
+                repeat:NO modifiers:0] inWindow:self.window], @"the release is still the monitor's");
+        XCTAssertFalse(self.reverbSendActive);
+    } @finally {
+        AppSettings.sharedInstance.audioFXEnabled = enabled;
+    }
+}
+
 - (void)testDisabledEffectKeysPassThroughWithoutLatching {
     BOOL enabled = AppSettings.sharedInstance.audioFXEnabled;
     TransportKeyMonitor *monitor = [[TransportKeyMonitor alloc] initWithController:(id)self];

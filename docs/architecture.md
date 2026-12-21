@@ -217,7 +217,7 @@ Read `vibe-libs/audio/Decode/AGENTS.md` ("The decoders", "Reading a file still d
 A voice is one file being rendered. `AudioVoiceBus` has eight slots. Each slot holds a ring buffer of at least one second. The work is split across three files and three kinds of thread.
 
 - **The queue side** (`AudioVoiceBus.m`) runs on the player queue. It starts and kills voices, sets their gain ramps, and hands the next file to a voice for a gapless change. The player's drain (`drainVoiceBusOnQueue`, in `AudioPlayer+Pipeline.m`) collects each voice's events: it went live, it crossed into the next file, or it ended.
-- **The decoder side** (`AudioVoiceBus+Decoder.m`) runs on a pool of eight serial decode queues. It reads the file through its handle and fills the voice's ring in turns of 4096 frames. It converts every file to the bus format: float32 with up to two channels at the output's rate. A channel difference is mixed down first. A rate difference goes through `VibeResampler` (`vibe-libs/audio/DSP/AudioResampler.mm`). It runs r8brain-free-src.
+- **The decoder side** (`AudioVoiceBus+Decoder.m`) runs on a pool of eight serial decode queues. It reads the file through its handle and fills the voice's ring in turns of 4096 frames. It converts every file to the bus format: float32 at the output's rate, in stereo, or in 5.1 on a Mac output with that speaker layout. A file with more channels than the bus is mixed down before it is resampled. One with fewer is resampled first. A rate difference goes through `VibeResampler` (`vibe-libs/audio/DSP/AudioResampler.mm`). It runs r8brain-free-src.
 - **The audio thread** (`AudioVoiceBusRender.m`) runs `VibeVoiceBusRender`. It mixes every live voice into the output buffers at its per-frame gain. It is plain C under `CA_REALTIME_API`. A lock, an allocation, or an Objective-C message there is a build error.
 
 Crossfades, the declick, pauses, and seeks are all gain ramps on voices. A seek starts a new voice at the target and fades the old one out beside it.
@@ -230,7 +230,7 @@ Read `vibe-libs/audio/Player/AGENTS.md` ("The voice bus", "Threading", and "Cros
 
 1. The voice bus, through `VibeVoiceBusRender`.
 2. The varispeed on macOS (`VibeVarispeedRender`, `vibe-libs/audio/DSP/AudioVarispeed.m`). At zero pitch it passes samples through and records history for a later pitch change.
-3. The hosted FX chain (`VibeFXChainRender`, `vibe-libs/audio/FX/AudioFX.m`). Released effects pass samples through once their tails finish.
+3. The hosted FX chain, only on a stereo bus (`VibeFXChainRender`, `vibe-libs/audio/FX/AudioFX.m`). Released effects pass samples through once their tails finish.
 4. The meter, while the equalizer bars want levels or the beta signal probe is capturing (`VibeLevelMeterRender`, `vibe-libs/audio/Meter/AudioLevelMeter.m`).
 5. The volume, skipped once settled at full volume. Debug silent mode forces zero output here.
 

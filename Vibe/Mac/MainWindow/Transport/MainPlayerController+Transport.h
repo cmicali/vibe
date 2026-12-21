@@ -48,6 +48,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setDelaySendActive:(BOOL)active;
 - (BOOL)shortDelaySendActive;
 - (void)setShortDelaySendActive:(BOOL)active;
+// An output change turns the effects off, and they stay off.
+- (void)turnOffFX;
 
 // The five setters and updateUI call it, so no caller has to remember.
 - (void)updateFXIndicators;

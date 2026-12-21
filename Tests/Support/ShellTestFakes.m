@@ -13,8 +13,10 @@
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wincomplete-implementation"
-// PlaylistController's row menu is the one part of MainMenuBuilder it uses.
+// PlaylistController's row menu, and the FX menu the live effects hide.
 @implementation MainMenuBuilder
++ (void)applyFXMenuVisibility {
+}
 + (NSMenuItem *)symbolItemWithTitle:(NSString *)title
                          symbolName:(NSString *)symbolName
                              action:(SEL)action
@@ -117,10 +119,6 @@ static NSString *NameOf(AudioTrack *_Nullable track) {
 
 - (float)pitch {
     return 0;
-}
-
-- (AudioFX *)fx {
-    return nil;
 }
 
 - (void)noteDisplayedPosition:(NSTimeInterval)position forTrack:(AudioTrack *)track {
