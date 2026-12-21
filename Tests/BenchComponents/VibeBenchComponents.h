@@ -25,7 +25,6 @@
 #define VIBE_BENCH_COMPONENTS_ANALYSIS_PROVIDER 1         // the loader asks a provider (1.10 on); settings before
 #define VIBE_BENCH_COMPONENTS_ANALYSIS_VALUE 1            // the loader takes the provider's answer as a value
 #define VIBE_BENCH_COMPONENTS_METADATA_DISPLAY_ART 1      // metadataWithURL:displayArtData:
-#define VIBE_BENCH_COMPONENTS_LEVELS_WIDTH 1              // the meter reads up to eight channels, one lane each
 #define VIBE_BENCH_COMPONENTS_LEVELS_SUMMARIZE 1          // the meter summarizes apart from consuming (1.14 on)
 #define VIBE_BENCH_COMPONENTS_WAVEFORM_BANDS 1            // a waveform can hold the three bands' energies
 #define VIBE_BENCH_COMPONENTS_WAVEFORM_SUMMARY 1          // the waveform is wavecore's summary, not 8,192 chunks

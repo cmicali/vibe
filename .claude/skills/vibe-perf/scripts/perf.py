@@ -108,7 +108,6 @@ def features(src):
         'VIBE_BENCH_COMPONENTS_ANALYSIS_PROVIDER': loader is not None and 'analysisProvider' in loader.read_text(),
         'VIBE_BENCH_COMPONENTS_ANALYSIS_VALUE': loader is not None and 'VibeWaveformAnalysis analysis;' in loader.read_text(),
         'VIBE_BENCH_COMPONENTS_METADATA_DISPLAY_ART': any('displayArtData' in h.read_text() for h in metadata),
-        'VIBE_BENCH_COMPONENTS_LEVELS_WIDTH': levels is not None and 'VibeAudioLevelAnalyzerCreateForChannels' in levels.read_text(),
         'VIBE_BENCH_COMPONENTS_LEVELS_SUMMARIZE': levels is not None and 'VibeAudioLevelAnalyzerSummarize' in levels.read_text(),
         'VIBE_BENCH_COMPONENTS_WAVEFORM_BANDS': summary is not None or
             (waveform is not None and 'AudioWaveformBandSplit' in waveform.read_text()),
