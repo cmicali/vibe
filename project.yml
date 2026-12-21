@@ -1056,6 +1056,7 @@ targets:
       - path: vibe-libs/Tests/media/Metadata/AudioTrackMetadataFuzzTests.mm
       - path: Tests/Playlist/AudioTrackTagTests.mm   # the row over the real parse
       - path: vibe-libs/media/Metadata/AudioTrackMetadata.mm
+      - path: vibe-libs/media/Metadata/VibeFLACEncoder.mm
       - path: vibe-libs/media/Tags/TagLibAudioFile.mm
       - path: vibe-libs/media/Tags/NSString+CPPStrings.mm
       - path: vibe-libs/media/Tags/VibeTagFields.m
