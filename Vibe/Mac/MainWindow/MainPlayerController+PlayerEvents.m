@@ -9,8 +9,6 @@
 #import "MainPlayerController+Playlist.h"
 
 #import "AppDelegate.h"
-#import "AudioPlayer+BitPerfect.h"
-#import "MainMenuBuilder.h"
 #import "AppSettings.h"
 #import "AppSettings+Mac.h"
 #import "MainPlayerController+Settings.h"
@@ -355,17 +353,16 @@ carriedModesFromUID:(NSString *)carriedModesUID {
 // redraw from. The player publishes on its own queue, so a read right after a
 // setter sees the previous report.
 - (void)audioPlayerDidChangeBitPerfectReport:(AudioPlayer *)audioPlayer {
-    SettingsWindowController *window = [(AppDelegate *)NSApp.delegate settingsWindowController];
-    AppSettings *settings = AppSettings.sharedInstance;
-    BOOL unavailable = audioPlayer.bitPerfectReport.stereoToolsUnavailable;
-    if (settings.stereoToolsUnavailable != unavailable) {
-        settings.stereoToolsUnavailable = unavailable;
-        [self applySettingsLiveEffects:VibeSettingsLiveEffectFXControls updatingOutputModes:NO];
-        [window refreshSelectedPane];
-    } else {
-        [self updateFXIndicators];
-    }
-    [window.audioPane refreshBitPerfectRows];
+    [self updateFXIndicators];
+    [[(AppDelegate *)NSApp.delegate settingsWindowController].audioPane refreshBitPerfectRows];
+}
+
+// AppSettings.audioFXAllowed is the one FX gate, read where there is no
+// player, so the live route is copied there on each change.
+- (void)audioPlayerDidChangeStereoToolsUnavailable:(AudioPlayer *)audioPlayer {
+    AppSettings.sharedInstance.stereoToolsUnavailable = audioPlayer.stereoToolsUnavailable;
+    [self applySettingsLiveEffects:VibeSettingsLiveEffectFXControls updatingOutputModes:NO];
+    [[(AppDelegate *)NSApp.delegate settingsWindowController] refreshSelectedPane];
 }
 
 - (void)audioPlayer:(AudioPlayer *)audioPlayer didFinishSeeking:(AudioTrack *)track {
