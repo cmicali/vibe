@@ -273,7 +273,7 @@ static NSDictionary<NSString *, id> *VibeAudioPathOutputUnitFormat(NSArray<NSDic
         NSUInteger bits = [stage[@"bitsPerChannel"] unsignedIntegerValue];
         BOOL isFloat = [stage[@"float"] boolValue];
         return VibeAudioPathRow(stage[@"codec"], rate, bits || isFloat ? VibeAudioPathDepth(bits, isFloat) : nil,
-                                VibeAudioPathChannelCount([stage[@"channels"] unsignedIntegerValue]), nil, nil);
+                                stage[@"speakerLayout"] ?: VibeAudioPathChannelCount([stage[@"channels"] unsignedIntegerValue]), nil, nil);
     }
     if ([name isEqualToString:@"decode"]) {
         if (!present) return STR_SETTINGS_AUDIO_PATH_NONE;
@@ -343,7 +343,7 @@ static NSDictionary<NSString *, id> *VibeAudioPathOutputUnitFormat(NSArray<NSDic
         if ([stage[@"exclusive"] boolValue]) [status addObject:STR_SETTINGS_AUDIO_PATH_HOG];
         return VibeAudioPathRow(stage[@"name"], [formatters sampleRateString:[stage[@"nominalSampleRate"] doubleValue]],
                                 bits ? VibeAudioPathDepth(bits, [stage[@"physicalFloat"] boolValue]) : nil,
-                                channels ? VibeAudioPathChannelCount(channels) : nil, VibeAudioPathJoin(status), stage[@"latencySeconds"]);
+                                stage[@"speakerLayout"] ?: (channels ? VibeAudioPathChannelCount(channels) : nil), VibeAudioPathJoin(status), stage[@"latencySeconds"]);
     }
     return @"";
 }
