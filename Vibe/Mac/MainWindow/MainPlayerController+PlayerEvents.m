@@ -360,10 +360,11 @@ carriedModesFromUID:(NSString *)carriedModesUID {
     BOOL unavailable = audioPlayer.bitPerfectReport.stereoToolsUnavailable;
     if (settings.stereoToolsUnavailable != unavailable) {
         settings.stereoToolsUnavailable = unavailable;
-        [MainMenuBuilder applyFXMenuVisibility];
+        [self applySettingsLiveEffects:VibeSettingsLiveEffectFXControls updatingOutputModes:NO];
         [window refreshSelectedPane];
+    } else {
+        [self updateFXIndicators];
     }
-    [self updateFXIndicators];
     [window.audioPane refreshBitPerfectRows];
 }
 

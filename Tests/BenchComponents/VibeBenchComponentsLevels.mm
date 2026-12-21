@@ -14,15 +14,11 @@ extern "C" {
 }
 
 static void VibeBenchComponentsRegisterLevels(void) {
-#if VIBE_BENCH_COMPONENTS_LEVELS_SURROUND
+#if VIBE_BENCH_COMPONENTS_LEVELS_WIDTH
     VibeBenchComponentsAdd("levels", "stereo-on-surround", "audio s",
             VibeBenchComponentsPCMPrepare(@"flac-24-96", 48000), []() {
         VibeBenchComponentsPCM *pcm = VibeBenchComponentsDecoded(@"flac-24-96");
-#if VIBE_BENCH_COMPONENTS_LEVELS_WIDTH
         auto *analyzer = VibeAudioLevelAnalyzerCreateForChannels(48000, kLevelDefaultNormalizationMode, 6);
-#else
-        auto *analyzer = VibeAudioLevelAnalyzerCreate(48000, kLevelDefaultNormalizationMode);
-#endif
         VibeBenchComponentsRequire(analyzer != nullptr, "level analyzer creation failed");
         float silent[512] = {}, levels[kLevelBandCount];
         for (NSUInteger at = 0; at + 512 <= pcm->frames; at += 512) {
