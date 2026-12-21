@@ -584,8 +584,11 @@ const size_t kVibeUIUpdateHzCapPresetCount =
     [[NSUserDefaults standardUserDefaults] setBool:show forKey:SETTING_SHOW_VOLUME_LABELS];
 }
 
+- (BOOL)stereoToolsUnavailable { return _stereoToolsUnavailable; }
+- (void)setStereoToolsUnavailable:(BOOL)unavailable { _stereoToolsUnavailable = unavailable; }
+
 - (BOOL)audioFXAllowed {
-    return self.audioFXEnabled && !self.bitPerfectOutput;
+    return self.audioFXEnabled && !self.bitPerfectOutput && !self.stereoToolsUnavailable;
 }
 
 - (BOOL)pitchControlAllowed {

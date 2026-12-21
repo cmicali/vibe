@@ -164,7 +164,7 @@
 // The live flags, not the caller's intent: AudioFX couples them (clearing
 // lowKillEnabled clears lowKillBoostActive).
 - (void)updateFXIndicators {
-    AudioFX *fx = self.audioPlayer.fx;
+    AudioFX *fx = AppSettings.sharedInstance.audioFXAllowed ? self.audioPlayer.fx : nil;
     VibeBitPerfectReport report = self.audioPlayer.bitPerfectReport;
     NSInteger bitPerfect = 0;
     if (report.enabled) {

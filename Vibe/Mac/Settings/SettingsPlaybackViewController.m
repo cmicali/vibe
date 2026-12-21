@@ -97,10 +97,11 @@ static NSString *const kOnEndPause = @"pause";
     // The refresh caller checks layout changes after these captions settle.
     BOOL bitPerfect = AppSettings.sharedInstance.bitPerfectOutput;
     [SettingsRowView setControl:_crossfadeSlider enabled:!bitPerfect];
-    [SettingsRowView setControl:_enableFXSwitch enabled:!bitPerfect];
+    BOOL surround = AppSettings.sharedInstance.stereoToolsUnavailable;
+    [SettingsRowView setControl:_enableFXSwitch enabled:!bitPerfect && !surround];
     NSString *reason = bitPerfect ? STR_SETTINGS_OFF_WHILE_BIT_PERFECT : nil;
     [_crossfadeRow setCaption:reason];
-    [_enableFXRow setCaption:STR_SETTINGS_ENABLE_FX_CAPTION detail:reason];
+    [_enableFXRow setCaption:STR_SETTINGS_ENABLE_FX_CAPTION detail:surround ? STR_SETTINGS_FX_STEREO_ONLY : reason];
     _detectBPMSwitch.state = AppSettings.sharedInstance.analyzeBPM ? NSControlStateValueOn : NSControlStateValueOff;
     _detectKeySwitch.state = AppSettings.sharedInstance.analyzeKey ? NSControlStateValueOn : NSControlStateValueOff;
 }

@@ -44641,6 +44641,18 @@
       },
       "extractionState": "manual"
     },
+    "settings.advanced.audio_path.surround_51": {
+      "comment": "Audio path, five speakers and a subwoofer.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5.1"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
     "settings.advanced.audio_path.voices": {
       "comment": "Settings, Advanced pane, Audio group: how many files the bus is mixing at once — more than one while a track fades into the next. %@ is the already-formatted count.",
       "localizations": {
@@ -108992,6 +109004,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "音效"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "settings.playback.fx_stereo_only": {
+      "comment": "Playback settings, when the device uses a surround layout.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio effects require stereo output"
           }
         }
       },

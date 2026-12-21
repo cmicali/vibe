@@ -14,6 +14,25 @@ extern "C" {
 }
 
 static void VibeBenchComponentsRegisterLevels(void) {
+#if VIBE_BENCH_COMPONENTS_LEVELS_SURROUND
+    VibeBenchComponentsAdd("levels", "stereo-on-surround", "audio s",
+            VibeBenchComponentsPCMPrepare(@"flac-24-96", 48000), []() {
+        VibeBenchComponentsPCM *pcm = VibeBenchComponentsDecoded(@"flac-24-96");
+#if VIBE_BENCH_COMPONENTS_LEVELS_WIDTH
+        auto *analyzer = VibeAudioLevelAnalyzerCreateForChannels(48000, kLevelDefaultNormalizationMode, 6);
+#else
+        auto *analyzer = VibeAudioLevelAnalyzerCreate(48000, kLevelDefaultNormalizationMode);
+#endif
+        VibeBenchComponentsRequire(analyzer != nullptr, "level analyzer creation failed");
+        float silent[512] = {}, levels[kLevelBandCount];
+        for (NSUInteger at = 0; at + 512 <= pcm->frames; at += 512) {
+            float *channels[] = {pcm->left.data() + at, pcm->right.data() + at, silent, silent, silent, silent};
+            VibeAudioLevelAnalyzerConsume(analyzer, channels, 6, 512);
+            VibeAudioLevelAnalyzerSummarize(analyzer, levels);
+        }
+        VibeAudioLevelAnalyzerDestroy(analyzer);
+    });
+#endif
     // Summarize every 512-frame block for a fixed workload across versions.
     // The production meter summarizes at its publication interval.
     for (double rate : {48000.0, 96000.0}) {

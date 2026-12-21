@@ -199,6 +199,12 @@
     XCTAssertFalse(settings.bitPerfectOutput);
     XCTAssertFalse(settings.exclusiveOutput);
     XCTAssertTrue(settings.audioFXAllowed);
+    settings.stereoToolsUnavailable = YES;
+    XCTAssertFalse(settings.audioFXAllowed);
+    XCTAssertTrue(settings.audioFXEnabled);
+    XCTAssertTrue(settings.pitchControlAllowed);
+    settings.stereoToolsUnavailable = NO;
+    XCTAssertTrue(settings.audioFXAllowed);
     settings.audioOutputDeviceUID = @"speakers";
     XCTAssertFalse(settings.bitPerfectOutput);
     XCTAssertTrue([settings bitPerfectOutputForDeviceUID:@"dac"]);

@@ -77,6 +77,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 // The macOS half's ivars, which its category cannot declare.
 @interface AppSettings () {
+    BOOL _stereoToolsUnavailable; // The live output, never saved.
     NSArray<NSDictionary *> *_storedUserThemesCache;
     AppTheme   *_currentTheme;
     // Theme undo history, with the last changed keys for coalescing.

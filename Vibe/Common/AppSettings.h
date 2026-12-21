@@ -145,7 +145,7 @@ void VibeNotifyDisplaySettingsChanged(void);
 // whether the DJ FX segment is in the render. The store never applies it:
 // the mac writer requests its live effect, the iOS writer calls
 // PlaybackController.applyFXSetting. On the mac audioFXAllowed
-// (Mac/AppSettings+Mac.h) folds in bit-perfect output, which outranks this.
+// (Mac/AppSettings+Mac.h) also checks bit-perfect output and the speaker layout.
 - (BOOL)audioFXEnabled;
 - (void)setAudioFXEnabled:(BOOL)enabled;
 
