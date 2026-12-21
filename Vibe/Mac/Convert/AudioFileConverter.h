@@ -23,7 +23,7 @@ typedef NS_ENUM(NSInteger, VibeConvertErrorCode) {
     VibeConvertErrorNotConvertible,
     VibeConvertErrorDestinationExists,
     VibeConvertErrorRestoreFailed,
-    VibeConvertErrorTrashFailed = 7,
+    VibeConvertErrorTrashFailed,
     VibeConvertErrorReplacementUnavailable,
     VibeConvertErrorDestinationMatchesSource,
 };
