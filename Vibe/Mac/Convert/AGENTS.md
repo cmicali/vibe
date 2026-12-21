@@ -2,7 +2,7 @@
 
 Convert > Convert to FLAC and the window body's right-click item re-encode the **current track** as FLAC beside it. This is the app's audio-file conversion path. Current-track-only is deliberate: a background row's conversion has no progress surface, and its swap has no playback state to preserve. The controller half, the playlist swap and undo UI settlement, is `Mac/MainWindow/Convert/AGENTS.md`.
 
-`FLACConvertRules.h` holds the eligibility and naming rules. Only WAV and AIFF are eligible. The menu uses the extension until the scan supplies `metadata.fileType`. The converter calls `VibeEncodePCMToFLAC` in vibe-libs’ `media/Metadata`. It accepts floating-point and wide PCM as well as 16-bit and 24-bit sources. It refuses A-law, µ-law, and ADPCM WAVs, which the old encoder converted. Such a file still shows the menu item, and its conversion fails with `kAudioFileUnsupportedDataFormatError`. `FLACEncodeRoundTripTests` exercises the converter through placement in `VibeAudioTests`.
+`FLACConvertRules.h` holds the eligibility and naming rules. Only WAV and AIFF are eligible. The menu uses the extension until the scan supplies `metadata.fileType`. The converter calls `VibeEncodePCMToFLAC` in vibe-libs’ `media/Metadata`. It accepts floating-point and wide PCM as well as 16-bit and 24-bit sources. It decodes A-law, µ-law, and ADPCM to 16-bit samples before encoding. `FLACEncodeRoundTripTests` exercises the converter through placement in `VibeAudioTests`.
 
 ## Getting the output past the sandbox
 
