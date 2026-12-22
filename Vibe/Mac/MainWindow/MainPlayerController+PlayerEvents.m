@@ -358,11 +358,10 @@ carriedModesFromUID:(NSString *)carriedModesUID {
 }
 
 // AppSettings.audioFXAllowed is the one FX gate, read where there is no
-// player, so the live route is copied there on each change. The effects go off
-// here, not only while they are disallowed: a quick return to stereo can
-// arrive first.
+// player, so the live route is copied there on each change. The effects keep
+// their state through a surround song, and the player plays them again on the
+// next stereo one.
 - (void)audioPlayerDidChangeStereoToolsUnavailable:(AudioPlayer *)audioPlayer {
-    [self turnOffFX];
     AppSettings.sharedInstance.stereoToolsUnavailable = audioPlayer.stereoToolsUnavailable;
     [self applySettingsLiveEffects:VibeSettingsLiveEffectFXControls updatingOutputModes:NO];
     [[(AppDelegate *)NSApp.delegate settingsWindowController] refreshSelectedPane];

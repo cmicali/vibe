@@ -552,9 +552,9 @@ static CGFloat BackdropRadius(NSView *backdrop) {
 
 #pragma mark - Effects
 
-// Every output change turns the effects off, and going back to stereo does not
-// bring them back. Each goes the way the player or Settings reports it.
-- (void)testAnOutputChangeTurnsTheEffectsOffForGood {
+// A surround song holds the effects, and the next stereo song has them back.
+// Every other output change turns them off for good. Each goes the way the player or Settings reports it.
+- (void)testASurroundSongHoldsTheEffectsAndAnOutputChangeTurnsThemOff {
     AppSettings *settings = AppSettings.sharedInstance;
     BOOL enabled = settings.audioFXEnabled;
     NSString *uid = settings.audioOutputDeviceUID;
@@ -590,17 +590,19 @@ static CGFloat BackdropRadius(NSView *backdrop) {
     expect(@YES, @"nothing changed");
 
     for (NSNumber *surround in @[@YES, @NO]) {
-        turnOn();
         player.stereoToolsUnavailable = surround.boolValue;
         [controller audioPlayerDidChangeStereoToolsUnavailable:sender];
-        expect(@NO, surround.boolValue ? @"to 5.1" : @"back to stereo");
+        expect(@YES, surround.boolValue ? @"a surround song" : @"a stereo song after it");
         XCTAssertEqual(settings.audioFXAllowed, !surround.boolValue);
     }
 
-    // A quick bounce through 5.1 can end with the player already in stereo.
-    turnOn();
+    // The output can still change during the surround song.
+    player.stereoToolsUnavailable = YES;
     [controller audioPlayerDidChangeStereoToolsUnavailable:sender];
-    expect(@NO, @"5.1 and back before the report");
+    [controller audioPlayerDidChangeListeningSampleRate:sender];
+    player.stereoToolsUnavailable = NO;
+    [controller audioPlayerDidChangeStereoToolsUnavailable:sender];
+    expect(@NO, @"a new sample rate during a surround song");
 
     turnOn();
     [controller audioPlayerDidChangeListeningSampleRate:sender];

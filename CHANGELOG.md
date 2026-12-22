@@ -10,7 +10,7 @@
 * Fixed a cloud file's tags and waveform showing an older version after it downloads
 * mac: Added a Tempo menu to the playlist's right-click menu and the BPM readout, to pick half-time, double-time, or another detected tempo
 * mac: Added 5.1 surround playback on outputs with a 5.1 speaker layout
-* mac: Changed effects to turn off when the output's sample rate or speakers change
+* mac: Changed effects to turn off when the output's sample rate changes
 * mac: Changed a theme's Symbol artwork to draw the app icon's waveform
 * mac: Improved how quickly a folder starts playing when you open it
 * Improved playlist rows to show the filename when a song has an artist tag but no title
