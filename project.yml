@@ -831,6 +831,7 @@ targets:
       - path: Vibe/Mac/MainWindow/MainPlayerController.m   # injected constructor; ShellTestFakes stand in for the rest
       - path: Vibe/Mac/MainWindow/MainPlayerController+Playlist.m
       - path: Vibe/Mac/MainWindow/MainPlayerController+NowPlaying.m
+      - path: Vibe/Mac/MainWindow/MainPlayerController+PlayerEvents.m
       - path: Vibe/Mac/MainWindow/MainPlayerController+Settings.m
       # +Window, and the views it builds: the content, the track display and
       # the pitch panel.

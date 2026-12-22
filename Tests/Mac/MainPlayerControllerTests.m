@@ -16,6 +16,7 @@
 #import "AppSettings+Mac.h"
 #import "Formatters.h"
 #import "MainPlayerController+NowPlaying.h"
+#import "MainPlayerController+PlayerEvents.h"
 #import "MainPlayerController+Playlist.h"
 #import "MainPlayerController+Settings.h"
 #import "MainPlayerController+Transport.h"
@@ -551,13 +552,17 @@ static CGFloat BackdropRadius(NSView *backdrop) {
 
 #pragma mark - Effects
 
-// Surround and bit-perfect output turn the effects off, and going back to
-// stereo does not bring them back.
-- (void)testAnOutputWithoutEffectsTurnsThemOffForGood {
+// Every output change turns the effects off, and going back to stereo does not
+// bring them back. Each goes the way the player or Settings reports it.
+- (void)testAnOutputChangeTurnsTheEffectsOffForGood {
     AppSettings *settings = AppSettings.sharedInstance;
     BOOL enabled = settings.audioFXEnabled;
+    NSString *uid = settings.audioOutputDeviceUID;
     settings.audioFXEnabled = YES;
+    settings.audioOutputDeviceUID = @"effects-test";
     [self addTeardownBlock:^{
+        settings.bitPerfectOutput = NO;
+        settings.audioOutputDeviceUID = uid;
         settings.stereoToolsUnavailable = NO;
         settings.audioFXEnabled = enabled;
     }];
@@ -565,16 +570,50 @@ static CGFloat BackdropRadius(NSView *backdrop) {
                                        scheduler:^(NSTimeInterval seconds, dispatch_block_t block) {}
                                afterRenderLeaves:^(dispatch_block_t work) { work(); }];
     _player.fx = fx;
+    MainPlayerController *controller = _controller;
+    VibeShellTestPlayer *player = _player;
+    AudioPlayer *sender = (AudioPlayer *)player;
     NSArray<NSString *> *states = @[@"lowKillActive", @"lowKillBoostActive", @"reverbSendActive",
                                     @"delaySendActive", @"shortDelaySendActive"];
-    for (NSString *state in states) [_controller setValue:@YES forKey:state];
-    [_controller applySettingsLiveEffects:VibeSettingsLiveEffectFXControls updatingOutputModes:NO];
-    for (NSString *state in states) XCTAssertEqualObjects([_controller valueForKey:state], @YES, @"%@, still stereo", state);
+    void (^expect)(NSNumber *, NSString *) = ^(NSNumber *on, NSString *change) {
+        for (NSString *state in states) XCTAssertEqualObjects([controller valueForKey:state], on, @"%@, %@", state, change);
+    };
+    void (^turnOn)(void) = ^{
+        for (NSString *state in states) [controller setValue:@YES forKey:state];
+    };
+    void (^applySettings)(void) = ^{
+        [controller applySettingsLiveEffects:VibeSettingsLiveEffectFXControls updatingOutputModes:NO];
+    };
+
+    turnOn();
+    applySettings();
+    expect(@YES, @"nothing changed");
+
     for (NSNumber *surround in @[@YES, @NO]) {
-        settings.stereoToolsUnavailable = surround.boolValue;
-        [_controller applySettingsLiveEffects:VibeSettingsLiveEffectFXControls updatingOutputModes:NO];
-        for (NSString *state in states) XCTAssertEqualObjects([_controller valueForKey:state], @NO, @"%@", state);
+        turnOn();
+        player.stereoToolsUnavailable = surround.boolValue;
+        [controller audioPlayerDidChangeStereoToolsUnavailable:sender];
+        expect(@NO, surround.boolValue ? @"to 5.1" : @"back to stereo");
+        XCTAssertEqual(settings.audioFXAllowed, !surround.boolValue);
     }
+
+    // A quick bounce through 5.1 can end with the player already in stereo.
+    turnOn();
+    [controller audioPlayerDidChangeStereoToolsUnavailable:sender];
+    expect(@NO, @"5.1 and back before the report");
+
+    turnOn();
+    [controller audioPlayerDidChangeListeningSampleRate:sender];
+    expect(@NO, @"a new sample rate");
+
+    turnOn();
+    settings.bitPerfectOutput = YES;
+    XCTAssertTrue(settings.bitPerfectOutput);
+    applySettings();
+    expect(@NO, @"bit-perfect output on");
+    settings.bitPerfectOutput = NO;
+    applySettings();
+    expect(@NO, @"bit-perfect output off");
 }
 
 @end
