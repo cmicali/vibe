@@ -164,11 +164,7 @@
 
 - (void)turnOffFX {
     [_keyMonitor forgetHeldEffectKeys];
-    AudioFX *fx = self.audioPlayer.fx;
-    fx.lowKillEnabled = NO; // clears the boost too
-    fx.reverbSendEnabled = NO;
-    fx.delaySendEnabled = NO;
-    fx.shortDelaySendEnabled = NO;
+    [self.audioPlayer.fx turnOff];
     [self updateFXIndicators];
 }
 
