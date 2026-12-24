@@ -109184,7 +109184,7 @@
       "extractionState": "manual"
     },
     "settings.playback.fx_stereo_only": {
-      "comment": "macOS Settings, Playback pane: why the Audio effects switch is disabled while a song plays through 5.1 speakers. The effects come back with the next stereo song.",
+      "comment": "macOS Settings, Playback pane: why the Audio effects switch is disabled while a song plays through 5.1 speakers. The effects come back when that song is over.",
       "localizations": {
         "bg": {
           "stringUnit": {
