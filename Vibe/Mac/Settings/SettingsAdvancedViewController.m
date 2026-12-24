@@ -263,6 +263,7 @@ static NSDictionary<NSString *, id> *VibeAudioPathOutputUnitFormat(NSArray<NSDic
 - (NSString *)audioPathTextForStage:(NSDictionary<NSString *, id> *)stage inPath:(NSArray<NSDictionary<NSString *, id> *> *)path {
     Formatters *formatters = Formatters.sharedInstance;
     NSString *name = stage[@"stage"];
+    NSString *layout = [stage[@"speakerLayout"] isEqual:kVibeSpeakerLayoutSurround51] ? STR_SETTINGS_AUDIO_PATH_SURROUND : nil;
     BOOL present = [stage[@"present"] boolValue];
     NSString *rate = [formatters sampleRateString:[stage[@"sampleRate"] doubleValue]];
     NSDictionary *unitFormat = VibeAudioPathOutputUnitFormat(path);
@@ -273,7 +274,7 @@ static NSDictionary<NSString *, id> *VibeAudioPathOutputUnitFormat(NSArray<NSDic
         NSUInteger bits = [stage[@"bitsPerChannel"] unsignedIntegerValue];
         BOOL isFloat = [stage[@"float"] boolValue];
         return VibeAudioPathRow(stage[@"codec"], rate, bits || isFloat ? VibeAudioPathDepth(bits, isFloat) : nil,
-                                VibeAudioPathChannelCount([stage[@"channels"] unsignedIntegerValue]), nil, nil);
+                                layout ?: VibeAudioPathChannelCount([stage[@"channels"] unsignedIntegerValue]), nil, nil);
     }
     if ([name isEqualToString:@"decode"]) {
         if (!present) return STR_SETTINGS_AUDIO_PATH_NONE;
@@ -343,7 +344,7 @@ static NSDictionary<NSString *, id> *VibeAudioPathOutputUnitFormat(NSArray<NSDic
         if ([stage[@"exclusive"] boolValue]) [status addObject:STR_SETTINGS_AUDIO_PATH_HOG];
         return VibeAudioPathRow(stage[@"name"], [formatters sampleRateString:[stage[@"nominalSampleRate"] doubleValue]],
                                 bits ? VibeAudioPathDepth(bits, [stage[@"physicalFloat"] boolValue]) : nil,
-                                channels ? VibeAudioPathChannelCount(channels) : nil, VibeAudioPathJoin(status), stage[@"latencySeconds"]);
+                                layout ?: (channels ? VibeAudioPathChannelCount(channels) : nil), VibeAudioPathJoin(status), stage[@"latencySeconds"]);
     }
     return @"";
 }

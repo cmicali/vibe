@@ -167,13 +167,32 @@ static const NSEventModifierFlags kCmd = NSEventModifierFlagCommand;
     }
 }
 
+// An output change turned the effects off mid-hold (turnOffFX).
+- (void)testAForgottenHoldReleasesToOff {
+    BOOL enabled = AppSettings.sharedInstance.audioFXEnabled;
+    AppSettings.sharedInstance.audioFXEnabled = YES;
+    self.hasFXGraph = YES;
+    TransportKeyMonitor *monitor = [[TransportKeyMonitor alloc] initWithController:(id)self];
+    @try {
+        self.reverbSendActive = YES;
+        [monitor handleKeyEvent:[self down:kKeyE] inWindow:self.window];
+        [monitor forgetHeldEffectKeys];
+        XCTAssertNil([monitor handleKeyEvent:[self key:kKeyE characters:@"e" type:NSEventTypeKeyUp time:11
+                repeat:NO modifiers:0] inWindow:self.window], @"the release is still the monitor's");
+        XCTAssertFalse(self.reverbSendActive);
+    } @finally {
+        AppSettings.sharedInstance.audioFXEnabled = enabled;
+    }
+}
+
 - (void)testDisabledEffectKeysPassThroughWithoutLatching {
     BOOL enabled = AppSettings.sharedInstance.audioFXEnabled;
     TransportKeyMonitor *monitor = [[TransportKeyMonitor alloc] initWithController:(id)self];
     @try {
-        for (NSNumber *graph in @[@NO, @YES]) {
-            self.hasFXGraph = graph.boolValue;
-            AppSettings.sharedInstance.audioFXEnabled = !graph.boolValue;
+        for (NSUInteger mode = 0; mode < 3; mode++) {
+            self.hasFXGraph = mode != 0;
+            AppSettings.sharedInstance.audioFXEnabled = mode != 1;
+            AppSettings.sharedInstance.stereoToolsUnavailable = mode == 2;
             NSEvent *down = [self down:kKeyW];
             NSEvent *up = [self key:kKeyW characters:@"w" type:NSEventTypeKeyUp time:11 repeat:NO modifiers:0];
             XCTAssertEqual([monitor handleKeyEvent:down inWindow:self.window], down);
@@ -181,6 +200,7 @@ static const NSEventModifierFlags kCmd = NSEventModifierFlagCommand;
             XCTAssertFalse(self.lowKillBoostActive);
         }
     } @finally {
+        AppSettings.sharedInstance.stereoToolsUnavailable = NO;
         AppSettings.sharedInstance.audioFXEnabled = enabled;
     }
 }

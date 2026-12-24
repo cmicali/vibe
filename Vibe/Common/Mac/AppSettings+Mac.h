@@ -275,7 +275,9 @@ static const double kVibeWaveformGainMaxDB = 12;
 - (BOOL)showVolumeLabels;
 - (void)setShowVolumeLabels:(BOOL)show;
 
-// audioFXEnabled and not bitPerfectOutput. Every UI gate reads this; only the
+@property (nonatomic) BOOL stereoToolsUnavailable;
+
+// Every FX control checks the saved choice and the live route. Only the
 // player's output-mode rebuild takes the raw choice, beside bitPerfectOutput.
 - (BOOL)audioFXAllowed;
 

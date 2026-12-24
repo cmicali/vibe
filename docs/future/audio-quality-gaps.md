@@ -115,7 +115,7 @@ The fix is a fixed de-emphasis filter, the standard 50/15 µs shelf, for each fl
 
 - **Key lock** needs a time-stretching algorithm. Signalsmith Stretch (MIT) is the permissive option. Rubber Band is GPL or commercial.
 - **Formats** Vibe does not play: DSD (DSF and DFF), WavPack and Monkey's Audio.
-- **Multichannel output.** The bus is stereo. A 5.1 file is always folded to two channels.
+- **Multichannel output beyond 5.1.** On a Mac whose output device has a 5.1 speaker layout, surround files play on all six speakers. A file with more speakers, such as 6.1 or 7.1, is mixed to those six. Every other output, and every iPhone and iPad, gets the stereo fold.
 
 ## How the Apple findings were measured
 

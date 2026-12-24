@@ -215,7 +215,13 @@
                                  exclusiveOutput:settings.exclusiveOutput
                                         enableFX:settings.audioFXEnabled allowAnyDevice:settings.allowBitPerfectOnAnyDevice];
         }
-        [self updateFXIndicators];
+        // Not audioFXAllowed: a surround song only holds the effects.
+        if (settings.audioFXEnabled && !settings.bitPerfectOutput) {
+            [self updateFXIndicators];
+        }
+        else {
+            [self turnOffFX];
+        }
         [MainMenuBuilder applyFXMenuVisibility];
     }
 }

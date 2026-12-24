@@ -18,6 +18,7 @@
 #import "AudioTrack.h"
 #import "PlaylistController.h"
 #import "TrackDisplayController.h"
+#import "TransportKeyMonitor.h"
 #import "TransportMath.h"
 #import "DrawnControls.h"
 #import "MainPlayerContentView.h"
@@ -161,10 +162,16 @@
     [self updateFXIndicators];
 }
 
+- (void)turnOffFX {
+    [_keyMonitor forgetHeldEffectKeys];
+    [self.audioPlayer.fx turnOff];
+    [self updateFXIndicators];
+}
+
 // The live flags, not the caller's intent: AudioFX couples them (clearing
 // lowKillEnabled clears lowKillBoostActive).
 - (void)updateFXIndicators {
-    AudioFX *fx = self.audioPlayer.fx;
+    AudioFX *fx = AppSettings.sharedInstance.audioFXAllowed ? self.audioPlayer.fx : nil;
     VibeBitPerfectReport report = self.audioPlayer.bitPerfectReport;
     NSInteger bitPerfect = 0;
     if (report.enabled) {

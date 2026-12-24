@@ -12,9 +12,11 @@
 #import "ShellTestFakes.h"
 #import "PlaylistRowTestSupport.h"
 #import "AppSettings.h"
+#import "AudioFX.h"
 #import "AppSettings+Mac.h"
 #import "Formatters.h"
 #import "MainPlayerController+NowPlaying.h"
+#import "MainPlayerController+PlayerEvents.h"
 #import "MainPlayerController+Playlist.h"
 #import "MainPlayerController+Settings.h"
 #import "MainPlayerController+Transport.h"
@@ -546,6 +548,74 @@ static CGFloat BackdropRadius(NSView *backdrop) {
     XCTAssertEqual(window.contentView.layer.cornerRadius, 11);
     XCTAssertEqual(BackdropRadius(controller.windowBackdropView), 11);
     XCTAssertEqual(controller.windowBackgroundOverlayView.layer.cornerRadius, 11);
+}
+
+#pragma mark - Effects
+
+// A surround song holds the effects, and the next stereo song has them back.
+// Every other output change turns them off for good. Each goes the way the player or Settings reports it.
+- (void)testASurroundSongHoldsTheEffectsAndAnOutputChangeTurnsThemOff {
+    AppSettings *settings = AppSettings.sharedInstance;
+    BOOL enabled = settings.audioFXEnabled;
+    NSString *uid = settings.audioOutputDeviceUID;
+    settings.audioFXEnabled = YES;
+    settings.audioOutputDeviceUID = @"effects-test";
+    [self addTeardownBlock:^{
+        settings.bitPerfectOutput = NO;
+        settings.audioOutputDeviceUID = uid;
+        settings.stereoToolsUnavailable = NO;
+        settings.audioFXEnabled = enabled;
+    }];
+    AudioFX *fx = [[AudioFX alloc] initWithQueue:dispatch_queue_create("test.fx", DISPATCH_QUEUE_SERIAL)
+                                       scheduler:^(NSTimeInterval seconds, dispatch_block_t block) {}
+                               afterRenderLeaves:^(dispatch_block_t work) { work(); }];
+    _player.fx = fx;
+    MainPlayerController *controller = _controller;
+    VibeShellTestPlayer *player = _player;
+    AudioPlayer *sender = (AudioPlayer *)player;
+    NSArray<NSString *> *states = @[@"lowKillActive", @"lowKillBoostActive", @"reverbSendActive",
+                                    @"delaySendActive", @"shortDelaySendActive"];
+    void (^expect)(NSNumber *, NSString *) = ^(NSNumber *on, NSString *change) {
+        for (NSString *state in states) XCTAssertEqualObjects([controller valueForKey:state], on, @"%@, %@", state, change);
+    };
+    void (^turnOn)(void) = ^{
+        for (NSString *state in states) [controller setValue:@YES forKey:state];
+    };
+    void (^applySettings)(void) = ^{
+        [controller applySettingsLiveEffects:VibeSettingsLiveEffectFXControls updatingOutputModes:NO];
+    };
+
+    turnOn();
+    applySettings();
+    expect(@YES, @"nothing changed");
+
+    for (NSNumber *surround in @[@YES, @NO]) {
+        player.stereoToolsUnavailable = surround.boolValue;
+        [controller audioPlayerDidChangeStereoToolsUnavailable:sender];
+        expect(@YES, surround.boolValue ? @"a surround song" : @"a stereo song after it");
+        XCTAssertEqual(settings.audioFXAllowed, !surround.boolValue);
+    }
+
+    // The output can still change during the surround song.
+    player.stereoToolsUnavailable = YES;
+    [controller audioPlayerDidChangeStereoToolsUnavailable:sender];
+    [controller audioPlayerDidChangeListeningSampleRate:sender];
+    player.stereoToolsUnavailable = NO;
+    [controller audioPlayerDidChangeStereoToolsUnavailable:sender];
+    expect(@NO, @"a new sample rate during a surround song");
+
+    turnOn();
+    [controller audioPlayerDidChangeListeningSampleRate:sender];
+    expect(@NO, @"a new sample rate");
+
+    turnOn();
+    settings.bitPerfectOutput = YES;
+    XCTAssertTrue(settings.bitPerfectOutput);
+    applySettings();
+    expect(@NO, @"bit-perfect output on");
+    settings.bitPerfectOutput = NO;
+    applySettings();
+    expect(@NO, @"bit-perfect output off");
 }
 
 @end

@@ -357,6 +357,20 @@ carriedModesFromUID:(NSString *)carriedModesUID {
     [[(AppDelegate *)NSApp.delegate settingsWindowController].audioPane refreshBitPerfectRows];
 }
 
+// AppSettings.audioFXAllowed is the one FX gate, read where there is no
+// player, so the live route is copied there on each change. The effects keep
+// their state through a surround song, and the player plays them again on the
+// next stereo one.
+- (void)audioPlayerDidChangeStereoToolsUnavailable:(AudioPlayer *)audioPlayer {
+    AppSettings.sharedInstance.stereoToolsUnavailable = audioPlayer.stereoToolsUnavailable;
+    [self applySettingsLiveEffects:VibeSettingsLiveEffectFXControls updatingOutputModes:NO];
+    [[(AppDelegate *)NSApp.delegate settingsWindowController] refreshSelectedPane];
+}
+
+- (void)audioPlayerDidChangeListeningSampleRate:(AudioPlayer *)audioPlayer {
+    [self turnOffFX];
+}
+
 - (void)audioPlayer:(AudioPlayer *)audioPlayer didFinishSeeking:(AudioTrack *)track {
     // nil is the settle of a seek with nothing loaded, current only while the
     // player is still Stopped.

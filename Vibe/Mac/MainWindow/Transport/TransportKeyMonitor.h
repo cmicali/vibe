@@ -23,6 +23,10 @@ NS_ASSUME_NONNULL_BEGIN
 // window is explicit so host-less tests can drive the real handler.
 - (nullable NSEvent *)handleKeyEvent:(NSEvent *)event inWindow:(nullable NSWindow *)window;
 
+// The effects were turned off under any held key, so its release must not
+// bring back the state from before the press.
+- (void)forgetHeldEffectKeys;
+
 @end
 
 NS_ASSUME_NONNULL_END

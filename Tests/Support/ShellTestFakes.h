@@ -32,6 +32,8 @@ typedef NS_ENUM(NSInteger, VibeShellTestPlayerState) {
 @property (nonatomic) BOOL levelsEnabled;
 @property (nonatomic) VibeBitPerfectReport bitPerfectReport;
 @property (nonatomic) float maxPitch;
+@property (nonatomic) BOOL stereoToolsUnavailable;
+@property (nonatomic, strong, nullable) AudioFX *fx;
 @property (nonatomic, strong, readonly) NSMutableArray<NSString *> *calls;
 // The last prefetchTrack: argument, kept as the exact object.
 @property (nonatomic, strong, nullable, readonly) AudioTrack *parkedTrack;

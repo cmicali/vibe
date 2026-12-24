@@ -48,6 +48,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setDelaySendActive:(BOOL)active;
 - (BOOL)shortDelaySendActive;
 - (void)setShortDelaySendActive:(BOOL)active;
+// Bit-perfect output, a new output rate, or the setting going off turns the
+// effects off, and they stay off. A surround song only holds them.
+- (void)turnOffFX;
 
 // The five setters and updateUI call it, so no caller has to remember.
 - (void)updateFXIndicators;

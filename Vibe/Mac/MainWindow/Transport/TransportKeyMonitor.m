@@ -161,6 +161,10 @@ static BOOL VibeIsPlaylistKey(unsigned short keyCode, NSEventModifierFlags modif
     }
 }
 
+- (void)forgetHeldEffectKeys {
+    memset(_effectStateBeforeDown, 0, sizeof(_effectStateBeforeDown));
+}
+
 #pragma mark - Event handling
 
 // Returns nil to swallow a handled key, or the event to pass it on. A
