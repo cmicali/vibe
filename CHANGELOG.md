@@ -13,6 +13,7 @@
 * mac: Changed effects to turn off when the output's sample rate changes
 * mac: Changed a theme's Symbol artwork to draw the app icon's waveform
 * mac: Improved how quickly a folder starts playing when you open it
+* mac: Improved key detection for songs in a minor key that were shown as major
 * Improved playlist rows to show the filename when a song has an artist tag but no title
 * iOS: Added a music note in track rows and the mini player for songs with no art
 * iOS: Improved the mini player's layout on iPad

@@ -52,7 +52,7 @@
     static AudioWaveformObserver *observer;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        observer = [[AudioWaveformObserver alloc] initWithIdentifier:@"key"
+        observer = [[AudioWaveformObserver alloc] initWithIdentifier:@"key2"
                 sinkFactory:^id<AudioWaveformSink>(double sampleRate, NSRange window) {
             return [[AudioKeyAnalyzer alloc] initWithSampleRate:sampleRate];
         }];

@@ -41,7 +41,7 @@ The file handle it reads through, with the decoders it hosts, is vibe-libs' `aud
 
 **Each shell owns one cache and installs its analysis provider.** The mac's `MainPlayerController` answers from the two analysis settings and the theme's style. The iOS card asks its host, `VibeiOSAppDelegate`, which answers from `analyzeBPM` and the card's and widget's styles. A style asks for the bands through `WaveformRendererRegistry readsBandsForIdentifier:`. 3-Band and Spectrum are their only readers.
 
-**Vibe's observers are the tempo and the key** (`Playlist/AudioAnalysisObservers.h`), identified as `bpm` and `key`. Key analysis is macOS-only (root `AGENTS.md`).
+**Vibe's observers are the tempo and the key** (`Playlist/AudioAnalysisObservers.h`), identified as `tempos` and `key2`. Key analysis is macOS-only (root `AGENTS.md`).
 
 **An owner that comes to want more asks for its track again.** The mac asks when the style becomes 3-Band or Spectrum, or a detection switch turns on (`VibeSettingsLiveEffectWaveformStyle`, `VibeSettingsLiveEffectTrackAnalysis`). The iOS card asks when the card's or the widget's style does. Switching between 3-Band and Spectrum asks for nothing, since both read the same entry.
 
