@@ -1388,7 +1388,9 @@ GROWTH_LIMITS = {
 RESTING_GROWTH_LIMITS = {
     ("process", "mallocLiveBytes"): (64 * 1024 * 1024, "resting live heap"),
     ("process", "footprintBytes"): (256 * 1024 * 1024, "resting memory footprint"),
-    ("process", "fileDescriptors"): (8, "resting file descriptors"),
+    # The two disk caches keep up to four idle readers each, at two descriptors
+    # a reader (VibeCacheIdleReaders). A baseline taken without them grows by 16.
+    ("process", "fileDescriptors"): (16 + 8, "resting file descriptors"),
     ("process", "threads"): (24, "resting threads"),
     ("process", "machPorts"): (300, "resting mach ports"),
     ("ui", "windows"): (1, "resting windows"),
