@@ -317,11 +317,16 @@ class SlopeTests(unittest.TestCase):
 
     def test_a_steady_leak_fails_on_each_metric(self):
         findings = stress.resting_slope_findings(self.series(
-            heap=[40 * self.MB + i * 2 * self.MB for i in range(12)],
-            views=[300 + i for i in range(12)],
-            ports=[900 + 8 * i for i in range(12)]))
+            heap=[40 * self.MB + i * 2 * self.MB for i in range(40)],
+            views=[300 + i for i in range(40)],
+            ports=[900 + 2 * i for i in range(40)]))
         self.assertEqual(len(findings), 3, findings)
         self.assertTrue(any("resting mach ports" in f for f in findings))
+
+    def test_ports_that_climb_at_the_start_and_then_hold_pass(self):
+        climb = [580 + 3 * i for i in range(20)]
+        self.assertEqual(stress.resting_slope_findings(self.series(ports=climb, n=20)), [])
+        self.assertEqual(stress.resting_slope_findings(self.series(ports=climb + [640, 636] * 10, n=40)), [])
 
     def test_one_bounded_step_is_not_a_slope(self):
         views = [300] * 6 + [330] * 6
@@ -340,7 +345,7 @@ class SlopeTests(unittest.TestCase):
 
     def test_ignored_metric_is_not_scored(self):
         with mock.patch.object(stress, "IGNORED_METRICS", {"machPorts"}):
-            findings = stress.resting_slope_findings(self.series(ports=[900 + 8 * i for i in range(12)]))
+            findings = stress.resting_slope_findings(self.series(ports=[900 + 8 * i for i in range(40)], n=40))
         self.assertEqual(findings, [])
 
 

@@ -51,7 +51,7 @@ The absolute resting limits admit a slow leak. 64 MB of live heap over an hour-l
 | `views` | 40 / 400 = 0.1 | 5 |
 | `machPorts` | 300 / 400 = 0.75 | 37.5 |
 
-**The rate is the resting limit divided by a long run's resting samples.** A long run is 100,000 ops. At 25 ops per batch and a resting sample every 10 batches, that is 400 samples. A leak at the rate would just reach the absolute limit by the end. **The floor is an eighth of the limit.** The fitted growth across the series must clear it, so allocator noise in a short run is not a slope. **Both halves of the series must rise faster than the rate as well.** One bounded step, such as the pitch panel's views, lands in one half only. Scoring starts at eight resting samples. `--ignore-metric` stands a metric down here too.
+**The rate is the resting limit divided by a long run's resting samples.** A long run is 100,000 ops. At 25 ops per batch and a resting sample every 10 batches, that is 400 samples. A leak at the rate would just reach the absolute limit by the end. **The floor is an eighth of the limit.** The fitted growth across the series must clear it, so allocator noise in a short run is not a slope. **Both halves of the series must rise faster than the rate as well.** One bounded step, such as the pitch panel's views, lands in one half only. Scoring starts at eight resting samples, and at 40 for `machPorts`, which climb about 60 over a run's first 20 samples and then hold. The absolute port limit applies throughout. `--ignore-metric` stands a metric down here too.
 
 ## `quiesce`
 

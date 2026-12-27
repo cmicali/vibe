@@ -1479,6 +1479,8 @@ def health_growth(baseline, current, streaks, limits=GROWTH_LIMITS,
 # a slope.
 LONG_RUN_RESTING_SAMPLES = 400
 SLOPE_MIN_SAMPLES = 8
+# Resting ports climb about 60 over the first 20 samples of a run, then hold.
+SLOPE_MIN_SAMPLES_FOR = {"machPorts": 40}
 SLOPE_LIMITS = {
     metric: (RESTING_GROWTH_LIMITS[metric][0] / LONG_RUN_RESTING_SAMPLES,
              RESTING_GROWTH_LIMITS[metric][0] / 8, label)
@@ -1507,7 +1509,7 @@ def resting_slope_findings(samples, limits=SLOPE_LIMITS):
         values = [s.get(section, {}).get(key) for s in samples]
         values = [v for v in values if v is not None]
         n = len(values)
-        if n < SLOPE_MIN_SAMPLES:
+        if n < SLOPE_MIN_SAMPLES_FOR.get(key, SLOPE_MIN_SAMPLES):
             continue
         overall = slope(values)
         halves = (slope(values[:n // 2]), slope(values[n // 2:]))
