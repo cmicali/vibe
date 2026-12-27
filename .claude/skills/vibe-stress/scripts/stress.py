@@ -1388,7 +1388,9 @@ GROWTH_LIMITS = {
 RESTING_GROWTH_LIMITS = {
     ("process", "mallocLiveBytes"): (64 * 1024 * 1024, "resting live heap"),
     ("process", "footprintBytes"): (256 * 1024 * 1024, "resting memory footprint"),
-    ("process", "fileDescriptors"): (8, "resting file descriptors"),
+    # The two disk caches keep up to four idle readers each, at two descriptors
+    # a reader (VibeCacheIdleReaders). A baseline taken without them grows by 16.
+    ("process", "fileDescriptors"): (16 + 8, "resting file descriptors"),
     ("process", "threads"): (24, "resting threads"),
     ("process", "machPorts"): (300, "resting mach ports"),
     ("ui", "windows"): (1, "resting windows"),
@@ -1474,7 +1476,8 @@ def health_growth(baseline, current, streaks, limits=GROWTH_LIMITS,
 # sample is 400 samples). Floor: an eighth of the resting limit, so the
 # fitted growth across a short run must also clear the noise. Both halves of
 # the series must rise as well, so one bounded step (a panel's views) is not
-# a slope.
+# a slope. Scored once, when the run ends: heap and ports climb for a run's
+# first half hour and then hold, and a partial series reads that as a leak.
 LONG_RUN_RESTING_SAMPLES = 400
 SLOPE_MIN_SAMPLES = 8
 SLOPE_LIMITS = {
@@ -1507,6 +1510,10 @@ def resting_slope_findings(samples, limits=SLOPE_LIMITS):
         n = len(values)
         if n < SLOPE_MIN_SAMPLES:
             continue
+        # The median of each three neighbors, so one high sample is not a slope:
+        # a file read into memory from a slow volume can outlive one quiesce.
+        values = [sorted(values[i:i + 3])[1] for i in range(n - 2)]
+        n = len(values)
         overall = slope(values)
         halves = (slope(values[:n // 2]), slope(values[n // 2:]))
         if min(overall, *halves) > rate and overall * (n - 1) > floor:
@@ -1706,7 +1713,7 @@ def quiesced_checkpoint(channel, samples, streaks, baseline, executed, verbose):
             return None, min_baseline(samples, RESTING_GROWTH_LIMITS)
         return None, None
     grew = health_growth(baseline, health, streaks, RESTING_GROWTH_LIMITS,
-                         RESTING_CONFIRMATIONS) + resting_slope_findings(samples)
+                         RESTING_CONFIRMATIONS)
     if grew:
         return Failure("resource", "at rest: " + "; ".join(grew)), baseline
     return None, baseline
@@ -2126,6 +2133,15 @@ def run(args):
                 failure = caught
             except KeyboardInterrupt:
                 interrupted = True
+
+        if not failure and not interrupted:
+            rose = resting_slope_findings(resting_samples)
+            if rose:
+                failure = Failure("resource", "at rest: " + "; ".join(rose))
+                note = purgatory_note(args.profile, failure.detail,
+                                      lambda: heap_listing(app_pid()))
+                if note:
+                    failure.detail += f"; {note}"
 
         if health_samples or resting_samples:
             samples_path = journal_path.with_suffix(".health.ndjson")
