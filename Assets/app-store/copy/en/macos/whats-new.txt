@@ -1,12 +1,11 @@
-* Added WavPack, Monkey's Audio, DSD (DSF) and AIFF-C playback
-* Added a Tempo menu to the playlist's right-click menu and the BPM readout, to pick half-time, double-time, or another detected tempo
-* Changed a theme's Symbol artwork to draw the app icon's waveform
-* Improved tempo detection across genres, most of all for music below 100 BPM
-* Improved tempo detection for hip-hop, R&B, drum and bass, and house, using the file's genre
-* Improved how quickly a folder starts playing when you open it
-* Improved playlist rows to show the filename when a song has an artist tag but no title
-* Improved caches to keep each song's tags, art and waveform when its drive is renamed or the file moves
-* Fixed MP3s with a damaged stretch stopping early and showing no waveform
-* Fixed a cloud file's tags and waveform showing an older version after it downloads
-* After this update, Vibe reads each song's tags and waveform again the first time it shows them
-* Beta: Settings > Advanced > Tempo report saves the tempos found in a folder of songs. Sending one helps improve tempo detection
+* Added 5.1 surround playback on Macs with a 5.1 speaker layout
+* Vibe now pauses when your Mac automatically switches back to its built-in speakers
+* Effects now turn off when the output sample rate changes
+* Double-click a marked slider in Appearance or Themes to reset it
+* MP3s without a listed duration start faster on network shares
+* Skipping ahead is faster in MP3s on network shares and in MP3s that are still downloading
+* Detailed waveforms are easier to read when you zoom in
+* Fixed some songs in minor keys showing up as major
+* Vibe now checks the audio, tags, and artwork after converting a file to FLAC
+* Fixed a memory leak when the Dock icon changes
+* This update rebuilds the cache. Vibe reads each song's tags and waveform again the next time it needs them
