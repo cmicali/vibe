@@ -1511,6 +1511,10 @@ def resting_slope_findings(samples, limits=SLOPE_LIMITS):
         n = len(values)
         if n < SLOPE_MIN_SAMPLES_FOR.get(key, SLOPE_MIN_SAMPLES):
             continue
+        # The median of each three neighbors, so one high sample is not a slope:
+        # a file read into memory from a slow volume can outlive one quiesce.
+        values = [sorted(values[i:i + 3])[1] for i in range(n - 2)]
+        n = len(values)
         overall = slope(values)
         halves = (slope(values[:n // 2]), slope(values[n // 2:]))
         if min(overall, *halves) > rate and overall * (n - 1) > floor:

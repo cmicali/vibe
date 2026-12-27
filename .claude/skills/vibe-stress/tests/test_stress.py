@@ -323,6 +323,12 @@ class SlopeTests(unittest.TestCase):
         self.assertEqual(len(findings), 3, findings)
         self.assertTrue(any("resting mach ports" in f for f in findings))
 
+    def test_one_high_sample_is_not_a_slope(self):
+        for at in range(12):
+            heap = [40 * self.MB + i * 1024 for i in range(12)]
+            heap[at] = 255 * self.MB
+            self.assertEqual(stress.resting_slope_findings(self.series(heap=heap)), [], at)
+
     def test_ports_that_climb_at_the_start_and_then_hold_pass(self):
         climb = [580 + 3 * i for i in range(20)]
         self.assertEqual(stress.resting_slope_findings(self.series(ports=climb, n=20)), [])
