@@ -330,9 +330,8 @@ class SlopeTests(unittest.TestCase):
             self.assertEqual(stress.resting_slope_findings(self.series(heap=heap)), [], at)
 
     def test_ports_that_climb_at_the_start_and_then_hold_pass(self):
-        climb = [580 + 3 * i for i in range(20)]
-        self.assertEqual(stress.resting_slope_findings(self.series(ports=climb, n=20)), [])
-        self.assertEqual(stress.resting_slope_findings(self.series(ports=climb + [640, 636] * 10, n=40)), [])
+        ports = [580 + 3 * i for i in range(20)] + [640, 636] * 20
+        self.assertEqual(stress.resting_slope_findings(self.series(ports=ports, n=60)), [])
 
     def test_one_bounded_step_is_not_a_slope(self):
         views = [300] * 6 + [330] * 6

@@ -1476,11 +1476,10 @@ def health_growth(baseline, current, streaks, limits=GROWTH_LIMITS,
 # sample is 400 samples). Floor: an eighth of the resting limit, so the
 # fitted growth across a short run must also clear the noise. Both halves of
 # the series must rise as well, so one bounded step (a panel's views) is not
-# a slope.
+# a slope. Scored once, when the run ends: heap and ports climb for a run's
+# first half hour and then hold, and a partial series reads that as a leak.
 LONG_RUN_RESTING_SAMPLES = 400
 SLOPE_MIN_SAMPLES = 8
-# Resting ports climb about 60 over the first 20 samples of a run, then hold.
-SLOPE_MIN_SAMPLES_FOR = {"machPorts": 40}
 SLOPE_LIMITS = {
     metric: (RESTING_GROWTH_LIMITS[metric][0] / LONG_RUN_RESTING_SAMPLES,
              RESTING_GROWTH_LIMITS[metric][0] / 8, label)
@@ -1509,7 +1508,7 @@ def resting_slope_findings(samples, limits=SLOPE_LIMITS):
         values = [s.get(section, {}).get(key) for s in samples]
         values = [v for v in values if v is not None]
         n = len(values)
-        if n < SLOPE_MIN_SAMPLES_FOR.get(key, SLOPE_MIN_SAMPLES):
+        if n < SLOPE_MIN_SAMPLES:
             continue
         # The median of each three neighbors, so one high sample is not a slope:
         # a file read into memory from a slow volume can outlive one quiesce.
@@ -1714,7 +1713,7 @@ def quiesced_checkpoint(channel, samples, streaks, baseline, executed, verbose):
             return None, min_baseline(samples, RESTING_GROWTH_LIMITS)
         return None, None
     grew = health_growth(baseline, health, streaks, RESTING_GROWTH_LIMITS,
-                         RESTING_CONFIRMATIONS) + resting_slope_findings(samples)
+                         RESTING_CONFIRMATIONS)
     if grew:
         return Failure("resource", "at rest: " + "; ".join(grew)), baseline
     return None, baseline
@@ -2134,6 +2133,15 @@ def run(args):
                 failure = caught
             except KeyboardInterrupt:
                 interrupted = True
+
+        if not failure and not interrupted:
+            rose = resting_slope_findings(resting_samples)
+            if rose:
+                failure = Failure("resource", "at rest: " + "; ".join(rose))
+                note = purgatory_note(args.profile, failure.detail,
+                                      lambda: heap_listing(app_pid()))
+                if note:
+                    failure.detail += f"; {note}"
 
         if health_samples or resting_samples:
             samples_path = journal_path.with_suffix(".health.ndjson")

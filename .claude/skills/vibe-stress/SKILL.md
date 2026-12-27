@@ -165,7 +165,7 @@ Failure kinds: `hang`, `crash`, `exit`, `consistency`, `resource`, `pending`, `s
 - **`pending` counters must all be zero at rest.** A stranded claim is a few hundred bytes, invisible to any megabyte metric, yet it is work that will never finish. `quiesce` names the holdout.
 - The baseline is the element-wise **minimum of the first three samples** (two at rest). A metric fails only after **three consecutive** over-limit samples (two at rest).
 - `quiesce.pressureRelief.releasedBytes` is what `malloc_zone_pressure_relief` returned, mostly 0 after a heavy run.
-- **The resting series is scored by slope too.** Live heap, views and mach ports fail when both halves of the series and the whole rise faster than a long run could absorb. A slow leak then fails long before it crosses an absolute limit.
+- **The resting series is scored by slope too.** Live heap, views and mach ports fail when both halves of the series and the whole rise faster than a long run could absorb. It is scored when the run ends. A slow leak then fails before it crosses an absolute limit.
 - A resting mach-port failure under `playlist` reads `heap <pid>` itself and names the known AppKit row-view purgatory, or says it is a new finding (`references/profiles.md`).
 - `--ignore-metric NAME` stands down a finding that is already diagnosed, so it stops masking later findings. Read the driver's own note on the failure before reaching for it.
 
