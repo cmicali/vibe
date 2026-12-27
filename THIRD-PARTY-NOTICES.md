@@ -13,15 +13,15 @@ direct-download Mac app only.
 | --- | --- | --- |
 | TagLib | `vibe-libs/third_party/taglib/` | Mozilla Public License 1.1 (see the election below) |
 | UTF8-CPP | `vibe-libs/third_party/taglib/toolkit/utf8-cpp.*` | Boost-style permissive |
-| r8brain-free-src | `vibe-libs/third_party/r8brain/` | MIT |
-| PFFFT (double) | `vibe-libs/third_party/r8brain/fft/` | FFTPACK (BSD-style) |
+| r8brain-free-src | `vibe-libs/third_party/r8brain/` | MIT; modified |
+| PFFFT (double) | `vibe-libs/third_party/r8brain/fft/` | FFTPACK (BSD-style); modified |
 | dr_mp3 | `vibe-libs/third_party/dr_mp3/` | MIT No Attribution (or public domain, at the recipient's choice); modified |
 | dr_flac | `vibe-libs/third_party/dr_flac/` | MIT No Attribution (or public domain, at the recipient's choice); modified |
 | dr_wav | `vibe-libs/third_party/dr_wav/` | MIT No Attribution (or public domain, at the recipient's choice); modified |
-| libogg | `vibe-libs/third_party/ogg/` | BSD 3-Clause |
-| libvorbis | `vibe-libs/third_party/vorbis/` | BSD 3-Clause |
+| libogg | `vibe-libs/third_party/ogg/` | BSD 3-Clause; modified |
+| libvorbis | `vibe-libs/third_party/vorbis/` | BSD 3-Clause; modified |
 | Sparkle | `vibe-libs/third_party/Sparkle/` | MIT, with its bundled components' permissive notices |
-| libwavpack | `vibe-libs/third_party/wavpack/` | BSD 3-Clause |
+| libwavpack | `vibe-libs/third_party/wavpack/` | BSD 3-Clause; modified |
 | Monkey's Audio SDK | `vibe-libs/third_party/monkeys_audio/` | BSD 3-Clause; modified |
 | RSA Data Security MD5 | `vibe-libs/third_party/monkeys_audio/MACLib/MD5.*` | RSA's MD5 license (permissive, with attribution) |
 
