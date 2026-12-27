@@ -257,13 +257,13 @@ Vibe decodes Ogg Vorbis with **libvorbis**, the reference decoder from the Xiph.
 - **Surround files keep their channels.** Vorbis stores 5.1 as left, center, right, the two surrounds and the LFE. Vibe labels each channel, so the fold to stereo puts each one in its place.
 - **A file still downloading opens** once its first page of audio and its last 64 KB have arrived.
 - **Damaged files keep playing.** A damaged page is skipped, and decoding goes on from the next one.
-- **It is libvorbis's current code, unmodified.** That includes the fixes made since its last release.
+- **It is libvorbis's current code, with four upstream patches that are still under review.** It includes the fixes made since libvorbis's last release.
 - **It costs less than Apple's decoder.** Decoding a whole file took 41% less CPU (64% fewer instructions), opening one took 2.9 ms instead of 41 ms, and a seek took 25% less CPU. These are the `decode`, `open` and `seek` component benchmarks on their Vorbis file, on an M1 Max. **Lower is better.**
 - **Not measured yet:** CPU on an iPhone.
 
 ## The WavPack decoder
 
-Vibe decodes WavPack with **libwavpack** 5.9.0, its reference library, on the Mac and the iPhone. Apple has no WavPack decoder. Only libwavpack's decoder is vendored: no encoder, no tag reader, and no assembly.
+Vibe decodes WavPack with **libwavpack**, its reference library, at a commit after 5.9.0, on the Mac and the iPhone. Apple has no WavPack decoder. Only libwavpack's decoder is vendored: no encoder, no tag reader, and no assembly.
 
 - **A lossless file decodes bit for bit.** It plays at its source's bit depth, so bit-perfect output keeps it. The tests check 8, 16, 20, 24 and 32-bit integers, 32-bit float, mono, stereo and 5.1.
 - **A hybrid file plays lossless when its correction file sits beside it.** A hybrid file is a small lossy `.wv` and a `.wvc` correction file. With a good `.wvc` in the same folder, the song decodes bit for bit. Vibe checks the `.wvc` on three blocks when the file opens, so another song's correction file is never used. Without a `.wvc`, or with one that fails that check, the song plays the lossy half. A `.wvc` that turns out to be damaged later in the song stops the play. A file still downloading plays the lossy half.
@@ -274,7 +274,7 @@ Vibe decodes WavPack with **libwavpack** 5.9.0, its reference library, on the Ma
 
 ## The Monkey's Audio decoder
 
-Vibe decodes Monkey's Audio (`.ape`) with the decoding half of the **Monkey's Audio SDK** 13.47, by its author, on the Mac and the iPhone. Apple has no decoder for it.
+Vibe decodes Monkey's Audio (`.ape`) with the decoding half of the **Monkey's Audio SDK** 13.73, by its author, on the Mac and the iPhone. Apple has no decoder for it.
 
 - **Every compression level decodes bit for bit**, at 8, 16, 24 and 32 bits, in float, and in 5.1 with its channel layout. ffmpeg's independent decoder agrees on every sample of the test files.
 - **It's slower than FLAC.** On an M4 Max, a whole file decodes 270 to 613 times faster than real time from Extra High down to Fast, and 89 times at Insane. FLAC decodes 4,875 times faster. Playback never feels any of these. A one-hour mix's waveform takes about 7 s at Normal and 40 s at Insane, against under 1 s for FLAC.
