@@ -330,6 +330,8 @@ targets:
               # IINA exports .dff under its own identifier, which then wins.
               - "io.iina.dff"
               - "public.au-audio"
+              - "public.ac3-audio"
+              - "public.enhanced-ac3-audio"
               - "io.iina.mpeg-audio"
           # An SACD image. Alternate: a disc image opens in the Finder's mounter.
           - CFBundleTypeName: "SACD Image"
