@@ -196,7 +196,7 @@ Read `vibe-libs/files/FileLoading/AGENTS.md` ("One claim, two stages" and "The t
 
 ### 4. AudioFileHandle
 
-`AudioFileHandle` (`vibe-libs/audio/Decode/AudioFileHandle.m`) is one open file. The handle first reads the file's opening bytes. FLAC goes to dr_flac, WAV, W64, RF64, AIFF, and AIFF-C to dr_wav, and Ogg Vorbis to libvorbis (`AudioFileHandle+Stream.m`). WavPack goes to libwavpack, Monkey's Audio to its SDK, and DSF to vibe-libs' own DSD filters, which also take DSD in WavPack. MPEG goes to dr_mp3, and the handle frames it itself (`AudioFileHandle+MPEG.m`). Each answers the file's facts itself. Any other file opens CoreAudio's parser for its facts (`openParserWithError:`), and Apple's decoders play it. AAC, ALAC and Opus are such files. A file those decoders refuse reaches the parser too. Playback refuses it there unless it holds a coding none of them decodes, such as GSM in a WAV.
+`AudioFileHandle` (`vibe-libs/audio/Decode/AudioFileHandle.m`) is one open file. The handle first reads the file's opening bytes. FLAC goes to dr_flac, WAV, W64, RF64, AIFF, and AIFF-C to dr_wav, and Ogg Vorbis to libvorbis (`AudioFileHandle+Stream.m`). FLAC in Ogg goes to dr_flac too. WavPack goes to libwavpack, Monkey's Audio to its SDK, and DSF to vibe-libs' own DSD filters, which also take DSD in WavPack. MPEG goes to dr_mp3, and the handle frames it itself (`AudioFileHandle+MPEG.m`). Each answers the file's facts itself. Any other file opens CoreAudio's parser for its facts (`openParserWithError:`), and Apple's decoders play it. AAC, ALAC and Opus are such files. A file those decoders refuse reaches the parser too. Playback refuses it there unless it holds a coding none of them decodes, such as GSM in a WAV.
 
 A handle reads its bytes in one of three ways:
 

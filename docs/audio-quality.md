@@ -155,6 +155,7 @@ Vibe decodes FLAC with dr_flac on the Mac and the iPhone. There's no setting, be
 - **Seeking.** Apple's decoder never uses a FLAC file's seek table. The first time you seek into a part it hasn't read, it reads the whole file from the start up to that point, and the sound waits. Resuming a track where you left off is a seek too. Vibe's decoder finds the spot in a few small reads, from the seek table or by bisecting the file.
 - **A quarter of the CPU or less.** It shows most when a whole track is decoded for the waveform, tempo and key.
 - **It reads the file once.** Apple's decoder reads 2.4 to 5 times the file's size to play it.
+- **FLAC in an Ogg file plays.** These are `.oga` and `.ogg` files that hold FLAC. CoreAudio reads only their first page.
 - **Files Apple's decoder refuses play.** These are legal FLAC files that some encoders write: block sizes of 16 or 65,535, rates above 655 kHz such as 705.6 kHz, and 32-bit files.
 - **Damaged files keep their timing.** Vibe's decoder fills a damaged stretch with silence up to the next good frame. A cut-off file ends where the data ends. A file that doesn't say how long it is can still play, because the decoder searches back from the end for the last good frame.
 - **The last moment of a file with an ID3v1 tag.** Apple's decoder drops the last frame (about 30 ms) when an ID3v1 tag follows it. Vibe plays it.
