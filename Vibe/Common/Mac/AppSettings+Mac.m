@@ -27,6 +27,7 @@
 #define SETTING_SKIP_BASE_BARS                      @"Transport.skipBaseBars"
 #define SETTING_REOPEN_LAST_PLAYLIST                @"Playlist.reopenLast"
 #define SETTING_UI_UPDATE_HZ_CAP                    @"UI.updateHzCap"
+#define SETTING_DOP_OUTPUT                           @"AudioPlayer.dopOutput"
 #define SETTING_ALLOW_BIT_PERFECT_ON_ANY_DEVICE      @"AudioPlayer.allowBitPerfectOnAnyDevice"
 #if VIBE_DIRECT_DISTRIBUTION
 #define SETTING_RECEIVE_BETA_UPDATES                @"Updates.receiveBetas"
@@ -423,6 +424,14 @@ const size_t kVibeUIUpdateHzCapPresetCount =
 
 - (void)setUiUpdateHzCap:(NSInteger)hz {
     [[NSUserDefaults standardUserDefaults] setInteger:hz forKey:SETTING_UI_UPDATE_HZ_CAP];
+}
+
+- (BOOL)dopOutput {
+    return [NSUserDefaults.standardUserDefaults boolForKey:SETTING_DOP_OUTPUT];
+}
+
+- (void)setDopOutput:(BOOL)enabled {
+    [NSUserDefaults.standardUserDefaults setBool:enabled forKey:SETTING_DOP_OUTPUT];
 }
 
 - (BOOL)allowBitPerfectOnAnyDevice {

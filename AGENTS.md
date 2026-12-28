@@ -8,7 +8,7 @@ Playback uses CoreAudio, AudioToolbox and AVFoundation plus seven vendored libra
 
 - **r8brain-free-src** resamples every file whose rate is not the output's.
 - **dr_mp3** decodes MP3, MP2 and MP1.
-- **dr_flac** decodes FLAC.
+- **dr_flac** decodes FLAC, in its own file or in Ogg.
 - **dr_wav** decodes WAV, W64, RF64 and AIFF.
 - **libvorbis**, with libogg's page reader, decodes Ogg Vorbis.
 - **libwavpack** decodes WavPack.
@@ -16,7 +16,7 @@ Playback uses CoreAudio, AudioToolbox and AVFoundation plus seven vendored libra
 
 DSD in a DSF or a WavPack file goes to PCM through vibe-libs' own filters, in `audio/Decode` (vibe-libs' `docs/dsd-to-pcm.md`). Every vendored library except Sparkle carries local changes. Each piece's `AGENTS.md` lists them. The six decoders run inside the audio file handle, vibe-libs' `audio/Decode`. The resampler is vibe-libs' `audio/DSP`. `docs/audio-quality.md` has the measurements behind each choice.
 
-The playable formats are listed once, in vibe-libs' `audio/AudioTypes` (`PlayableExtensions`). FLAC in Ogg is refused at the parser open, because CoreAudio truncates it (vibe-libs' `audio/Decode/AudioFileHandle.m`).
+The playable formats are listed once, in vibe-libs' `audio/AudioTypes` (`PlayableExtensions`). CoreAudio's parser never opens FLAC in Ogg, because it reads only the first page (vibe-libs' `audio/Decode/AudioFileHandle.m`).
 
 A CUE sheet, beside its files or embedded in a FLAC, plays as rows. Each row is a window of its file, and the player treats the window as the whole track (`Playlist/AGENTS.md`, vibe-libs' `audio/Player/AGENTS.md`).
 

@@ -155,6 +155,7 @@ Vibe decodes FLAC with dr_flac on the Mac and the iPhone. There's no setting, be
 - **Seeking.** Apple's decoder never uses a FLAC file's seek table. The first time you seek into a part it hasn't read, it reads the whole file from the start up to that point, and the sound waits. Resuming a track where you left off is a seek too. Vibe's decoder finds the spot in a few small reads, from the seek table or by bisecting the file.
 - **A quarter of the CPU or less.** It shows most when a whole track is decoded for the waveform, tempo and key.
 - **It reads the file once.** Apple's decoder reads 2.4 to 5 times the file's size to play it.
+- **FLAC in an Ogg file plays.** These are `.oga` and `.ogg` files that hold FLAC. CoreAudio reads only their first page.
 - **Files Apple's decoder refuses play.** These are legal FLAC files that some encoders write: block sizes of 16 or 65,535, rates above 655 kHz such as 705.6 kHz, and 32-bit files.
 - **Damaged files keep their timing.** Vibe's decoder fills a damaged stretch with silence up to the next good frame. A cut-off file ends where the data ends. A file that doesn't say how long it is can still play, because the decoder searches back from the end for the last good frame.
 - **The last moment of a file with an ID3v1 tag.** Apple's decoder drops the last frame (about 30 ms) when an ID3v1 tag follows it. Vibe plays it.
@@ -284,7 +285,7 @@ Vibe decodes Monkey's Audio (`.ape`) with the decoding half of the **Monkey's Au
 
 ## DSD
 
-Vibe plays DSD from DSF files, and from WavPack files, at DSD64 to DSD512 in both the 44.1 kHz and 48 kHz families. DSDIFF (`.dff`) isn't played. DSD is turned into PCM by two filters of Vibe's own, and the details are in vibe-libs' `docs/dsd-to-pcm.md`.
+Vibe plays DSD from DSF files, and from WavPack files, at DSD64 to DSD512 in both the 44.1 kHz and 48 kHz families. It also plays DSDIFF files (`.dff`) and SACD images (`.iso`). DSD is turned into PCM by two filters of Vibe's own, and the details are in vibe-libs' `docs/dsd-to-pcm.md`.
 
 - **The output is 176.4 kHz float** (192 kHz in the 48 kHz family), whatever the DSD rate. It's flat to 40 kHz and stops everything from 88.2 kHz up, where DSD's noise lives.
 - **The noise it adds is far below DSD's own.** Noise folded back into the audio band lands at −161 dB, against the test signal's floor of −120 dB.

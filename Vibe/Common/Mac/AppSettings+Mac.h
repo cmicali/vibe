@@ -206,6 +206,11 @@ static const double kVibeWaveformGainMaxDB = 12;
 - (NSInteger)uiUpdateHzCap;
 - (void)setUiUpdateHzCap:(NSInteger)hz;
 
+// Stereo DSD goes to a bit-perfect device as DoP (AudioPlayer.dopOutput). Off
+// by default, and no pane shows it yet: the debug channel's set_dop sets it.
+- (BOOL)dopOutput;
+- (void)setDopOutput:(BOOL)enabled;
+
 // Advanced testing override, default NO. Changes request BitPerfectApply.
 - (BOOL)allowBitPerfectOnAnyDevice;
 - (void)setAllowBitPerfectOnAnyDevice:(BOOL)allowed;

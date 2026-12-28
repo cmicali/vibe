@@ -99,6 +99,7 @@
     self.audioPlayer.crossfadeMilliseconds = AppSettings.sharedInstance.effectiveCrossfadeMilliseconds;
     self.audioPlayer.declick = AppSettings.sharedInstance.declick;
     self.audioPlayer.volume = (float)AppSettings.sharedInstance.effectiveVolume;
+    self.audioPlayer.dopOutput = AppSettings.sharedInstance.dopOutput;
     [self.audioPlayer setBitPerfectOutput:AppSettings.sharedInstance.bitPerfectOutput
                          exclusiveOutput:AppSettings.sharedInstance.exclusiveOutput
                               enableFX:AppSettings.sharedInstance.audioFXEnabled allowAnyDevice:AppSettings.sharedInstance.allowBitPerfectOnAnyDevice];

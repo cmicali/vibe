@@ -650,7 +650,7 @@ PY
             rm -f "$render_dir/.surround.wav" "$render_dir/.partial.surround.ogg"
         fi
         encode lossy.opus "$render_source" -c:a libopus -b:a 128k
-        # FLAC in Ogg, which the handle refuses: CoreAudio decodes its first page only.
+        # FLAC in Ogg, which dr_flac plays. CoreAudio's parser decodes its first page only, so the handle keeps it from it.
         encode ogg-flac.oga "$render_source" -c:a flac
         # Legal FLACs that Apple's codec refuses, or that dr_flac could not decode or seek before Vibe's fixes to it
         # (testDrFLACDecodesWhatTheFileHolds): every frame's first residual partition empty, block sizes of 16 and
