@@ -329,6 +329,8 @@ targets:
               - "com.philips.dff"
               # IINA exports .dff under its own identifier, which then wins.
               - "io.iina.dff"
+              - "public.au-audio"
+              - "io.iina.mpeg-audio"
           # An SACD image. Alternate: a disc image opens in the Finder's mounter.
           - CFBundleTypeName: "SACD Image"
             CFBundleTypeRole: "Viewer"
@@ -429,6 +431,15 @@ targets:
                 - "dff"
               public.mime-type:
                 - "audio/x-dff"
+          # .mp1, which the system has no type for.
+          - UTTypeIdentifier: "io.iina.mpeg-audio"
+            UTTypeConformsTo:
+              - "public.audio"
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - "mp1"
+              public.mime-type:
+                - "audio/mpeg"
 
     settings:
       groups: [vibe-version]

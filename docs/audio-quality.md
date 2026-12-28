@@ -284,7 +284,7 @@ Vibe decodes Monkey's Audio (`.ape`) with the decoding half of the **Monkey's Au
 
 ## DSD
 
-Vibe plays DSD from DSF files, and from WavPack files, at DSD64 to DSD512 in both the 44.1 kHz and 48 kHz families. DSDIFF (`.dff`) isn't played. DSD is turned into PCM by two filters of Vibe's own, and the details are in vibe-libs' `docs/dsd-to-pcm.md`.
+Vibe plays DSD from DSF files, and from WavPack files, at DSD64 to DSD512 in both the 44.1 kHz and 48 kHz families. It also plays DSDIFF files (`.dff`) and SACD images (`.iso`). DSD is turned into PCM by two filters of Vibe's own, and the details are in vibe-libs' `docs/dsd-to-pcm.md`.
 
 - **The output is 176.4 kHz float** (192 kHz in the 48 kHz family), whatever the DSD rate. It's flat to 40 kHz and stops everything from 88.2 kHz up, where DSD's noise lives.
 - **The noise it adds is far below DSD's own.** Noise folded back into the audio band lands at −161 dB, against the test signal's floor of −120 dB.

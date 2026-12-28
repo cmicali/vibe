@@ -1,6 +1,7 @@
 # v1.18
 
-* Added WavPack, Monkey's Audio, DSD (DSF) and AIFF-C playback
+* Added WavPack, Monkey's Audio, DSD (DSF, DFF and SACD ISO) and AIFF-C playback
+* Added MP1 and AU playback
 * Improved tempo detection across genres, most of all for music below 100 BPM
 * Improved tempo detection for hip-hop, R&B, drum and bass, and house, using the file's genre
 * Improved caches to keep each song's tags, art and waveform when its drive is renamed or the file moves
