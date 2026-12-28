@@ -136,6 +136,15 @@ NSArray<NSDictionary *> *VibeDebugOutputVerbs(void) {
                 AppSettings.sharedInstance.audioOutputDeviceName = tokens[2];
                 return VibeJSONString(@{@"ok": @YES});
             }),
+            VibeDebugCmd(@"set_dop <on|off>", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
+                BOOL on;
+                if (!VibeParseOnOff(tokens, &on)) {
+                    return VibeErrorJSON(@"usage: set_dop <on|off>");
+                }
+                AppSettings.sharedInstance.dopOutput = on;
+                [controller applySettingsLiveEffects:VibeSettingsLiveEffectBitPerfectApply];
+                return VibeJSONString(@{@"ok": @YES, @"dopOutput": @(AppSettings.sharedInstance.dopOutput)});
+            }),
             VibeDebugCmd(@"set_bit_perfect <on|off>", 0, ^NSString *(NSArray<NSString *> *tokens, NSString *commandId, MainPlayerController *controller) {
                 // The pane's toggle minus its eligibility gate: forcing the
                 // mode on over an ineligible device, the report reads off,

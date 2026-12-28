@@ -211,6 +211,7 @@
     }
     if (effects & (VibeSettingsLiveEffectBitPerfect | VibeSettingsLiveEffectFXControls)) {
         if (updatingOutputModes) {
+            self.audioPlayer.dopOutput = settings.dopOutput;
             [self.audioPlayer setBitPerfectOutput:settings.bitPerfectOutput
                                  exclusiveOutput:settings.exclusiveOutput
                                         enableFX:settings.audioFXEnabled allowAnyDevice:settings.allowBitPerfectOnAnyDevice];

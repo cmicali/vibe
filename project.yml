@@ -326,6 +326,15 @@ targets:
               - "org.videolan.wv"
               - "org.videolan.ape"
               - "com.sony.dsf"
+              - "com.philips.dff"
+              # IINA exports .dff under its own identifier, which then wins.
+              - "io.iina.dff"
+          # An SACD image. Alternate: a disc image opens in the Finder's mounter.
+          - CFBundleTypeName: "SACD Image"
+            CFBundleTypeRole: "Viewer"
+            LSHandlerRank: "Alternate"
+            LSItemContentTypes:
+              - "public.iso-image"
           # .m4b, which conforms to neither MPEG-4 claim either. Alternate:
           # Vibe plays an audiobook but never asks to take them from Books.
           - &audiobook-document-type
@@ -412,6 +421,14 @@ targets:
                 - "dsf"
               public.mime-type:
                 - "audio/x-dsf"
+          - UTTypeIdentifier: "com.philips.dff"
+            UTTypeConformsTo:
+              - "public.audio"
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - "dff"
+              public.mime-type:
+                - "audio/x-dff"
 
     settings:
       groups: [vibe-version]
@@ -1119,6 +1136,11 @@ targetTemplates:
         compilerFlags: ["-O3"]
       - path: vibe-libs/audio/Decode/VibeDSF.c
         compilerFlags: ["-O3"]
+      - path: vibe-libs/audio/Decode/VibeDSDIFF.c
+        compilerFlags: ["-O3"]
+      - path: vibe-libs/audio/Decode/VibeDST.c
+        compilerFlags: ["-O3"]
+      - path: vibe-libs/audio/AudioTypes/VibeSACD.c
       - path: vibe-libs/files/FileLoading/Transfer/NetworkReadAhead.m
       - path: vibe-libs/audio/Decode/AudioFileHandle+Debug.m   # the read-ahead tests' mount rule and read hook
       - path: vibe-libs/Tests/Support/VibeReadAheadScript.m   # the script of those tests' reads
@@ -1154,6 +1176,7 @@ targetTemplates:
       - path: vibe-libs/media/Playlists/VibePlaylistEntry.m
       - path: vibe-libs/media/Playlists/VibePlaylistFile.m
       - path: vibe-libs/media/Playlists/VibePlaylistFile+CUE.m
+      - path: vibe-libs/media/Playlists/VibePlaylistFile+SACD.m
       - path: Vibe/Util/Formatters.m
       - path: vibe-libs/core/Common/NSURL+Hash.m
       - path: vibe-libs/core/Common/NSURL+Emptiness.m
