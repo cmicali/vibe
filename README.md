@@ -6,6 +6,8 @@ A fast, minimal player for your music files for the Mac, iPhone, and iPad. No th
 
 Website: **[https://vibeplayer.app](https://vibeplayer.app)**
 
+[Recordset](https://recordset.app/) is a full-featured music library app built on Vibe’s proven audio engine.
+
 ## Download
 
 [![Download on the Mac App Store](https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-mac-app-store/black/en-us?releaseDate=1374883200)](https://apps.apple.com/us/app/vibe-music-player/id1582482361?mt=12)
