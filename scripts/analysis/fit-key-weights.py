@@ -18,7 +18,8 @@ tonics, so a track teaches every key of its mode.
        scripts/analysis/fit-key-weights.py fit gs.json gtzan.json
 
    It fits on half of each corpus, by a hash of each file's name, and counts
-   each corpus alike, with a few plain chords beside them. It prints both halves' scores, and the C array to paste.
+   each corpus alike, with a few plain chords beside them. It prints both
+   halves' scores, and the C array to paste.
 
 Fit on both corpora. Weights from GiantSteps alone lose points on GTZAN, and
 the other way around. numpy is the only dependency.
@@ -27,8 +28,6 @@ import argparse
 import concurrent.futures
 import importlib.util
 import json
-import subprocess
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -46,16 +45,15 @@ OCTAVES = 6
 # How far a corpus's two modes count alike, from 0 to 1. Both corpora lean minor,
 # and at 0 the weights learn that and lose major keys.
 MODE_BALANCE = 0.5
-MIN_CORRELATION = 0.55  # the analyzer's gate
+# The analyzer's gate and key profiles. Keep them, and the harmonic weights in
+# features(), the same as its own.
+MIN_CORRELATION = 0.55
 PROFILES = np.array([[6.6, 2.0, 3.5, 2.3, 4.6, 4.0, 2.5, 5.2, 2.4, 3.7, 2.3, 3.4],
                      [6.5, 2.7, 3.5, 5.4, 2.6, 3.5, 2.5, 5.2, 4.0, 2.7, 4.3, 3.2]])
 
 
 def collect(args):
-    binary = Path(subprocess.check_output([str(validate_key.REPO / "scripts/vibe-env.sh"), "--print", "VIBE_BIN"],
-                                          text=True).strip())
-    if not binary.is_file():
-        sys.exit(f"no debug build at {binary}: run make build CONFIG=Debug")
+    binary = validate_key.binary_path()
     items, _ = validate_key.load_dataset(args.dataset)
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         replies = list(pool.map(lambda item: validate_key.scan(binary, item[0]), items))
@@ -152,7 +150,7 @@ def fit(args):
     w /= w[144]  # the correlation weighs 1
     weights = w[:144].reshape(2, OCTAVES, 12)
     print("\nstatic const double kNoteWeights[2][kOctaves][12] = {")
-    for mode in weights - weights.mean(2, keepdims=True):
+    for mode in weights:
         print("    {")
         for octave in mode:
             print("        {" + ", ".join(f"{x:.4f}" for x in octave) + "},")

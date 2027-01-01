@@ -49,16 +49,8 @@ TOLERANCE = 0.04
 L2 = 0.01
 
 
-def debug_binary():
-    binary = Path(subprocess.check_output([str(validate_tempo.REPO / "scripts/vibe-env.sh"), "--print", "VIBE_BIN"],
-                                          text=True).strip())
-    if not binary.is_file():
-        sys.exit(f"no debug build at {binary}: run make build CONFIG=Debug")
-    return binary
-
-
 def collect(args):
-    binary = debug_binary()
+    binary = validate_tempo.binary_path()
     items, _ = validate_tempo.load_dataset(args.dataset, "v2")
 
     def run(item):

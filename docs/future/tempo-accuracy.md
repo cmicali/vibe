@@ -39,7 +39,7 @@
 
 **The analyzer ranks every tempo it weighed** (`finishRanked`). The mac's Tempo menu offers them, after the automatic tempo's half and double.
 
-**A long track's tempo is fitted over the whole track.** Accuracy1 allows 4%, so it never showed that the 40 s window left tempos a few hundredths of a BPM off. `scripts/analysis/validate-tempo-precision.py` measures it on generated tracks. Within 0.01 BPM went from 33% to 96% on steady tracks, held out, and from 29% to 83% on 190 real tracks with a BPM tag. Accuracy1 and Accuracy2 did not change on any corpus.
+**A long track's tempo is fitted over the whole track.** Accuracy1 allows 4%, so it never showed that the 40 s window left tempos a few hundredths of a BPM off. `scripts/analysis/validate-tempo-precision.py` measures it on generated tracks. Accuracy1 and Accuracy2 did not change on any corpus. The results are in vibe-libs' `audio/Analysis/AGENTS.md`.
 
 **The fit counts hip-hop six times** (`--group-weight hiphop=6`). That is GTZAN's hip-hop tracks and Groove's hip-hop drum tracks. Counted once, boom-bap near 90 BPM read at double. A private check scored 226 '90s hip-hop and R&B tracks against songbpm.com, with the file's tag standing in where songbpm was an octave off. The fit never saw them. Accuracy1 rose from 78.8% to 86.3%. Held out, GiantSteps lost 0.7 points and Ballroom 1.2. songbpm.com doubles many tracks itself, so check its answer against the tag before scoring against it.
 
@@ -66,7 +66,7 @@ These are not available: SMC's host is down, Hainsworth is on request, and Exten
 - **Retuning the constants** is at its frontier. Every point past exponent 0.6 traded GiantSteps for GTZAN.
 - **More candidates.** Adding 3/4 and 4/3 to the relatives changed nothing and cost 6% more CPU.
 - **A multi-band phase comb**, five flux envelopes with edges at 150, 500, 2500, and 6000 Hz. It gained about two GTZAN points over retuning. Given to the picker as ten more features, it gained nothing held out.
-- **Candidates from a second onset function**, the complex spectral difference. The candidates then held 92.3% of Ballroom's tempos, but the picker, fitted again, did not choose them. Held-out Accuracy1 stayed at 72.9% over all seven corpora, and GiantSteps lost 0.5.
+- **Candidates from a second onset function**, the complex spectral difference. It found more of the true tempos, but the picker, fitted again, did not choose them (vibe-libs' `audio/Analysis/AGENTS.md`, Measured worse).
 - **Weighting each corpus equally** in the fit. GiantSteps lost 7 points held out. It is the only dance music corpus.
 - **A picker with one hidden layer** of 8 units. It scored 4 points worse held out.
 - **Every feature times tempo.** It gained less than the four kept.

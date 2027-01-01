@@ -26,8 +26,6 @@ import concurrent.futures
 import importlib.util
 import os
 import statistics
-import subprocess
-import sys
 import tempfile
 import wave
 from pathlib import Path
@@ -144,11 +142,7 @@ def main():
     p.add_argument("--count", type=int, default=70, help="how many tracks (default: %(default)s)")
     p.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 4) // 2))
     args = p.parse_args()
-    env = {**os.environ, "VIBE_APP": str(args.app)} if args.app else None
-    binary = Path(subprocess.check_output([str(validate_tempo.REPO / "scripts/vibe-env.sh"), "--print", "VIBE_BIN"],
-                                          text=True, env=env).strip())
-    if not binary.is_file():
-        sys.exit(f"no debug build at {binary}: run make build CONFIG=Debug")
+    binary = validate_tempo.binary_path(args.app)
 
     def run(seed, folder):
         path = Path(folder) / f"{seed}.wav"

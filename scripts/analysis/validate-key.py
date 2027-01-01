@@ -135,6 +135,8 @@ def parse_args():
 
 
 def half_of(name: str):
+    """The half kNoteWeights was fitted on, or the other. validate-beats.py's
+    half_of splits differently, and the two can't be merged without a refit."""
     return "score" if int(hashlib.md5(name.encode()).hexdigest(), 16) % 2 else "fit"
 
 
@@ -212,14 +214,20 @@ def scan(binary: Path, audio: Path, cents: float = 0):
         return {"error": "unparseable reply: " + proc.stdout.decode(errors="replace")[:120]}
 
 
-def main():
-    args = parse_args()
-    # scripts/vibe-env.sh reads --app's ids from its Info.plist.
-    env = {**os.environ, "VIBE_APP": str(args.app)} if args.app else None
+def binary_path(app=None):
+    """The debug build's binary: `app`'s, or this shell's slot's."""
+    # scripts/vibe-env.sh reads the app's ids from its Info.plist.
+    env = {**os.environ, "VIBE_APP": str(app)} if app else None
     binary = Path(subprocess.check_output([str(REPO / "scripts/vibe-env.sh"), "--print", "VIBE_BIN"],
                                           text=True, env=env).strip())
     if not binary.is_file():
         sys.exit(f"no debug build at {binary} — run: make build CONFIG=Debug")
+    return binary
+
+
+def main():
+    args = parse_args()
+    binary = binary_path(args.app)
 
     items, unusable = load_dataset(args.dataset)
     if not items:

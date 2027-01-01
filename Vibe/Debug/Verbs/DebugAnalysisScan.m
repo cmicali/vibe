@@ -8,6 +8,7 @@
 #if DEBUG
 
 #import "AudioAnalysisObservers.h"
+#import "AudioKeyAnalyzer+Debug.h"
 #import "MusicalKey.h"
 
 // See DebugCommonVerbs.h for the contract. The decode is the tempo report's
@@ -64,7 +65,7 @@ NSString *VibeDebugKeyScanJSON(NSString *rawPath) {
             @"camelot": VibeMusicalKeyCamelotName(key),
             @"index": @(key),
             @"tuningCents": @(((AudioKeyAnalyzer *)sink).tuningCents),
-            @"notes": ((AudioKeyAnalyzer *)sink).noteEnergies,
+            @"notes": ((AudioKeyAnalyzer *)sink).debugNoteEnergies,
         };
     });
 }
