@@ -17,7 +17,7 @@
     static AudioWaveformObserver *observer;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        observer = [[AudioWaveformObserver alloc] initWithIdentifier:@"tempos"
+        observer = [[AudioWaveformObserver alloc] initWithIdentifier:@"tempos2"
                 sinkFactory:^id<AudioWaveformSink>(double sampleRate, NSRange window) {
             return [[AudioBPMAnalyzer alloc] initWithSampleRate:sampleRate];
         }];
@@ -52,7 +52,7 @@
     static AudioWaveformObserver *observer;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        observer = [[AudioWaveformObserver alloc] initWithIdentifier:@"key2"
+        observer = [[AudioWaveformObserver alloc] initWithIdentifier:@"key4"
                 sinkFactory:^id<AudioWaveformSink>(double sampleRate, NSRange window) {
             return [[AudioKeyAnalyzer alloc] initWithSampleRate:sampleRate];
         }];

@@ -64,6 +64,7 @@ NSString *VibeDebugKeyScanJSON(NSString *rawPath) {
             @"camelot": VibeMusicalKeyCamelotName(key),
             @"index": @(key),
             @"tuningCents": @(((AudioKeyAnalyzer *)sink).tuningCents),
+            @"notes": ((AudioKeyAnalyzer *)sink).noteEnergies,
         };
     });
 }

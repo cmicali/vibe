@@ -4,6 +4,7 @@
 * Added MP1, AU, Ogg FLAC, AC-3 and E-AC-3 playback
 * Improved tempo detection across genres, most of all for music below 100 BPM
 * Improved tempo detection for hip-hop, R&B, drum and bass, and house, using the file's genre
+* Improved the accuracy of the detected tempo for songs with a steady beat
 * Improved caches to keep each song's tags, art and waveform when its drive is renamed or the file moves
 * Improved how quickly MP3s that don't state their length start playing from a network share
 * Improved how quickly you can skip ahead in MP3s on a network share or still downloading
@@ -15,6 +16,7 @@
 * mac: Changed a theme's Symbol artwork to draw the app icon's waveform
 * mac: Improved how quickly a folder starts playing when you open it
 * mac: Improved key detection for songs in a minor key that were shown as major
+* mac: Improved key detection for songs tuned above or below standard pitch
 * Improved playlist rows to show the filename when a song has an artist tag but no title
 * iOS: Added a music note in track rows and the mini player for songs with no art
 * iOS: Improved the mini player's layout on iPad

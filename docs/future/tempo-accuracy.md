@@ -39,6 +39,8 @@
 
 **The analyzer ranks every tempo it weighed** (`finishRanked`). The mac's Tempo menu offers them, after the automatic tempo's half and double.
 
+**A long track's tempo is fitted over the whole track.** Accuracy1 allows 4%, so it never showed that the 40 s window left tempos a few hundredths of a BPM off. `scripts/analysis/validate-tempo-precision.py` measures it on generated tracks. Within 0.01 BPM went from 33% to 96% on steady tracks, held out, and from 29% to 83% on 190 real tracks with a BPM tag. Accuracy1 and Accuracy2 did not change on any corpus.
+
 **The fit counts hip-hop six times** (`--group-weight hiphop=6`). That is GTZAN's hip-hop tracks and Groove's hip-hop drum tracks. Counted once, boom-bap near 90 BPM read at double. A private check scored 226 '90s hip-hop and R&B tracks against songbpm.com, with the file's tag standing in where songbpm was an octave off. The fit never saw them. Accuracy1 rose from 78.8% to 86.3%. Held out, GiantSteps lost 0.7 points and Ballroom 1.2. songbpm.com doubles many tracks itself, so check its answer against the tag before scoring against it.
 
 **The genre tag moves an octave slip** (vibe-libs' `AudioBPMAnalyzer tempo:atOctaveForGenre:`, which `AudioTrack.detectedBPM` calls). Hip-hop and R&B above 150 BPM are halved. Drum and bass below 120, and house, techno, and trance below 95, are doubled. Scored on GiantSteps' Beatport genres, GTZAN's genre folders, and the '90s folder's free-text tags, Accuracy1 went from 85.6% to 87.1%, 70.9% to 71.2%, and 86.3% to 89.4%. It broke 6 GiantSteps tracks, each annotated at half-time, and fixed 16. Making each genre's tempo fall inside a range broke more than it fixed: GiantSteps marks some drum and bass at 87, and GTZAN's hip-hop reaches 134.
@@ -64,6 +66,7 @@ These are not available: SMC's host is down, Hainsworth is on request, and Exten
 - **Retuning the constants** is at its frontier. Every point past exponent 0.6 traded GiantSteps for GTZAN.
 - **More candidates.** Adding 3/4 and 4/3 to the relatives changed nothing and cost 6% more CPU.
 - **A multi-band phase comb**, five flux envelopes with edges at 150, 500, 2500, and 6000 Hz. It gained about two GTZAN points over retuning. Given to the picker as ten more features, it gained nothing held out.
+- **Candidates from a second onset function**, the complex spectral difference. The candidates then held 92.3% of Ballroom's tempos, but the picker, fitted again, did not choose them. Held-out Accuracy1 stayed at 72.9% over all seven corpora, and GiantSteps lost 0.5.
 - **Weighting each corpus equally** in the fit. GiantSteps lost 7 points held out. It is the only dance music corpus.
 - **A picker with one hidden layer** of 8 units. It scored 4 points worse held out.
 - **Every feature times tempo.** It gained less than the four kept.
@@ -71,9 +74,19 @@ These are not available: SMC's host is down, Hainsworth is on request, and Exten
 
 ## What is left
 
-**The candidates now bound the accuracy.** The true tempo is among them for 85.6% of GTZAN and 78.1% of Ballroom. GTZAN's classical and jazz are often unsteady or outside 60–200 BPM. Ballroom's misses are mostly quicksteps above 200 BPM and waltzes in 3/4.
+**Both the choice and the candidates cost accuracy.** The true tempo is now among the candidates for 89.1% of GTZAN and 86.4% of Ballroom, and the picker finds 70.9% and 64.0%. So on both, more tracks are lost in the choice. GTZAN's classical and jazz are often unsteady or outside 60–200 BPM. Ballroom's misses are mostly quicksteps above 200 BPM and waltzes in 3/4.
 
 **A tempo range past 200 BPM** would reach the quicksteps. It would also offer every fast track its double, so it needs the picker refitted and scored on all seven corpora.
+
+**Beat This!'s small model is the strongest option measured.** It is CPJKU's beat tracker (ISMIR 2024), 2.1 million parameters in 8.1 MB. It was scored on the three corpora it was not trained on. It trained on Ballroom, Groove, GuitarSet, and Candombe, so its scores there say nothing.
+
+| Corpus | Vibe, Accuracy1 and 2 | Beat This! small | Vibe, beat F-measure | Beat This! small |
+| --- | --- | --- | --- | --- |
+| GTZAN | 70.9%, 88.7% | 81.2%, 94.2% | 0.731 | 0.882 |
+| GiantSteps | 85.6%, 94.6% | 88.2%, 95.2% | | |
+| BRID | 91.4%, 97.8% | 77.4%, 97.8% | 0.769 | 0.867 |
+
+The F-measure is of the first grid Vibe offers. The best of its three scores 0.808 and 0.806. A four-minute track takes the model 4.7 s on one CPU core and 0.3 s on the GPU of an M1 Max, in PyTorch. Vibe's tempo and key passes together take about 0.04 s. Its code and weights are MIT, but its README warns that some training audio is fully copyrighted or under limited Creative Commons licenses. That needs an answer before it ships. Its beats sit on a 20 ms grid, so the tempo would still need the whole-track fit.
 
 **A full learned tempo model** stays a later option. It needs a spectrogram front end, a training pipeline, and weights whose license fits the App Store. Several published tempo models are research-only. `THIRD-PARTY-NOTICES.md` and vibe-libs' rules for `third_party/` apply to weights as much as to source.
 
