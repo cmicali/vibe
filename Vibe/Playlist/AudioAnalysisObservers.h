@@ -41,7 +41,7 @@ NS_ASSUME_NONNULL_BEGIN
 // component benchmarks attach this observer. No shell does.
 @interface VibeBeatGridAnalyzer (WaveformObserver) <AudioWaveformSink>
 
-// Identified as "beatGrids". Its result is an array of grid property lists:
+// Identified as "beatGrids2". Its result is an array of grid property lists:
 // at the tempo, at half of it, and at double it.
 @property (class, readonly) AudioWaveformObserver *waveformObserver;
 
