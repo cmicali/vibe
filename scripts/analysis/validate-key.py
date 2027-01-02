@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate Vibe's key detection against the GiantSteps key dataset.
+"""Validate Vibe's key detection against GiantSteps' key dataset or GTZAN.
 
 Runs the debug build's `scan_key` verb over the dataset's audio and scores the
 results with the MIREX audio-key metric, as implemented by mir_eval:
@@ -19,19 +19,32 @@ caches, a running Vibe left alone), so files scan in parallel.
 
     scripts/analysis/validate-key.py --limit 10              # a quick sample
     scripts/analysis/validate-key.py --jobs 8 --csv out.csv  # the whole set
+    scripts/analysis/validate-key.py --jobs 8 --detune 30    # the set 30 cents sharp
+
+--detune resamples each file by that many cents first, with ffmpeg. The
+reference key stands, so use less than half a semitone. It tests the
+analyzer's tuning correction.
+
+--half score scores the half of the files the analyzer's weights were not
+fitted on (fit-key-weights.py), by a hash of each file's name.
 
 The dataset is not vendored; point --dataset at a local clone of
-https://github.com/GiantSteps/giantsteps-key-dataset with audio downloaded.
+https://github.com/GiantSteps/giantsteps-key-dataset with audio downloaded, or
+at a GTZAN folder with its audio in genres/ and a clone of
+https://github.com/alexanderlerch/gtzan_key in it.
 """
 
 import argparse
 import concurrent.futures
 import csv
+import hashlib
 import json
 import os
 import random
+import statistics
 import subprocess
 import sys
+import tempfile
 from collections import Counter
 from pathlib import Path
 
@@ -100,7 +113,7 @@ def parse_args():
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--dataset", type=Path,
                    default=Path.home() / "projects/giantsteps-key-dataset",
-                   help="clone of the GiantSteps key dataset (default: %(default)s)")
+                   help="the GiantSteps key dataset, or GTZAN (default: %(default)s)")
     p.add_argument("--app", type=Path, default=None,
                    help="Vibe.app to test (default: $VIBE_APP, or this shell's slot, "
                         "scripts/vibe-env.sh)")
@@ -111,14 +124,41 @@ def parse_args():
     p.add_argument("--seed", type=int, default=1234, help="sample seed (default: %(default)s)")
     p.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 4) // 2),
                    help="parallel scans (default: half the cores, %(default)s)")
+    p.add_argument("--detune", type=float, default=0, metavar="CENTS",
+                   help="play each file this many cents sharp, or flat when negative")
+    p.add_argument("--half", choices=("fit", "score"), default=None,
+                   help="score only the files the weights were fitted on, or only the others")
     p.add_argument("--csv", type=Path, default=None, help="write per-file results here")
     p.add_argument("--per-file", action="store_true",
                    help="print a row per file (implied when scoring 20 or fewer)")
     return p.parse_args()
 
 
+def half_of(name: str):
+    """The half kNoteWeights was fitted on, or the other. validate-beats.py's
+    half_of splits differently. A refit on its split scored the same within the
+    noise of 40 random splits, so sharing one would only spend a held-out half."""
+    return "score" if int(hashlib.md5(name.encode()).hexdigest(), 16) % 2 else "fit"
+
+
+def load_gtzan(dataset: Path):
+    """GTZAN numbers its keys from A, minor from 12, and -1 for none."""
+    items, unusable = [], 0
+    labels = {p.name.replace(".lerch.txt", ".wav"): p
+              for p in dataset.glob("gtzan_key/**/genres/*/*.lerch.txt")}
+    for audio in sorted((dataset / "genres").glob("*/*.wav")):
+        value = int(labels[audio.name].read_text().split()[0]) if audio.name in labels else NONE
+        if value < 0:
+            unusable += 1
+            continue
+        items.append((audio, (value % 12 + 9) % 12 + (12 if value >= 12 else 0)))
+    return items, unusable
+
+
 def load_dataset(dataset: Path):
     """Pair each audio file with its reference key."""
+    if (dataset / "gtzan_key").is_dir():
+        return load_gtzan(dataset)
     audio_dir = dataset / "audio"
     ann_dir = dataset / "annotations/key"
     if not audio_dir.is_dir() or not ann_dir.is_dir():
@@ -140,9 +180,26 @@ def load_dataset(dataset: Path):
     return items, unusable
 
 
-def scan(binary: Path, audio: Path):
+def detuned(audio: Path, cents: float, folder: str):
+    """A copy of the file played `cents` sharp, at its own sample rate."""
+    rate = int(subprocess.check_output(
+        ["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate",
+         "-of", "csv=p=0", str(audio)], text=True).strip().split(",")[0])
+    out = Path(folder) / (audio.stem + ".wav")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(audio), "-af",
+                    f"asetrate={rate * 2 ** (cents / 1200):.0f},aresample={rate}", str(out)], check=True)
+    return out
+
+
+def scan(binary: Path, audio: Path, cents: float = 0):
     """One scan_key run. The audio rides stdin because the direct-exec'd client
     is sandboxed and cannot read arbitrary argv paths."""
+    if cents:
+        with tempfile.TemporaryDirectory() as folder:
+            try:
+                return scan(binary, detuned(audio, cents, folder))
+            except (OSError, ValueError, subprocess.CalledProcessError) as error:
+                return {"error": f"detune failed: {error}"}
     try:
         with audio.open("rb") as f:
             proc = subprocess.run([str(binary), "--debug-cmd", "scan_key", "-"],
@@ -158,18 +215,26 @@ def scan(binary: Path, audio: Path):
         return {"error": "unparseable reply: " + proc.stdout.decode(errors="replace")[:120]}
 
 
-def main():
-    args = parse_args()
-    # scripts/vibe-env.sh reads --app's ids from its Info.plist.
-    env = {**os.environ, "VIBE_APP": str(args.app)} if args.app else None
+def binary_path(app=None):
+    """The debug build's binary: `app`'s, or this shell's slot's."""
+    # scripts/vibe-env.sh reads the app's ids from its Info.plist.
+    env = {**os.environ, "VIBE_APP": str(app)} if app else None
     binary = Path(subprocess.check_output([str(REPO / "scripts/vibe-env.sh"), "--print", "VIBE_BIN"],
                                           text=True, env=env).strip())
     if not binary.is_file():
         sys.exit(f"no debug build at {binary} — run: make build CONFIG=Debug")
+    return binary
+
+
+def main():
+    args = parse_args()
+    binary = binary_path(args.app)
 
     items, unusable = load_dataset(args.dataset)
     if not items:
         sys.exit("no audio/annotation pairs found — is the audio downloaded?")
+    if args.half:
+        items = [item for item in items if half_of(item[0].name) == args.half]
     if args.sample:
         items = random.Random(args.seed).sample(items, min(args.sample, len(items)))
         items.sort()
@@ -180,11 +245,13 @@ def main():
     print(f"scoring: {len(items)} files"
           + (f", {unusable} without usable audio/annotation" if unusable else ""))
     print(f"binary:  {binary}")
+    if args.detune:
+        print(f"detune:  {args.detune:+g} cents")
     print(f"jobs:    {args.jobs}\n", flush=True)
 
     rows, done = [], 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        futures = {pool.submit(scan, binary, audio): (audio, ref) for audio, ref in items}
+        futures = {pool.submit(scan, binary, audio, args.detune): (audio, ref) for audio, ref in items}
         for future in concurrent.futures.as_completed(futures):
             audio, reference = futures[future]
             reply = future.result()
@@ -203,6 +270,7 @@ def main():
                 "camelot": reply.get("camelot", ""),
                 "weight": weight,
                 "category": category,
+                "tuning_cents": reply.get("tuningCents", 0),
                 "audio_seconds": timing.get("audioSeconds", 0),
                 "decode_seconds": timing.get("decodeSeconds", 0),
                 "analyze_seconds": timing.get("analyzeSeconds", 0),
@@ -245,6 +313,9 @@ def main():
         det_minor = sum(1 for r in scored if r["detected"].endswith("minor"))
         print(f"\nMode balance: references {ref_minor}/{n} minor, "
               f"detections {det_minor}/{n} minor")
+        tunings = [r["tuning_cents"] for r in scored]
+        print(f"Tuning: median {statistics.median(tunings):+.1f} cents, "
+              f"{sum(abs(t) >= 10 for t in tunings)}/{n} tracks 10 cents off or more")
         audio = sum(r["audio_seconds"] for r in scored)
         decode = sum(r["decode_seconds"] for r in scored)
         analyze = sum(r["analyze_seconds"] for r in scored)
@@ -259,7 +330,7 @@ def main():
 
     if args.csv:
         fields = ["file", "reference", "detected", "camelot", "weight", "category",
-                  "audio_seconds", "decode_seconds", "analyze_seconds", "error"]
+                  "tuning_cents", "audio_seconds", "decode_seconds", "analyze_seconds", "error"]
         with args.csv.open("w", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
             writer.writeheader()

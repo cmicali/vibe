@@ -211,14 +211,20 @@ def factor_label(factor):
             1 / 2: "half", 1 / 3: "third"}.get(factor, "none")
 
 
-def main():
-    args = parse_args()
-    # scripts/vibe-env.sh reads --app's ids from its Info.plist.
-    env = {**os.environ, "VIBE_APP": str(args.app)} if args.app else None
+def binary_path(app=None):
+    """The debug build's binary: `app`'s, or this shell's slot's."""
+    # scripts/vibe-env.sh reads the app's ids from its Info.plist.
+    env = {**os.environ, "VIBE_APP": str(app)} if app else None
     binary = Path(subprocess.check_output([str(REPO / "scripts/vibe-env.sh"), "--print", "VIBE_BIN"],
                                           text=True, env=env).strip())
     if not binary.is_file():
         sys.exit(f"no debug build at {binary} — run: make build CONFIG=Debug")
+    return binary
+
+
+def main():
+    args = parse_args()
+    binary = binary_path(args.app)
 
     items, missing = load_dataset(args.dataset, args.annotations)
     if not items:
