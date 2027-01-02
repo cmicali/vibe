@@ -136,7 +136,8 @@ def parse_args():
 
 def half_of(name: str):
     """The half kNoteWeights was fitted on, or the other. validate-beats.py's
-    half_of splits differently, and the two can't be merged without a refit."""
+    half_of splits differently. A refit on its split scored the same within the
+    noise of 40 random splits, so sharing one would only spend a held-out half."""
     return "score" if int(hashlib.md5(name.encode()).hexdigest(), 16) % 2 else "fit"
 
 
