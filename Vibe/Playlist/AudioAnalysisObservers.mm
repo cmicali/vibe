@@ -80,7 +80,7 @@
     static AudioWaveformObserver *observer;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        observer = [[AudioWaveformObserver alloc] initWithIdentifier:@"beatGrids2"
+        observer = [[AudioWaveformObserver alloc] initWithIdentifier:@"beatGrids3"
                 sinkFactory:^id<AudioWaveformSink>(double sampleRate, NSRange window) {
             return [[VibeBeatGridAnalyzer alloc] initWithSampleRate:sampleRate];
         }];
